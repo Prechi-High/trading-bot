@@ -9,9 +9,8 @@ export const Route = createFileRoute("/tasks/")({
 });
 
 function TasksPage() {
-  const trading = useDesk((s) => s.tradingCents);
+  const depositDone = useDesk((s) => s.depositTaskCents);
   const referrals = useDesk((s) => s.referrals.length);
-  const depositDone = Math.min(trading, 50000);
   const depositLeft = Math.max(0, 50000 - depositDone);
   const depositPct = Math.round((depositDone / 50000) * 100);
 

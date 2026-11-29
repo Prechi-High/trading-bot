@@ -113,23 +113,34 @@ function TransactionsPage() {
               <p className="mt-2 text-sm text-slate">Nothing matches these filters.</p>
               <button type="button" onClick={() => { setKind("all"); setStatus("all"); setQuery(""); setPage(0); }} className="mt-4 h-10 rounded-full border border-brand px-4 text-sm font-semibold text-brand">Clear Filters</button>
             </article>
-          ) : slice.map((row) => (
-            <article key={row.id} className="rounded-2xl border border-line bg-surface p-4">
-              <div className="flex items-start gap-3">
-                <Icon kind={row.kind} />
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold">{row.title}</p>
-                  <p className="truncate text-xs text-slate">{row.detail}</p>
-                  <p className="mt-1 text-xs text-slate">{row.when}</p>
-                </div>
-                <div className="text-right">
-                  <p className={row.amountCents < 0 ? "font-semibold text-danger" : "font-semibold text-success"}>{signedMoney(row.amountCents)}</p>
-                  <p className="mt-1 text-xs text-success">{row.status}</p>
-                  <p className="text-xs text-slate">{row.source}</p>
-                </div>
+          ) : (
+            <div className="overflow-hidden rounded-3xl border border-line bg-surface">
+              <div className="hidden grid-cols-[1.4fr_1fr_0.7fr_0.7fr_0.8fr] gap-2 px-4 py-3 text-xs font-medium text-slate md:grid">
+                <span>Transaction</span><span>Date & time</span><span>Amount</span><span>Status</span><span>Source</span>
               </div>
-            </article>
-          ))}
+              {slice.map((row, index) => {
+                const showDay = index === 0 || slice[index - 1]?.day !== row.day;
+                return (
+                  <div key={row.id}>
+                    {showDay ? <p className="bg-brand-mist px-4 py-2 text-xs font-medium text-slate">{row.day}</p> : null}
+                    <article className="grid gap-2 border-t border-line px-4 py-3 md:grid-cols-[1.4fr_1fr_0.7fr_0.7fr_0.8fr] md:items-center">
+                      <div className="flex min-w-0 items-start gap-3">
+                        <Icon kind={row.kind} />
+                        <div className="min-w-0">
+                          <p className="font-semibold">{row.title}</p>
+                          <p className="truncate text-xs text-slate">{row.detail}</p>
+                        </div>
+                      </div>
+                      <p className="text-sm text-slate md:text-ink">{row.when}</p>
+                      <p className={row.amountCents < 0 ? "font-semibold text-danger" : "font-semibold text-success"}>{signedMoney(row.amountCents)}</p>
+                      <p className="text-xs font-semibold text-success">{row.status}</p>
+                      <p className="text-sm text-slate">{row.source}</p>
+                    </article>
+                  </div>
+                );
+              })}
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-slate">
             <p>Showing {filtered.length === 0 ? 0 : safePage * PAGE + 1}–{Math.min(filtered.length, safePage * PAGE + PAGE)} of {filtered.length}</p>
             <div className="flex gap-2">

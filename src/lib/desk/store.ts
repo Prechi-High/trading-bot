@@ -32,6 +32,7 @@ type DeskData = {
   referrals: Referral[];
   milestoneClaimed: boolean;
   accrualCents: number;
+  depositTaskCents: number;
 };
 
 type DeskState = DeskData & {
@@ -50,6 +51,27 @@ type DeskState = DeskData & {
 };
 
 const GUEST_NAMES = ["Noah Adeyemi", "Elena Voss", "Chris Dalton", "Amira Hassan", "Leo Park"];
+
+function row(
+  kind: LedgerKind,
+  amountCents: number,
+  source: string,
+  daysAgo: number,
+  hour: number,
+  minute: number,
+): LedgerEntry {
+  const created = new Date();
+  created.setDate(created.getDate() - daysAgo);
+  created.setHours(hour, minute, 0, 0);
+  return {
+    id: `led_${kind}_${daysAgo}_${hour}`,
+    kind,
+    amountCents,
+    status: "completed",
+    source,
+    createdAt: created.toISOString(),
+  };
+}
 
 function seed(): DeskData {
   const started = new Date();
@@ -71,39 +93,15 @@ function seed(): DeskData {
     unlockedThrough: 2,
     cycle,
     accrualCents: 96,
+    depositTaskCents: 32000,
     ledger: [
-      {
-        id: "led_inc_1",
-        kind: "income",
-        amountCents: 225,
-        status: "completed",
-        source: "Level 0 cycle",
-        createdAt: new Date(Date.now() - 86400000).toISOString(),
-      },
-      {
-        id: "led_inc_2",
-        kind: "income",
-        amountCents: 225,
-        status: "completed",
-        source: "Level 0 cycle",
-        createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
-      },
-      {
-        id: "led_ref",
-        kind: "referral",
-        amountCents: 500,
-        status: "completed",
-        source: "Referral activity",
-        createdAt: new Date(Date.now() - 86400000 * 6).toISOString(),
-      },
-      {
-        id: "led_dep",
-        kind: "deposit",
-        amountCents: 45000,
-        status: "completed",
-        source: "Demo funds",
-        createdAt: new Date(Date.now() - 86400000 * 9).toISOString(),
-      },
+      row("income", 2480, "Auto trade earnings (daily)", 0, 10, 24),
+      row("referral", 1000, "Referral activity", 0, 9, 17),
+      row("deposit", 50000, "Play funds added", 1, 16, 36),
+      row("withdrawal", -20000, "Simulated withdrawal", 1, 12, 40),
+      row("income", 2480, "Auto trade earnings (daily)", 1, 8, 15),
+      row("withdrawal", -15000, "Simulated withdrawal", 2, 19, 22),
+      row("income", 2480, "Auto trade earnings (daily)", 2, 9, 3),
     ],
     referrals: [
       { id: "ref_a", name: "Mina Okafor", status: "active" },
@@ -237,8 +235,10 @@ export const useDesk = create<DeskState>()(
         }
         if (amountCents > 5_000_000) return { ok: false, error: "Maximum demo top-up is $50,000." };
         const state = get();
+        const task = Math.min(50000, state.depositTaskCents + amountCents);
         set({
           tradingCents: state.tradingCents + amountCents,
+          depositTaskCents: task,
           ledger: pushLedger(state.ledger, {
             kind: "deposit",
             amountCents,
@@ -290,7 +290,7 @@ export const useDesk = create<DeskState>()(
       resetDemo: () => set({ ...seed(), hydrated: true, accrualAt: Date.now() }),
     }),
     {
-      name: "tradebot-desk-v1",
+      name: "tradebot-desk-v2",
       skipHydration: true,
       partialize: (state) => ({
         profile: state.profile,
@@ -302,6 +302,7 @@ export const useDesk = create<DeskState>()(
         referrals: state.referrals,
         milestoneClaimed: state.milestoneClaimed,
         accrualCents: state.accrualCents,
+        depositTaskCents: state.depositTaskCents,
       }),
     },
   ),

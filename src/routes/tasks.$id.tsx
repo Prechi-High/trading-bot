@@ -13,10 +13,10 @@ export const Route = createFileRoute("/tasks/$id")({
 function TaskDetail() {
   const { id } = Route.useParams();
   const trading = useDesk((s) => s.tradingCents);
+  const done = useDesk((s) => Math.min(s.depositTaskCents, 50000));
   const addFunds = useDesk((s) => s.addFunds);
   const [claimed, setClaimed] = useState(false);
   const target = 50000;
-  const done = Math.min(trading, target);
   const left = Math.max(0, target - done);
   const pct = Math.round((done / target) * 100);
 
