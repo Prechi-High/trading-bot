@@ -74,6 +74,7 @@ function AccountPage() {
             <Action to="/tasks" icon={List} title="Bonus tasks" text="Play-money goals inside the desk" />
             <Action to="/withdrawal" icon={Wallet} title="Withdrawal desk" text="Move play funds only" />
             <Action to="/forgot" icon={KeyRound} title="Change Password" text="Reset the password stored on this device" />
+            <Action to="/admin" icon={List} title="Admin portal" text="Review tasks, deposits, and withdrawals in the preview" />
             <Action to="/support" icon={Headphones} title="Contact Support" text="Get help from our team" />
           </div>
         </article>
@@ -146,7 +147,7 @@ function Meta({ icon: Icon, label, value, good }: { icon: typeof Shield; label: 
   );
 }
 
-function Action({ to, icon: Icon, title, text }: { to: "/transactions" | "/withdrawal" | "/forgot" | "/support" | "/tasks"; icon: typeof List; title: string; text: string }) {
+function Action({ to, icon: Icon, title, text }: { to: "/transactions" | "/withdrawal" | "/forgot" | "/support" | "/tasks" | "/admin"; icon: typeof List; title: string; text: string }) {
   return (
     <Link to={to} className="flex items-center gap-3 py-3">
       <span className="flex size-9 items-center justify-center rounded-xl bg-brand-soft text-brand"><Icon className="size-4" /></span>

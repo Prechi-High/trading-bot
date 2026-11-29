@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as ActivateRouteImport } from './routes/activate'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AutoTradeRouteImport } from './routes/auto-trade'
 import { Route as DepositRouteImport } from './routes/deposit'
 import { Route as ForgotRouteImport } from './routes/forgot'
@@ -25,6 +26,15 @@ import { Route as SupportRouteImport } from './routes/support'
 import { Route as TasksRouteImport } from './routes/tasks'
 import { Route as TransactionsRouteImport } from './routes/transactions'
 import { Route as WithdrawalRouteImport } from './routes/withdrawal'
+import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as AdminAssignRouteImport } from './routes/admin.assign'
+import { Route as AdminAuditRouteImport } from './routes/admin.audit'
+import { Route as AdminDepositsRouteImport } from './routes/admin.deposits'
+import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
+import { Route as AdminTasksRouteImport } from './routes/admin.tasks'
+import { Route as AdminTradingRouteImport } from './routes/admin.trading'
+import { Route as AdminUsersRouteImport } from './routes/admin.users'
+import { Route as AdminWithdrawalsRouteImport } from './routes/admin.withdrawals'
 import { Route as TasksIndexRouteImport } from './routes/tasks.index'
 import { Route as TasksIdRouteImport } from './routes/tasks.$id'
 
@@ -41,6 +51,11 @@ const AccountRoute = AccountRouteImport.update({
 const ActivateRoute = ActivateRouteImport.update({
   id: '/activate',
   path: '/activate',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AutoTradeRoute = AutoTradeRouteImport.update({
@@ -108,6 +123,51 @@ const WithdrawalRoute = WithdrawalRouteImport.update({
   path: '/withdrawal',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAssignRoute = AdminAssignRouteImport.update({
+  id: '/assign',
+  path: '/assign',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAuditRoute = AdminAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminDepositsRoute = AdminDepositsRouteImport.update({
+  id: '/deposits',
+  path: '/deposits',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSettingsRoute = AdminSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminTasksRoute = AdminTasksRouteImport.update({
+  id: '/tasks',
+  path: '/tasks',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminTradingRoute = AdminTradingRouteImport.update({
+  id: '/trading',
+  path: '/trading',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminUsersRoute = AdminUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminWithdrawalsRoute = AdminWithdrawalsRouteImport.update({
+  id: '/withdrawals',
+  path: '/withdrawals',
+  getParentRoute: () => AdminRoute,
+} as any)
 const TasksIndexRoute = TasksIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -123,6 +183,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/activate': typeof ActivateRoute
+  '/admin': typeof AdminRouteWithChildren
   '/auto-trade': typeof AutoTradeRoute
   '/deposit': typeof DepositRoute
   '/forgot': typeof ForgotRoute
@@ -136,7 +197,16 @@ export interface FileRoutesByFullPath {
   '/tasks': typeof TasksRouteWithChildren
   '/transactions': typeof TransactionsRoute
   '/withdrawal': typeof WithdrawalRoute
+  '/admin/assign': typeof AdminAssignRoute
+  '/admin/audit': typeof AdminAuditRoute
+  '/admin/deposits': typeof AdminDepositsRoute
+  '/admin/settings': typeof AdminSettingsRoute
+  '/admin/tasks': typeof AdminTasksRoute
+  '/admin/trading': typeof AdminTradingRoute
+  '/admin/users': typeof AdminUsersRoute
+  '/admin/withdrawals': typeof AdminWithdrawalsRoute
   '/tasks/$id': typeof TasksIdRoute
+  '/admin/': typeof AdminIndexRoute
   '/tasks/': typeof TasksIndexRoute
 }
 export interface FileRoutesByTo {
@@ -155,7 +225,16 @@ export interface FileRoutesByTo {
   '/support': typeof SupportRoute
   '/transactions': typeof TransactionsRoute
   '/withdrawal': typeof WithdrawalRoute
+  '/admin/assign': typeof AdminAssignRoute
+  '/admin/audit': typeof AdminAuditRoute
+  '/admin/deposits': typeof AdminDepositsRoute
+  '/admin/settings': typeof AdminSettingsRoute
+  '/admin/tasks': typeof AdminTasksRoute
+  '/admin/trading': typeof AdminTradingRoute
+  '/admin/users': typeof AdminUsersRoute
+  '/admin/withdrawals': typeof AdminWithdrawalsRoute
   '/tasks/$id': typeof TasksIdRoute
+  '/admin': typeof AdminIndexRoute
   '/tasks': typeof TasksIndexRoute
 }
 export interface FileRoutesById {
@@ -163,6 +242,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/activate': typeof ActivateRoute
+  '/admin': typeof AdminRouteWithChildren
   '/auto-trade': typeof AutoTradeRoute
   '/deposit': typeof DepositRoute
   '/forgot': typeof ForgotRoute
@@ -176,7 +256,16 @@ export interface FileRoutesById {
   '/tasks': typeof TasksRouteWithChildren
   '/transactions': typeof TransactionsRoute
   '/withdrawal': typeof WithdrawalRoute
+  '/admin/assign': typeof AdminAssignRoute
+  '/admin/audit': typeof AdminAuditRoute
+  '/admin/deposits': typeof AdminDepositsRoute
+  '/admin/settings': typeof AdminSettingsRoute
+  '/admin/tasks': typeof AdminTasksRoute
+  '/admin/trading': typeof AdminTradingRoute
+  '/admin/users': typeof AdminUsersRoute
+  '/admin/withdrawals': typeof AdminWithdrawalsRoute
   '/tasks/$id': typeof TasksIdRoute
+  '/admin/': typeof AdminIndexRoute
   '/tasks/': typeof TasksIndexRoute
 }
 export interface FileRouteTypes {
@@ -185,6 +274,7 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/activate'
+    | '/admin'
     | '/auto-trade'
     | '/deposit'
     | '/forgot'
@@ -198,7 +288,16 @@ export interface FileRouteTypes {
     | '/tasks'
     | '/transactions'
     | '/withdrawal'
+    | '/admin/assign'
+    | '/admin/audit'
+    | '/admin/deposits'
+    | '/admin/settings'
+    | '/admin/tasks'
+    | '/admin/trading'
+    | '/admin/users'
+    | '/admin/withdrawals'
     | '/tasks/$id'
+    | '/admin/'
     | '/tasks/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -217,13 +316,23 @@ export interface FileRouteTypes {
     | '/support'
     | '/transactions'
     | '/withdrawal'
+    | '/admin/assign'
+    | '/admin/audit'
+    | '/admin/deposits'
+    | '/admin/settings'
+    | '/admin/tasks'
+    | '/admin/trading'
+    | '/admin/users'
+    | '/admin/withdrawals'
     | '/tasks/$id'
+    | '/admin'
     | '/tasks'
   id:
     | '__root__'
     | '/'
     | '/account'
     | '/activate'
+    | '/admin'
     | '/auto-trade'
     | '/deposit'
     | '/forgot'
@@ -237,7 +346,16 @@ export interface FileRouteTypes {
     | '/tasks'
     | '/transactions'
     | '/withdrawal'
+    | '/admin/assign'
+    | '/admin/audit'
+    | '/admin/deposits'
+    | '/admin/settings'
+    | '/admin/tasks'
+    | '/admin/trading'
+    | '/admin/users'
+    | '/admin/withdrawals'
     | '/tasks/$id'
+    | '/admin/'
     | '/tasks/'
   fileRoutesById: FileRoutesById
 }
@@ -245,6 +363,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountRoute: typeof AccountRoute
   ActivateRoute: typeof ActivateRoute
+  AdminRoute: typeof AdminRouteWithChildren
   AutoTradeRoute: typeof AutoTradeRoute
   DepositRoute: typeof DepositRoute
   ForgotRoute: typeof ForgotRoute
@@ -281,6 +400,13 @@ declare module '@tanstack/react-router' {
       path: '/activate'
       fullPath: '/activate'
       preLoaderRoute: typeof ActivateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auto-trade': {
@@ -374,6 +500,69 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WithdrawalRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/': {
+      id: '/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/assign': {
+      id: '/admin/assign'
+      path: '/assign'
+      fullPath: '/admin/assign'
+      preLoaderRoute: typeof AdminAssignRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/audit': {
+      id: '/admin/audit'
+      path: '/audit'
+      fullPath: '/admin/audit'
+      preLoaderRoute: typeof AdminAuditRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/deposits': {
+      id: '/admin/deposits'
+      path: '/deposits'
+      fullPath: '/admin/deposits'
+      preLoaderRoute: typeof AdminDepositsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/settings': {
+      id: '/admin/settings'
+      path: '/settings'
+      fullPath: '/admin/settings'
+      preLoaderRoute: typeof AdminSettingsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/tasks': {
+      id: '/admin/tasks'
+      path: '/tasks'
+      fullPath: '/admin/tasks'
+      preLoaderRoute: typeof AdminTasksRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/trading': {
+      id: '/admin/trading'
+      path: '/trading'
+      fullPath: '/admin/trading'
+      preLoaderRoute: typeof AdminTradingRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/users': {
+      id: '/admin/users'
+      path: '/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AdminUsersRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/withdrawals': {
+      id: '/admin/withdrawals'
+      path: '/withdrawals'
+      fullPath: '/admin/withdrawals'
+      preLoaderRoute: typeof AdminWithdrawalsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/tasks/': {
       id: '/tasks/'
       path: '/'
@@ -391,6 +580,32 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AdminRouteChildren {
+  AdminAssignRoute: typeof AdminAssignRoute
+  AdminAuditRoute: typeof AdminAuditRoute
+  AdminDepositsRoute: typeof AdminDepositsRoute
+  AdminSettingsRoute: typeof AdminSettingsRoute
+  AdminTasksRoute: typeof AdminTasksRoute
+  AdminTradingRoute: typeof AdminTradingRoute
+  AdminUsersRoute: typeof AdminUsersRoute
+  AdminWithdrawalsRoute: typeof AdminWithdrawalsRoute
+  AdminIndexRoute: typeof AdminIndexRoute
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminAssignRoute: AdminAssignRoute,
+  AdminAuditRoute: AdminAuditRoute,
+  AdminDepositsRoute: AdminDepositsRoute,
+  AdminSettingsRoute: AdminSettingsRoute,
+  AdminTasksRoute: AdminTasksRoute,
+  AdminTradingRoute: AdminTradingRoute,
+  AdminUsersRoute: AdminUsersRoute,
+  AdminWithdrawalsRoute: AdminWithdrawalsRoute,
+  AdminIndexRoute: AdminIndexRoute,
+}
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+
 interface TasksRouteChildren {
   TasksIdRoute: typeof TasksIdRoute
   TasksIndexRoute: typeof TasksIndexRoute
@@ -407,6 +622,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRoute,
   ActivateRoute: ActivateRoute,
+  AdminRoute: AdminRouteWithChildren,
   AutoTradeRoute: AutoTradeRoute,
   DepositRoute: DepositRoute,
   ForgotRoute: ForgotRoute,
