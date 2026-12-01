@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { Bell, Bot, ChartColumn, Headphones, Home, Layers, LogOut, Search, UserRound, Users } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowRight, Bell, Bot, ChartColumn, Headphones, Home, Layers, LogOut, Search, UserRound, Users } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { useDeskReady } from "@/lib/desk/use-desk";
 import { useDesk } from "@/lib/desk/store";
@@ -11,6 +11,19 @@ const NAV = [
   { to: "/income", label: "Income", icon: ChartColumn },
   { to: "/referral", label: "Referral", icon: Users },
   { to: "/account", label: "Profile", icon: UserRound },
+] as const;
+
+const QUICK_ROUTES = [
+  { to: "/home", label: "Dashboard Home", hint: "Balances & AI cycle status" },
+  { to: "/auto-trade", label: "Auto Trade Plans", hint: "Levels 0–5 & yield rates" },
+  { to: "/income", label: "Income Overview", hint: "Analytics & daily payouts" },
+  { to: "/referral", label: "Referral Hub", hint: "Invite link & milestones" },
+  { to: "/deposit", label: "Deposit Funds", hint: "Add to trading balance" },
+  { to: "/withdrawal", label: "Withdraw Earnings", hint: "Request available payout" },
+  { to: "/transactions", label: "Transactions Ledger", hint: "Full account history & CSV" },
+  { to: "/tasks", label: "Bonus Task Center", hint: "Earn account rewards" },
+  { to: "/account", label: "Profile & Security", hint: "Account status & settings" },
+  { to: "/support", label: "Support Desk", hint: "Contact our team" },
 ] as const;
 
 function isActive(path: string, to: string) {
@@ -30,17 +43,38 @@ export function Shell({ children }: { children: ReactNode }) {
   const first = name.split(" ")[0] ?? name;
   const initials = `${first.slice(0, 1)}${name.split(" ")[1]?.slice(0, 1) ?? ""}`.toUpperCase() || "T";
 
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchFocused, setSearchFocused] = useState(false);
+
+  const normalized = searchQuery.trim().toLowerCase();
+  const matches = normalized
+    ? QUICK_ROUTES.filter(
+        (item) =>
+          item.label.toLowerCase().includes(normalized) ||
+          item.hint.toLowerCase().includes(normalized),
+      ).slice(0, 5)
+    : QUICK_ROUTES.slice(0, 4);
+
   function handleLogout() {
     logout();
     void navigate({ to: "/login" });
   }
 
+  function goQuickRoute(to: (typeof QUICK_ROUTES)[number]["to"]) {
+    setSearchQuery("");
+    setSearchFocused(false);
+    void navigate({ to });
+  }
+
   return (
     <div className="min-h-screen bg-[#f6f5fb] text-ink">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[220px] flex-col border-r border-line bg-surface px-4 py-5 lg:flex">
-        <Link to="/home" className="flex items-center gap-2 px-2 text-lg font-semibold tracking-tight">
-          <Bars />
-          TradeBot
+        <Link to="/home" className="group flex items-center px-1">
+          <img
+            src="/assets/aistudio/Ally_Invest_Ribbon_Logo__1__6c4a3d16.png"
+            alt="Ally Invest"
+            className="h-16 w-auto object-contain transition-transform duration-200 group-hover:scale-[1.02]"
+          />
         </Link>
         <nav className="mt-8 flex flex-col gap-1">
           {NAV.map((item) => {
@@ -51,25 +85,26 @@ export function Shell({ children }: { children: ReactNode }) {
                 key={item.to}
                 to={item.to}
                 className={cn(
-                  "flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium",
-                  active ? "bg-brand-soft text-brand" : "text-slate hover:bg-brand-mist",
+                  "btn-tactile relative flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors",
+                  active ? "bg-brand-soft font-semibold text-brand" : "text-slate hover:bg-brand-mist hover:text-ink",
                 )}
               >
-                <Icon className="size-5" strokeWidth={1.75} />
+                {active ? <span className="absolute left-0 h-5 w-1 rounded-r-full bg-brand" aria-hidden="true" /> : null}
+                <Icon className="size-5" strokeWidth={active ? 2.1 : 1.75} />
                 {item.label}
               </Link>
             );
           })}
         </nav>
-        <div className="mt-auto rounded-2xl border border-line p-4">
+        <div className="card-surface mt-auto rounded-2xl border border-line bg-surface p-4">
           <p className="flex items-center gap-2 text-sm font-semibold">
             <Headphones className="size-4 text-brand" /> Need Help?
           </p>
           <p className="mt-2 text-xs leading-relaxed text-slate">Get support or talk to our team anytime.</p>
-          <Link to="/support" className="mt-3 inline-flex h-9 items-center rounded-full border border-brand px-3 text-xs font-semibold text-brand">
+          <Link to="/support" className="btn-tactile mt-3 inline-flex h-9 items-center rounded-full border border-brand px-3 text-xs font-semibold text-brand hover:bg-brand-soft">
             Contact Support →
           </Link>
-          <div className="mt-3 flex gap-2 text-brand">
+          <div className="mt-3 flex gap-2 text-brand/80">
             <Bot className="size-4" />
             <Users className="size-4" />
             <Headphones className="size-4" />
@@ -77,36 +112,85 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <div className="lg:pl-[220px]">
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-[#f6f5fb]/90 px-4 backdrop-blur md:h-auto md:gap-3 md:px-6 md:py-3">
-          <Link to="/home" className="flex items-center gap-2 text-base font-semibold tracking-tight lg:hidden">
-            <Bars /> TradeBot
+      <div className="min-w-0 lg:pl-[220px]">
+        <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-[#f6f5fb]/90 px-4 backdrop-blur-md md:h-auto md:gap-3 md:px-6 md:py-3">
+          <Link to="/home" className="group flex shrink-0 items-center lg:hidden">
+            <img
+              src="/assets/aistudio/Ally_Invest_Gradient_Logo_31e36206.png"
+              alt="Ally Invest"
+              className="h-9 w-auto object-contain"
+            />
           </Link>
-          <label className="ml-auto hidden h-11 min-w-72 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm text-slate md:flex">
-            <Search className="size-4" />
-            <input placeholder="Search anything..." className="w-full bg-transparent outline-none" />
-          </label>
+          <div className="relative ml-auto hidden md:block">
+            <label className="flex h-11 w-72 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm text-slate transition-all focus-within:border-brand focus-within:ring-3 focus-within:ring-brand/12">
+              <Search className="size-4 shrink-0" />
+              <input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => window.setTimeout(() => setSearchFocused(false), 140)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && matches[0]) {
+                    e.preventDefault();
+                    goQuickRoute(matches[0].to);
+                  } else if (e.key === "Escape") {
+                    setSearchFocused(false);
+                  }
+                }}
+                placeholder="Jump to page (Trade, Deposit...)"
+                className="w-full bg-transparent text-ink outline-none placeholder:text-slate"
+              />
+            </label>
+            {searchFocused ? (
+              <div className="absolute right-0 mt-2 w-80 overflow-hidden rounded-2xl border border-line bg-surface/95 p-1.5 shadow-xl backdrop-blur-md">
+                {matches.length === 0 ? (
+                  <p className="px-3 py-2.5 text-xs text-slate">No matching section found.</p>
+                ) : (
+                  matches.map((item) => (
+                    <button
+                      key={item.to}
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        goQuickRoute(item.to);
+                      }}
+                      className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left transition-colors hover:bg-brand-mist"
+                    >
+                      <span>
+                        <span className="block text-sm font-medium text-ink">{item.label}</span>
+                        <span className="block text-xs text-slate">{item.hint}</span>
+                      </span>
+                      <ArrowRight className="size-3.5 text-brand" />
+                    </button>
+                  ))
+                )}
+              </div>
+            ) : null}
+          </div>
           <Link
             to="/transactions"
-            className="relative ml-auto flex size-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface md:ml-0"
+            className="btn-tactile relative ml-auto flex size-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface hover:border-brand/40 md:ml-0"
             aria-label="Activity"
           >
             <Bell className="size-4" />
             {ledgerCount > 0 ? <span className="absolute top-2 right-2 size-2 rounded-full bg-brand" /> : null}
           </Link>
-          <div className="flex shrink-0 items-center gap-2 rounded-full border border-line bg-surface p-1 sm:pr-3">
+          <Link
+            to="/account"
+            className="btn-tactile flex shrink-0 items-center gap-2 rounded-full border border-line bg-surface p-1 hover:border-brand/40 sm:pr-3"
+          >
             <span className="flex size-8 items-center justify-center rounded-full bg-brand-soft text-xs font-semibold text-brand">
               {initials}
             </span>
             <span className="hidden text-left sm:block">
-              <span className="block text-sm font-semibold leading-tight">{name}</span>
+              <span className="block text-sm leading-tight font-semibold">{name}</span>
               <span className="block text-xs text-slate">Member</span>
             </span>
-          </div>
+          </Link>
           <button
             type="button"
             onClick={handleLogout}
-            className="flex size-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-slate hover:text-ink"
+            className="btn-tactile flex size-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-slate hover:border-danger/30 hover:text-ink"
             aria-label="Log out"
             title="Log out"
           >
@@ -126,26 +210,16 @@ export function Shell({ children }: { children: ReactNode }) {
               to={item.to}
               className={cn(
                 "relative flex h-14 flex-col items-center justify-center gap-1 px-0.5 text-[10px] leading-none font-medium whitespace-nowrap transition-colors",
-                active ? "font-semibold text-brand" : "text-slate",
+                active ? "font-semibold text-brand" : "text-slate hover:text-ink",
               )}
             >
-              <Icon className="size-5" strokeWidth={active ? 2.2 : 1.75} />
+              {active ? <span className="absolute top-0 h-0.5 w-6 rounded-full bg-brand" aria-hidden="true" /> : null}
+              <Icon className={cn("size-5 transition-transform duration-150", active && "scale-105")} strokeWidth={active ? 2.2 : 1.75} />
               <span>{item.label}</span>
             </Link>
           );
         })}
       </nav>
     </div>
-  );
-}
-
-function Bars() {
-  return (
-    <span className="flex h-5 items-end gap-0.5" aria-hidden="true">
-      <span className="h-2 w-1 rounded-sm bg-brand" />
-      <span className="h-3 w-1 rounded-sm bg-brand" />
-      <span className="h-4 w-1 rounded-sm bg-brand" />
-      <span className="h-5 w-1 rounded-sm bg-brand" />
-    </span>
   );
 }

@@ -11,20 +11,38 @@ export type TradeAccount = PublicAccount & {
 };
 
 const SESSION = "tradebot-session";
+let memorySessionEmail: string | null = null;
 
 export function getSessionEmail(): string | null {
-  if (typeof localStorage === "undefined") return null;
-  return localStorage.getItem(SESSION);
+  if (typeof localStorage !== "undefined") {
+    try {
+      const stored = localStorage.getItem(SESSION);
+      if (stored) {
+        memorySessionEmail = stored;
+        return stored;
+      }
+    } catch {
+      /* fallback to in-memory session when storage is restricted */
+    }
+  }
+  return memorySessionEmail;
 }
 
 export function setSessionEmail(email: string | null) {
-  if (typeof localStorage === "undefined") return;
-  if (email) localStorage.setItem(SESSION, email.trim().toLowerCase());
-  else localStorage.removeItem(SESSION);
+  const normalized = email ? email.trim().toLowerCase() : null;
+  memorySessionEmail = normalized;
+  if (typeof localStorage !== "undefined") {
+    try {
+      if (normalized) localStorage.setItem(SESSION, normalized);
+      else localStorage.removeItem(SESSION);
+    } catch {
+      /* ignore restricted storage errors */
+    }
+  }
 }
 
 export async function findAccount(email: string): Promise<boolean> {
-  const res = await findAccountFn({ data: { email } });
+  const res = await findAccountFn({ data: { email: email.trim() } });
   return res.exists;
 }
 
@@ -47,21 +65,25 @@ export async function saveAccount(account: {
 }
 
 export async function signInAccount(email: string, password: string) {
-  const res = await signInAccountFn({ data: { email, password } });
+  const res = await signInAccountFn({ data: { email: email.trim(), password } });
   if (!res.ok) return { ok: false as const, error: res.error };
   setSessionEmail(res.account.email);
   return { ok: true as const, account: res.account, deskJson: res.deskJson };
 }
 
 export async function updatePassword(email: string, password: string) {
-  const res = await updatePasswordFn({ data: { email, password } });
+  const res = await updatePasswordFn({ data: { email: email.trim(), password } });
   return res.ok;
 }
 
 export function clearAccountSession() {
   setSessionEmail(null);
   if (typeof localStorage !== "undefined") {
-    localStorage.removeItem("tradebot-desk-v2");
-    localStorage.removeItem("tradebot-desk-v3");
+    try {
+      localStorage.removeItem("tradebot-desk-v2");
+      localStorage.removeItem("tradebot-desk-v3");
+    } catch {
+      /* ignore restricted storage errors */
+    }
   }
 }

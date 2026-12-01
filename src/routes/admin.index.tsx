@@ -25,7 +25,7 @@ function AdminHome() {
     <div>
       <p className="text-xs text-slate sm:text-sm" suppressHydrationWarning>{greeting()}, Admin</p>
       <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-4xl">Admin Dashboard</h1>
-      <p className="mt-1 text-sm text-slate">Live operational view across registered TradeBot accounts and database records.</p>
+      <p className="mt-1 text-sm text-slate">Live operational view across registered Ally Invest accounts and database records.</p>
       <div className="mt-4 grid grid-cols-2 gap-2.5 sm:mt-5 sm:gap-3 xl:grid-cols-3 2xl:grid-cols-6">
         <Stat label="Total Users" value={String(users.length)} />
         <Stat label="Active Users" value={String(activeUsers)} />

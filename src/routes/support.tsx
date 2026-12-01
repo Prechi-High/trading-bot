@@ -44,7 +44,7 @@ function SupportPage() {
         <section id="support" className="mt-6 rounded-3xl border border-line bg-surface p-5 sm:mt-8 sm:p-6">
           <h1 className="font-display text-2xl font-semibold sm:text-3xl">Support</h1>
           <p className="mt-2 text-sm leading-relaxed text-slate">
-            Need help with your TradeBot account, deposits, or withdrawals? Send a message below and our team will review it.
+            Need help with your Ally Invest account, deposits, or withdrawals? Send a message below and our team will review it.
           </p>
           {ticketId ? (
             <div className="mt-5 rounded-2xl border border-success/30 bg-success/10 p-4 text-sm">

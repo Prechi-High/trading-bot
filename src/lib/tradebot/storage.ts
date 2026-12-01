@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { REFERRAL_SIGNUP_BONUS_CENTS, type Cycle, type LedgerEntry, type LevelId, type Referral } from "@/lib/desk/model";
+import { type Cycle, type LedgerEntry, type LevelId, type Referral } from "@/lib/desk/model";
 
 export type PublicAccount = {
   first: string;
@@ -20,6 +20,7 @@ type StoredDeskData = {
   ledger: LedgerEntry[];
   referrals: Referral[];
   milestoneClaimed: boolean;
+  claimedMilestoneIds?: string[];
   bonusTradeClaimed?: boolean;
   accrualCents: number;
   depositTaskCents: number;
@@ -30,23 +31,94 @@ type StoredDeskData = {
   vipOverride?: string;
 };
 
-type FallbackSql = {
+type PgSql = {
   <T = Record<string, unknown>>(
     strings: TemplateStringsArray,
     ...values: unknown[]
   ): Promise<T[]>;
 };
 
-const globalFallback = globalThis as typeof globalThis & {
-  __tradebotPglite__?: Promise<FallbackSql>;
+type LocalAccountRow = {
+  email: string;
+  first_name: string;
+  last_name: string;
+  password_hash: string;
+  referral_code: string | null;
+  referred_by: string | null;
+  created_at: string;
+  updated_at: string;
 };
 
-async function getFallbackSql(): Promise<FallbackSql> {
-  globalFallback.__tradebotPglite__ ??= (async () => {
-    const { PGlite } = await import("@electric-sql/pglite");
-    const pg = new PGlite();
-    await pg.waitReady;
-    await pg.exec(`
+type LocalDeskRow = {
+  owner_key: string;
+  data: StoredDeskData;
+  updated_at: string;
+};
+
+type LocalTxRow = {
+  id: string;
+  owner_email: string;
+  kind: string;
+  amount_cents: number;
+  status: string;
+  source: string;
+  created_at: string;
+};
+
+type LocalReferralRow = {
+  id: string;
+  referrer_email: string;
+  referred_email: string;
+  referred_name: string;
+  referral_code: string;
+  reward_cents: number;
+  status: string;
+  created_at: string;
+};
+
+type LocalTicketRow = {
+  id: string;
+  email: string;
+  subject: string;
+  message: string;
+  status: string;
+  created_at: string;
+};
+
+type LocalStore = {
+  accounts: Record<string, LocalAccountRow>;
+  deskStates: Record<string, LocalDeskRow>;
+  adminState: Record<string, unknown> | null;
+  transactions: Record<string, LocalTxRow>;
+  referrals: Record<string, LocalReferralRow>;
+  supportTickets: LocalTicketRow[];
+};
+
+const globalStoreRef = globalThis as typeof globalThis & {
+  __tradebotPgSql__?: Promise<PgSql>;
+  __tradebotMemStore__?: LocalStore;
+  __tradebotStoreLock__?: Promise<void>;
+};
+
+function getDatabaseUrl(): string | undefined {
+  const raw = typeof process !== "undefined" ? process.env.DATABASE_URL?.trim() ?? "" : "";
+  return /^postgres(?:ql)?:\/\//i.test(raw) ? raw : undefined;
+}
+
+async function getPostgresSql(): Promise<PgSql | null> {
+  const databaseUrl = getDatabaseUrl();
+  if (!databaseUrl) return null;
+
+  globalStoreRef.__tradebotPgSql__ ??= (async () => {
+    const { Pool } = await import("pg");
+    const isLocal =
+      /localhost|127\.0\.0\.1/.test(databaseUrl) || /sslmode=disable/i.test(databaseUrl);
+    const pool = new Pool({
+      connectionString: databaseUrl,
+      ...(isLocal ? {} : { ssl: { rejectUnauthorized: false } }),
+    });
+
+    await pool.query(`
       CREATE TABLE IF NOT EXISTS tradebot_accounts (
         email TEXT PRIMARY KEY,
         first_name TEXT NOT NULL,
@@ -95,6 +167,7 @@ async function getFallbackSql(): Promise<FallbackSql> {
         created_at TIMESTAMPTZ NOT NULL DEFAULT now()
       );
     `);
+
     return async <T = Record<string, unknown>>(
       strings: TemplateStringsArray,
       ...values: unknown[]
@@ -103,14 +176,106 @@ async function getFallbackSql(): Promise<FallbackSql> {
       for (let i = 0; i < values.length; i += 1) {
         text += `$${i + 1}${strings[i + 1]}`;
       }
-      const res = await pg.query<T>(text, values);
-      return res.rows;
+      const res = await pool.query(text, values);
+      return res.rows as T[];
     };
   })().catch((err) => {
-    globalFallback.__tradebotPglite__ = undefined;
+    globalStoreRef.__tradebotPgSql__ = undefined;
     throw err;
   });
-  return globalFallback.__tradebotPglite__;
+
+  return globalStoreRef.__tradebotPgSql__;
+}
+
+function emptyLocalStore(): LocalStore {
+  return {
+    accounts: {},
+    deskStates: {},
+    adminState: null,
+    transactions: {},
+    referrals: {},
+    supportTickets: [],
+  };
+}
+
+function normalizeLocalStore(raw: unknown): LocalStore {
+  const base = emptyLocalStore();
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return base;
+  const obj = raw as Partial<LocalStore>;
+  return {
+    accounts: obj.accounts && typeof obj.accounts === "object" ? obj.accounts : {},
+    deskStates: obj.deskStates && typeof obj.deskStates === "object" ? obj.deskStates : {},
+    adminState:
+      obj.adminState && typeof obj.adminState === "object" && !Array.isArray(obj.adminState)
+        ? obj.adminState
+        : null,
+    transactions: obj.transactions && typeof obj.transactions === "object" ? obj.transactions : {},
+    referrals: obj.referrals && typeof obj.referrals === "object" ? obj.referrals : {},
+    supportTickets: Array.isArray(obj.supportTickets) ? obj.supportTickets : [],
+  };
+}
+
+async function readLocalStoreFromDisk(): Promise<LocalStore> {
+  if (typeof process !== "undefined" && process.env.VERCEL === "1") {
+    globalStoreRef.__tradebotMemStore__ ??= emptyLocalStore();
+    return globalStoreRef.__tradebotMemStore__;
+  }
+  try {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const filePath = path.join(process.cwd(), ".data", "tradebot-store.json");
+    if (fs.existsSync(filePath)) {
+      const text = fs.readFileSync(filePath, "utf8");
+      const parsed = normalizeLocalStore(JSON.parse(text));
+      globalStoreRef.__tradebotMemStore__ = parsed;
+      return parsed;
+    }
+  } catch {
+    /* fall back to in-memory store when filesystem is unavailable */
+  }
+  globalStoreRef.__tradebotMemStore__ ??= emptyLocalStore();
+  return globalStoreRef.__tradebotMemStore__;
+}
+
+async function writeLocalStoreToDisk(store: LocalStore): Promise<void> {
+  globalStoreRef.__tradebotMemStore__ = store;
+  if (typeof process !== "undefined" && process.env.VERCEL === "1") {
+    return;
+  }
+  try {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const dirPath = path.join(process.cwd(), ".data");
+    const filePath = path.join(dirPath, "tradebot-store.json");
+    const tmpPath = path.join(dirPath, `tradebot-store.${process.pid}.${Date.now()}.tmp`);
+    fs.mkdirSync(dirPath, { recursive: true });
+    fs.writeFileSync(tmpPath, JSON.stringify(store, null, 2), "utf8");
+    fs.renameSync(tmpPath, filePath);
+  } catch {
+    /* keep in-memory store if directory is read-only */
+  }
+}
+
+async function withLocalStore<T>(
+  fn: (store: LocalStore) => Promise<{ result: T; dirty: boolean }> | { result: T; dirty: boolean },
+): Promise<T> {
+  const prev = globalStoreRef.__tradebotStoreLock__ ?? Promise.resolve();
+  let release!: () => void;
+  const next = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  globalStoreRef.__tradebotStoreLock__ = prev.catch(() => undefined).then(() => next);
+  await prev.catch(() => undefined);
+  try {
+    const store = await readLocalStoreFromDisk();
+    const { result, dirty } = await fn(store);
+    if (dirty) {
+      await writeLocalStoreToDisk(store);
+    }
+    return result;
+  } finally {
+    release();
+  }
 }
 
 async function hashPassword(password: string): Promise<string> {
@@ -132,17 +297,29 @@ async function verifyPassword(password: string, stored: string): Promise<boolean
 
 async function stableUserId(email: string): Promise<string> {
   const { createHash } = await import("node:crypto");
-  const digest = createHash("sha256").update(email.trim().toLowerCase()).digest("hex").slice(0, 6).toUpperCase();
+  const digest = createHash("sha256")
+    .update(email.trim().toLowerCase())
+    .digest("hex")
+    .slice(0, 6)
+    .toUpperCase();
   return `USR-${digest}`;
 }
 
 function makeReferralCode(name: string): string {
-  const base = (name.split(" ")[0] || "TRD").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4) || "TRD";
+  const base =
+    (name.split(" ")[0] || "TRD")
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "")
+      .slice(0, 4) || "TRD";
   const suffix = Math.floor(1000 + Math.random() * 9000);
   return `${base}${suffix}`;
 }
 
-function buildFreshDeskData(name: string, email: string, joinedAt = new Date().toISOString()): StoredDeskData {
+function buildFreshDeskData(
+  name: string,
+  email: string,
+  joinedAt = new Date().toISOString(),
+): StoredDeskData {
   return {
     profile: {
       name: name.trim() || "Trader",
@@ -156,6 +333,7 @@ function buildFreshDeskData(name: string, email: string, joinedAt = new Date().t
     ledger: [],
     referrals: [],
     milestoneClaimed: false,
+    claimedMilestoneIds: [],
     bonusTradeClaimed: false,
     accrualCents: 0,
     depositTaskCents: 0,
@@ -174,8 +352,6 @@ function isMissingTableError(code?: string, message?: string): boolean {
   );
 }
 
-
-
 function isMissingColumnError(code?: string, message?: string): boolean {
   return (
     code === "42703" ||
@@ -183,8 +359,6 @@ function isMissingColumnError(code?: string, message?: string): boolean {
     Boolean(message && /column .* does not exist|could not find the .* column/i.test(message))
   );
 }
-
-
 
 async function syncLedgerTransactionsSupabase(
   supabase: NonNullable<ReturnType<Awaited<typeof import("@/lib/supabase.server")>["getSupabaseAdmin"]>>,
@@ -216,11 +390,7 @@ async function syncLedgerTransactionsSupabase(
   }
 }
 
-async function syncLedgerTransactionsFallback(
-  sql: FallbackSql,
-  ownerEmail: string,
-  ledger: unknown,
-) {
+async function syncLedgerTransactionsPg(sql: PgSql, ownerEmail: string, ledger: unknown) {
   if (!Array.isArray(ledger) || ledger.length === 0) return;
   for (const item of ledger.slice(0, 50)) {
     if (!item || typeof item !== "object" || typeof (item as LedgerEntry).id !== "string") continue;
@@ -230,6 +400,23 @@ async function syncLedgerTransactionsFallback(
       VALUES (${entry.id}, ${ownerEmail}, ${entry.kind}, ${Math.trunc(entry.amountCents)}, ${entry.status}, ${entry.source}, ${entry.createdAt})
       ON CONFLICT (id) DO UPDATE SET status = EXCLUDED.status, amount_cents = EXCLUDED.amount_cents
     `;
+  }
+}
+
+function syncLedgerTransactionsLocal(store: LocalStore, ownerEmail: string, ledger: unknown) {
+  if (!Array.isArray(ledger) || ledger.length === 0) return;
+  for (const item of ledger.slice(0, 50)) {
+    if (!item || typeof item !== "object" || typeof (item as LedgerEntry).id !== "string") continue;
+    const entry = item as LedgerEntry;
+    store.transactions[entry.id] = {
+      id: entry.id,
+      owner_email: ownerEmail,
+      kind: entry.kind,
+      amount_cents: Math.trunc(entry.amountCents),
+      status: entry.status,
+      source: entry.source,
+      created_at: entry.createdAt,
+    };
   }
 }
 
@@ -252,14 +439,19 @@ function formatRelativeTime(iso: string): string {
   if (diffSec < 60) return "Just now";
   if (diffSec < 3600) return `${Math.floor(diffSec / 60)} min ago`;
   if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} hours ago`;
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return new Date(iso).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 }
 
 const VIP_BY_LEVEL = ["Starter", "Silver", "Gold", "VIP", "Elite", "Platinum"] as const;
 
 export const registerAccountFn = createServerFn({ method: "POST" })
   .validator(
-    (input: { first: string; last: string; email: string; password: string; referralCode?: string }) => input,
+    (input: { first: string; last: string; email: string; password: string; referralCode?: string }) =>
+      input,
   )
   .handler(
     async ({
@@ -290,15 +482,224 @@ export const registerAccountFn = createServerFn({ method: "POST" })
           .eq("email", email)
           .maybeSingle<{ email: string }>();
 
-        if (existErr && existErr.code && existErr.code !== "PGRST205" && existErr.code !== "42P01") {
-          return { ok: false, error: "Could not reach Supabase." };
+        if (existErr && existErr.code && !isMissingTableError(existErr.code, existErr.message)) {
+          return { ok: false, error: "Could not reach database." };
         }
 
-        if (existing) {
+        if (!existErr || !isMissingTableError(existErr.code, existErr.message)) {
+          if (existing) {
+            return { ok: false, error: "An account with this email already exists." };
+          }
+
+          let { error: insertErr } = await supabase.from("tradebot_accounts").insert({
+            email,
+            first_name: first,
+            last_name: last,
+            password_hash: passwordHash,
+            referral_code: freshDesk.profile.code,
+            referred_by: refCode || null,
+            created_at: now,
+            updated_at: now,
+          });
+
+          if (insertErr && isMissingColumnError(insertErr.code, insertErr.message)) {
+            ({ error: insertErr } = await supabase.from("tradebot_accounts").insert({
+              email,
+              first_name: first,
+              last_name: last,
+              password_hash: passwordHash,
+              created_at: now,
+              updated_at: now,
+            }));
+          }
+
+          if (insertErr && !isMissingTableError(insertErr.code, insertErr.message)) {
+            return { ok: false, error: "Could not create account." };
+          }
+
+          if (!insertErr) {
+            const { error: deskUpsertErr } = await supabase.from("tradebot_desk_states").upsert(
+              {
+                owner_key: email,
+                data: freshDesk,
+                updated_at: now,
+              },
+              { onConflict: "owner_key" },
+            );
+            if (deskUpsertErr) {
+              if (!isMissingTableError(deskUpsertErr.code, deskUpsertErr.message)) {
+                return { ok: false, error: "Could not initialize user state." };
+              }
+            } else {
+              let referralApplied = false;
+              if (refCode) {
+                let matchedOwnerKey: string | null = null;
+                let matchedDesk: StoredDeskData | null = null;
+
+                const { data: matchedAcc } = await supabase
+                  .from("tradebot_accounts")
+                  .select("email")
+                  .eq("referral_code", refCode)
+                  .neq("email", email)
+                  .maybeSingle<{ email: string }>();
+
+                if (matchedAcc?.email) {
+                  const { data: deskRow } = await supabase
+                    .from("tradebot_desk_states")
+                    .select("owner_key, data")
+                    .eq("owner_key", matchedAcc.email)
+                    .maybeSingle<{ owner_key: string; data: unknown }>();
+                  const parsed = parseJsonData<StoredDeskData>(deskRow?.data);
+                  if (parsed) {
+                    matchedOwnerKey = deskRow!.owner_key;
+                    matchedDesk = parsed;
+                  }
+                }
+
+                if (!matchedDesk) {
+                  const { data: allDesks } = await supabase
+                    .from("tradebot_desk_states")
+                    .select("owner_key, data");
+                  if (Array.isArray(allDesks)) {
+                    for (const row of allDesks as Array<{ owner_key: string; data: unknown }>) {
+                      if (row.owner_key === email) continue;
+                      const parsed = parseJsonData<StoredDeskData>(row.data);
+                      if (parsed?.profile?.code?.toUpperCase() === refCode) {
+                        matchedOwnerKey = row.owner_key;
+                        matchedDesk = parsed;
+                        break;
+                      }
+                    }
+                  }
+                }
+
+                if (matchedOwnerKey && matchedDesk) {
+                  const refId = `ref_${Date.now().toString(36)}`;
+                  const updatedReferrals: Referral[] = [
+                    ...(Array.isArray(matchedDesk.referrals) ? matchedDesk.referrals : []),
+                    {
+                      id: refId,
+                      name: fullName,
+                      email,
+                      joinedAt: now,
+                      rewardCents: 0,
+                      status: "pending_deposit",
+                    },
+                  ];
+                  const updatedReferrerDesk: StoredDeskData = {
+                    ...matchedDesk,
+                    referrals: updatedReferrals,
+                  };
+                  await supabase
+                    .from("tradebot_desk_states")
+                    .update({ data: updatedReferrerDesk, updated_at: now })
+                    .eq("owner_key", matchedOwnerKey);
+                  await supabase.from("tradebot_referrals").insert({
+                    id: refId,
+                    referrer_email: matchedOwnerKey,
+                    referred_email: email,
+                    referred_name: fullName,
+                    referral_code: refCode,
+                    reward_cents: 0,
+                    status: "pending_deposit",
+                    created_at: now,
+                  });
+                  referralApplied = true;
+                }
+              }
+
+              return {
+                ok: true,
+                account: { first, last, email },
+                deskJson: JSON.stringify(freshDesk),
+                referralApplied,
+              };
+            }
+          }
+        }
+      }
+
+      const pgSql = await getPostgresSql();
+      if (pgSql) {
+        const existing = await pgSql<{ email: string }>`
+          SELECT email FROM tradebot_accounts WHERE email = ${email} LIMIT 1
+        `;
+        if (existing.length > 0) {
           return { ok: false, error: "An account with this email already exists." };
         }
 
-        let { error: insertErr } = await supabase.from("tradebot_accounts").insert({
+        await pgSql`
+          INSERT INTO tradebot_accounts (email, first_name, last_name, password_hash, referral_code, referred_by, created_at, updated_at)
+          VALUES (${email}, ${first}, ${last}, ${passwordHash}, ${freshDesk.profile.code}, ${refCode || null}, now(), now())
+        `;
+        const deskJson = JSON.stringify(freshDesk);
+        await pgSql`
+          INSERT INTO tradebot_desk_states (owner_key, data, updated_at)
+          VALUES (${email}, ${deskJson}::jsonb, now())
+          ON CONFLICT (owner_key) DO UPDATE SET
+            data = EXCLUDED.data,
+            updated_at = now()
+        `;
+
+        let referralApplied = false;
+        if (refCode) {
+          const rows = await pgSql<{ owner_key: string; data: unknown }>`
+            SELECT owner_key, data FROM tradebot_desk_states WHERE owner_key <> ${email}
+          `;
+          for (const row of rows) {
+            const parsed = parseJsonData<StoredDeskData>(row.data);
+            if (parsed?.profile?.code?.toUpperCase() === refCode) {
+              const refId = `ref_${Date.now().toString(36)}`;
+              const updatedReferrerDesk: StoredDeskData = {
+                ...parsed,
+                referrals: [
+                  ...(Array.isArray(parsed.referrals) ? parsed.referrals : []),
+                  {
+                    id: refId,
+                    name: fullName,
+                    email,
+                    joinedAt: now,
+                    rewardCents: 0,
+                    status: "pending_deposit",
+                  },
+                ],
+              };
+              const refJson = JSON.stringify(updatedReferrerDesk);
+              await pgSql`
+                UPDATE tradebot_desk_states
+                SET data = ${refJson}::jsonb, updated_at = now()
+                WHERE owner_key = ${row.owner_key}
+              `;
+              await pgSql`
+                INSERT INTO tradebot_referrals (id, referrer_email, referred_email, referred_name, referral_code, reward_cents, status, created_at)
+                VALUES (${refId}, ${row.owner_key}, ${email}, ${fullName}, ${refCode}, 0, 'pending_deposit', ${now})
+              `;
+              referralApplied = true;
+              break;
+            }
+          }
+        }
+
+        return {
+          ok: true,
+          account: { first, last, email },
+          deskJson,
+          referralApplied,
+        };
+      }
+
+      return withLocalStore<
+        | { ok: true; account: PublicAccount; deskJson: string; referralApplied: boolean }
+        | { ok: false; error: string }
+      >((store) => {
+        if (store.accounts[email]) {
+          return {
+            dirty: false,
+            result: { ok: false, error: "An account with this email already exists." },
+          };
+        }
+
+        store.accounts[email] = {
           email,
           first_name: first,
           last_name: last,
@@ -307,190 +708,60 @@ export const registerAccountFn = createServerFn({ method: "POST" })
           referred_by: refCode || null,
           created_at: now,
           updated_at: now,
-        });
+        };
+        store.deskStates[email] = {
+          owner_key: email,
+          data: freshDesk,
+          updated_at: now,
+        };
 
-        if (insertErr && isMissingColumnError(insertErr.code, insertErr.message)) {
-          ({ error: insertErr } = await supabase.from("tradebot_accounts").insert({
-            email,
-            first_name: first,
-            last_name: last,
-            password_hash: passwordHash,
-            created_at: now,
-            updated_at: now,
-          }));
-        }
-
-        if (insertErr) {
-          return { ok: false, error: "Could not create account in Supabase." };
-        }
-
-        const { error: deskUpsertErr } = await supabase.from("tradebot_desk_states").upsert(
-          {
-            owner_key: email,
-            data: freshDesk,
-            updated_at: now,
-          },
-          { onConflict: "owner_key" },
-        );
-        if (deskUpsertErr) {
-          if (!isMissingTableError(deskUpsertErr.code, deskUpsertErr.message)) {
-            return { ok: false, error: "Could not initialize user state in Supabase." };
-          }
-          // Fall through to fallback SQL if table is missing
-        } else {
-          // If successful in Supabase, return success
-          let referralApplied = false;
-          if (refCode) {
-            let matchedOwnerKey: string | null = null;
-            let matchedDesk: StoredDeskData | null = null;
-
-            const { data: matchedAcc } = await supabase
-              .from("tradebot_accounts")
-              .select("email")
-              .eq("referral_code", refCode)
-              .neq("email", email)
-              .maybeSingle<{ email: string }>();
-
-            if (matchedAcc?.email) {
-              const { data: deskRow } = await supabase
-                .from("tradebot_desk_states")
-                .select("owner_key, data")
-                .eq("owner_key", matchedAcc.email)
-                .maybeSingle<{ owner_key: string; data: unknown }>();
-              const parsed = parseJsonData<StoredDeskData>(deskRow?.data);
-              if (parsed) {
-                matchedOwnerKey = deskRow!.owner_key;
-                matchedDesk = parsed;
-              }
-            }
-
-            if (!matchedDesk) {
-              const { data: allDesks } = await supabase
-                .from("tradebot_desk_states")
-                .select("owner_key, data");
-              if (Array.isArray(allDesks)) {
-                for (const row of allDesks as Array<{ owner_key: string; data: unknown }>) {
-                  if (row.owner_key === email) continue;
-                  const parsed = parseJsonData<StoredDeskData>(row.data);
-                  if (parsed?.profile?.code?.toUpperCase() === refCode) {
-                    matchedOwnerKey = row.owner_key;
-                    matchedDesk = parsed;
-                    break;
-                  }
-                }
-              }
-            }
-
-            if (matchedOwnerKey && matchedDesk) {
+        let referralApplied = false;
+        if (refCode) {
+          for (const [ownerKey, row] of Object.entries(store.deskStates)) {
+            if (ownerKey === email) continue;
+            if (row.data?.profile?.code?.toUpperCase() === refCode) {
               const refId = `ref_${Date.now().toString(36)}`;
-              const updatedReferrals: Referral[] = [
-                ...(Array.isArray(matchedDesk.referrals) ? matchedDesk.referrals : []),
-                {
-                  id: refId,
-                  name: fullName,
-                  email,
-                  joinedAt: now,
-                  rewardCents: 0,
-                  status: "pending_deposit",
-                },
-              ];
-              const updatedReferrerDesk: StoredDeskData = {
-                ...matchedDesk,
-                referrals: updatedReferrals,
+              row.data = {
+                ...row.data,
+                referrals: [
+                  ...(Array.isArray(row.data.referrals) ? row.data.referrals : []),
+                  {
+                    id: refId,
+                    name: fullName,
+                    email,
+                    joinedAt: now,
+                    rewardCents: 0,
+                    status: "pending_deposit",
+                  },
+                ],
               };
-              await supabase
-                .from("tradebot_desk_states")
-                .update({ data: updatedReferrerDesk, updated_at: now })
-                .eq("owner_key", matchedOwnerKey);
-              await supabase.from("tradebot_referrals").insert({
+              row.updated_at = now;
+              store.referrals[refId] = {
                 id: refId,
-                referrer_email: matchedOwnerKey,
+                referrer_email: ownerKey,
                 referred_email: email,
                 referred_name: fullName,
                 referral_code: refCode,
                 reward_cents: 0,
                 status: "pending_deposit",
                 created_at: now,
-              });
+              };
               referralApplied = true;
+              break;
             }
           }
+        }
 
-          return {
-            ok: true,
+        return {
+          dirty: true,
+          result: {
+            ok: true as const,
             account: { first, last, email },
             deskJson: JSON.stringify(freshDesk),
             referralApplied,
-          };
-        }
-      }
-
-      const sql = await getFallbackSql();
-      const existing = await sql<{ email: string }>`
-        SELECT email FROM tradebot_accounts WHERE email = ${email} LIMIT 1
-      `;
-      if (existing.length > 0) {
-        return { ok: false, error: "An account with this email already exists." };
-      }
-
-      await sql`
-        INSERT INTO tradebot_accounts (email, first_name, last_name, password_hash, referral_code, referred_by, created_at, updated_at)
-        VALUES (${email}, ${first}, ${last}, ${passwordHash}, ${freshDesk.profile.code}, ${refCode || null}, now(), now())
-      `;
-      const deskJson = JSON.stringify(freshDesk);
-      await sql`
-        INSERT INTO tradebot_desk_states (owner_key, data, updated_at)
-        VALUES (${email}, ${deskJson}::jsonb, now())
-        ON CONFLICT (owner_key) DO UPDATE SET
-          data = EXCLUDED.data,
-          updated_at = now()
-      `;
-
-      let referralApplied = false;
-      if (refCode) {
-        const rows = await sql<{ owner_key: string; data: unknown }>`
-          SELECT owner_key, data FROM tradebot_desk_states WHERE owner_key <> ${email}
-        `;
-        for (const row of rows) {
-          const parsed = parseJsonData<StoredDeskData>(row.data);
-          if (parsed?.profile?.code?.toUpperCase() === refCode) {
-            const refId = `ref_${Date.now().toString(36)}`;
-            const updatedReferrerDesk: StoredDeskData = {
-              ...parsed,
-              referrals: [
-                ...(Array.isArray(parsed.referrals) ? parsed.referrals : []),
-                {
-                  id: refId,
-                  name: fullName,
-                  email,
-                  joinedAt: now,
-                  rewardCents: 0,
-                  status: "pending_deposit",
-                },
-              ],
-            };
-            const refJson = JSON.stringify(updatedReferrerDesk);
-            await sql`
-              UPDATE tradebot_desk_states
-              SET data = ${refJson}::jsonb, updated_at = now()
-              WHERE owner_key = ${row.owner_key}
-            `;
-            await sql`
-              INSERT INTO tradebot_referrals (id, referrer_email, referred_email, referred_name, referral_code, reward_cents, status, created_at)
-              VALUES (${refId}, ${row.owner_key}, ${email}, ${fullName}, ${refCode}, 0, 'pending_deposit', ${now})
-            `;
-            referralApplied = true;
-            break;
-          }
-        }
-      }
-
-      return {
-        ok: true,
-        account: { first, last, email },
-        deskJson,
-        referralApplied,
-      };
+          },
+        };
+      });
     },
   );
 
@@ -523,26 +794,76 @@ export const signInAccountFn = createServerFn({ method: "POST" })
             password_hash: string;
             created_at: string;
           }>();
-        if (error && error.code && error.code !== "PGRST205" && error.code !== "42P01") {
-          return { ok: false, error: "Could not verify account with Supabase." };
+        if (error && error.code && !isMissingTableError(error.code, error.message)) {
+          return { ok: false, error: "Could not verify account right now." };
         }
+        if (!error) {
+          if (!row || !(await verifyPassword(data.password, row.password_hash))) {
+            return { ok: false, error: "Email or password does not match an account." };
+          }
+
+          const { data: deskRow } = await supabase
+            .from("tradebot_desk_states")
+            .select("data")
+            .eq("owner_key", email)
+            .maybeSingle<{ data: unknown }>();
+
+          let desk = parseJsonData<StoredDeskData>(deskRow?.data);
+          if (!desk) {
+            desk = buildFreshDeskData(
+              `${row.first_name} ${row.last_name}`.trim(),
+              row.email,
+              row.created_at,
+            );
+            await supabase.from("tradebot_desk_states").upsert(
+              { owner_key: email, data: desk, updated_at: new Date().toISOString() },
+              { onConflict: "owner_key" },
+            );
+          }
+
+          return {
+            ok: true,
+            account: { first: row.first_name, last: row.last_name, email: row.email },
+            deskJson: JSON.stringify(desk),
+          };
+        }
+      }
+
+      const pgSql = await getPostgresSql();
+      if (pgSql) {
+        const rows = await pgSql<{
+          email: string;
+          first_name: string;
+          last_name: string;
+          password_hash: string;
+          created_at: string;
+        }>`
+          SELECT email, first_name, last_name, password_hash, created_at
+          FROM tradebot_accounts
+          WHERE email = ${email}
+          LIMIT 1
+        `;
+        const row = rows[0];
         if (!row || !(await verifyPassword(data.password, row.password_hash))) {
           return { ok: false, error: "Email or password does not match an account." };
         }
 
-        const { data: deskRow } = await supabase
-          .from("tradebot_desk_states")
-          .select("data")
-          .eq("owner_key", email)
-          .maybeSingle<{ data: unknown }>();
-
-        let desk = parseJsonData<StoredDeskData>(deskRow?.data);
+        const deskRows = await pgSql<{ data: unknown }>`
+          SELECT data FROM tradebot_desk_states WHERE owner_key = ${email} LIMIT 1
+        `;
+        let desk = parseJsonData<StoredDeskData>(deskRows[0]?.data);
         if (!desk) {
-          desk = buildFreshDeskData(`${row.first_name} ${row.last_name}`.trim(), row.email, row.created_at);
-          await supabase.from("tradebot_desk_states").upsert(
-            { owner_key: email, data: desk, updated_at: new Date().toISOString() },
-            { onConflict: "owner_key" },
+          desk = buildFreshDeskData(
+            `${row.first_name} ${row.last_name}`.trim(),
+            row.email,
+            row.created_at,
           );
+          const deskJson = JSON.stringify(desk);
+          await pgSql`
+            INSERT INTO tradebot_desk_states (owner_key, data, updated_at)
+            VALUES (${email}, ${deskJson}::jsonb, now())
+            ON CONFLICT (owner_key) DO UPDATE SET data = EXCLUDED.data, updated_at = now()
+          `;
         }
 
         return {
@@ -552,43 +873,43 @@ export const signInAccountFn = createServerFn({ method: "POST" })
         };
       }
 
-      const sql = await getFallbackSql();
-      const rows = await sql<{
-        email: string;
-        first_name: string;
-        last_name: string;
-        password_hash: string;
-        created_at: string;
-      }>`
-        SELECT email, first_name, last_name, password_hash, created_at
-        FROM tradebot_accounts
-        WHERE email = ${email}
-        LIMIT 1
-      `;
-      const row = rows[0];
-      if (!row || !(await verifyPassword(data.password, row.password_hash))) {
-        return { ok: false, error: "Email or password does not match an account." };
-      }
+      return withLocalStore<
+        | { ok: true; account: PublicAccount; deskJson: string }
+        | { ok: false; error: string }
+      >(async (store) => {
+        const row = store.accounts[email];
+        if (!row || !(await verifyPassword(data.password, row.password_hash))) {
+          return {
+            dirty: false,
+            result: { ok: false, error: "Email or password does not match an account." },
+          };
+        }
 
-      const deskRows = await sql<{ data: unknown }>`
-        SELECT data FROM tradebot_desk_states WHERE owner_key = ${email} LIMIT 1
-      `;
-      let desk = parseJsonData<StoredDeskData>(deskRows[0]?.data);
-      if (!desk) {
-        desk = buildFreshDeskData(`${row.first_name} ${row.last_name}`.trim(), row.email, row.created_at);
-        const deskJson = JSON.stringify(desk);
-        await sql`
-          INSERT INTO tradebot_desk_states (owner_key, data, updated_at)
-          VALUES (${email}, ${deskJson}::jsonb, now())
-          ON CONFLICT (owner_key) DO UPDATE SET data = EXCLUDED.data, updated_at = now()
-        `;
-      }
+        let dirty = false;
+        let desk = store.deskStates[email]?.data;
+        if (!desk) {
+          desk = buildFreshDeskData(
+            `${row.first_name} ${row.last_name}`.trim(),
+            row.email,
+            row.created_at,
+          );
+          store.deskStates[email] = {
+            owner_key: email,
+            data: desk,
+            updated_at: new Date().toISOString(),
+          };
+          dirty = true;
+        }
 
-      return {
-        ok: true,
-        account: { first: row.first_name, last: row.last_name, email: row.email },
-        deskJson: JSON.stringify(desk),
-      };
+        return {
+          dirty,
+          result: {
+            ok: true as const,
+            account: { first: row.first_name, last: row.last_name, email: row.email },
+            deskJson: JSON.stringify(desk),
+          },
+        };
+      });
     },
   );
 
@@ -607,15 +928,22 @@ export const findAccountFn = createServerFn({ method: "POST" })
         .select("email")
         .eq("email", email)
         .maybeSingle<{ email: string }>();
-      if (error) return { exists: false };
-      return { exists: Boolean(row) };
+      if (!error) return { exists: Boolean(row) };
+      if (!isMissingTableError(error.code, error.message)) return { exists: false };
     }
 
-    const sql = await getFallbackSql();
-    const rows = await sql<{ email: string }>`
-      SELECT email FROM tradebot_accounts WHERE email = ${email} LIMIT 1
-    `;
-    return { exists: rows.length > 0 };
+    const pgSql = await getPostgresSql();
+    if (pgSql) {
+      const rows = await pgSql<{ email: string }>`
+        SELECT email FROM tradebot_accounts WHERE email = ${email} LIMIT 1
+      `;
+      return { exists: rows.length > 0 };
+    }
+
+    return withLocalStore((store) => ({
+      dirty: false,
+      result: { exists: Boolean(store.accounts[email]) },
+    }));
   });
 
 export const updatePasswordFn = createServerFn({ method: "POST" })
@@ -637,18 +965,30 @@ export const updatePasswordFn = createServerFn({ method: "POST" })
         })
         .eq("email", email)
         .select("email");
-      if (error) return { ok: false };
-      return { ok: Array.isArray(updated) && updated.length > 0 };
+      if (!error) return { ok: Array.isArray(updated) && updated.length > 0 };
+      if (!isMissingTableError(error.code, error.message)) return { ok: false };
     }
 
-    const sql = await getFallbackSql();
-    const rows = await sql<{ email: string }>`
-      UPDATE tradebot_accounts
-      SET password_hash = ${passwordHash}, updated_at = now()
-      WHERE email = ${email}
-      RETURNING email
-    `;
-    return { ok: rows.length > 0 };
+    const pgSql = await getPostgresSql();
+    if (pgSql) {
+      const rows = await pgSql<{ email: string }>`
+        UPDATE tradebot_accounts
+        SET password_hash = ${passwordHash}, updated_at = now()
+        WHERE email = ${email}
+        RETURNING email
+      `;
+      return { ok: rows.length > 0 };
+    }
+
+    return withLocalStore<{ ok: boolean }>((store) => {
+      const existing = store.accounts[email];
+      if (!existing) {
+        return { dirty: false, result: { ok: false } };
+      }
+      existing.password_hash = passwordHash;
+      existing.updated_at = new Date().toISOString();
+      return { dirty: true, result: { ok: true } };
+    });
   });
 
 export const loadDeskStateFn = createServerFn({ method: "POST" })
@@ -666,113 +1006,313 @@ export const loadDeskStateFn = createServerFn({ method: "POST" })
         .select("data")
         .eq("owner_key", ownerKey)
         .maybeSingle<{ data: unknown }>();
-      if (error || !row) return { json: null };
+      if (!error) {
+        if (!row) return { json: null };
+        return { json: typeof row.data === "string" ? row.data : JSON.stringify(row.data) };
+      }
+      if (!isMissingTableError(error.code, error.message)) return { json: null };
+    }
+
+    const pgSql = await getPostgresSql();
+    if (pgSql) {
+      const rows = await pgSql<{ data: unknown }>`
+        SELECT data FROM tradebot_desk_states WHERE owner_key = ${ownerKey} LIMIT 1
+      `;
+      const row = rows[0];
+      if (!row) return { json: null };
       return { json: typeof row.data === "string" ? row.data : JSON.stringify(row.data) };
     }
 
-    const sql = await getFallbackSql();
-    const rows = await sql<{ data: unknown }>`
-      SELECT data FROM tradebot_desk_states WHERE owner_key = ${ownerKey} LIMIT 1
-    `;
-    const row = rows[0];
-    if (!row) return { json: null };
-    return { json: typeof row.data === "string" ? row.data : JSON.stringify(row.data) };
+    return withLocalStore((store) => {
+      const row = store.deskStates[ownerKey];
+      return {
+        dirty: false,
+        result: { json: row ? JSON.stringify(row.data) : null },
+      };
+    });
   });
 
-async function checkAndRewardReferrerOnDeposit(depositorEmail: string, depositAmountCents: number) {
-  if (depositAmountCents <= 0) return;
-  const { getSupabaseAdmin } = await import("@/lib/supabase.server");
-  const supabase = getSupabaseAdmin();
+function computeReferralRewardCents(
+  adminConfig: { referralConfig?: { rewardType?: "fixed" | "percentage"; rewardValue?: number } } | null,
+  qualifyingAmountCents: number,
+): number {
+  const rewardType = adminConfig?.referralConfig?.rewardType ?? "fixed";
+  const rewardVal = adminConfig?.referralConfig?.rewardValue ?? 10;
+  return rewardType === "percentage"
+    ? Math.max(0, Math.round((qualifyingAmountCents * rewardVal) / 100))
+    : Math.max(0, Math.round(rewardVal * 100));
+}
 
-  if (supabase) {
-    const { data: userAcc } = await supabase
-      .from("tradebot_accounts")
-      .select("first_name, last_name, referred_by")
-      .eq("email", depositorEmail)
-      .maybeSingle<{ first_name: string; last_name: string; referred_by: string | null }>();
+async function checkAndRewardReferrerOnDeposit(
+  depositorEmail: string,
+  options: { depositAmountCents: number; activatedLevelCents: number; activatedLevelName?: string },
+) {
+  const { depositAmountCents, activatedLevelCents, activatedLevelName } = options;
+  if (depositAmountCents <= 0 && activatedLevelCents <= 0) return;
 
-    if (!userAcc?.referred_by) return;
+  try {
+    const { getSupabaseAdmin } = await import("@/lib/supabase.server");
+    const supabase = getSupabaseAdmin();
 
-    const { data: refAcc } = await supabase
-      .from("tradebot_accounts")
-      .select("email")
-      .eq("referral_code", userAcc.referred_by.toUpperCase())
-      .maybeSingle<{ email: string }>();
+    if (supabase) {
+      const { data: userAcc, error: accErr } = await supabase
+        .from("tradebot_accounts")
+        .select("first_name, last_name, referred_by")
+        .eq("email", depositorEmail)
+        .maybeSingle<{ first_name: string; last_name: string; referred_by: string | null }>();
 
-    if (!refAcc?.email) return;
+      if (!accErr) {
+        if (!userAcc?.referred_by) return;
 
-    const { data: adminRow } = await supabase
-      .from("tradebot_admin_states")
-      .select("data")
-      .eq("id", "default")
-      .maybeSingle<{ data: unknown }>();
-    const adminConfig = parseJsonData<{
-      referralConfig?: {
-        rewardType?: "fixed" | "percentage";
-        rewardValue?: number;
-      };
-    }>(adminRow?.data);
+        const { data: refAcc } = await supabase
+          .from("tradebot_accounts")
+          .select("email")
+          .eq("referral_code", userAcc.referred_by.toUpperCase())
+          .maybeSingle<{ email: string }>();
 
-    const rewardType = adminConfig?.referralConfig?.rewardType ?? "fixed";
-    const rewardVal = adminConfig?.referralConfig?.rewardValue ?? 10;
-    const rewardCents =
-      rewardType === "percentage"
-        ? Math.round((depositAmountCents * rewardVal) / 100)
-        : Math.round(rewardVal * 100);
+        if (!refAcc?.email) return;
 
-    const { data: deskRow } = await supabase
-      .from("tradebot_desk_states")
-      .select("data")
-      .eq("owner_key", refAcc.email)
-      .maybeSingle<{ data: unknown }>();
-    const desk = parseJsonData<StoredDeskData>(deskRow?.data);
-    if (!desk || !Array.isArray(desk.referrals)) return;
+        const { data: adminRow } = await supabase
+          .from("tradebot_admin_states")
+          .select("data")
+          .eq("id", "default")
+          .maybeSingle<{ data: unknown }>();
+        const adminConfig = parseJsonData<{
+          referralConfig?: {
+            rewardType?: "fixed" | "percentage";
+            rewardValue?: number;
+          };
+        }>(adminRow?.data);
 
-    let modified = false;
-    const updatedReferrals = desk.referrals.map((r) => {
-      if (r.email === depositorEmail && r.status === "pending_deposit") {
-        modified = true;
-        return {
-          ...r,
-          status: "active" as const,
-          rewardCents,
-          depositCents: depositAmountCents,
+        const rewardType = adminConfig?.referralConfig?.rewardType ?? "fixed";
+        if (rewardType === "percentage" && activatedLevelCents <= 0) {
+          return;
+        }
+        const basisCents = activatedLevelCents > 0 ? activatedLevelCents : depositAmountCents;
+        const rewardCents = computeReferralRewardCents(adminConfig, basisCents);
+
+        const { data: deskRow } = await supabase
+          .from("tradebot_desk_states")
+          .select("data")
+          .eq("owner_key", refAcc.email)
+          .maybeSingle<{ data: unknown }>();
+        const desk = parseJsonData<StoredDeskData>(deskRow?.data);
+        if (!desk || !Array.isArray(desk.referrals)) return;
+
+        let modified = false;
+        const updatedReferrals = desk.referrals.map((r) => {
+          if (r.email === depositorEmail && r.status === "pending_deposit") {
+            modified = true;
+            return {
+              ...r,
+              status: "active" as const,
+              rewardCents,
+              depositCents: depositAmountCents || basisCents,
+              ...(activatedLevelCents > 0 ? { activatedLevelCents } : {}),
+              ...(activatedLevelName ? { activatedLevelName } : {}),
+            };
+          }
+          return r;
+        });
+
+        if (!modified) return;
+
+        const now = new Date().toISOString();
+        const levelSuffix = activatedLevelName ? ` · ${activatedLevelName}` : "";
+        const ledgerEntry: LedgerEntry = {
+          id: `led_ref_${Date.now().toString(36)}`,
+          kind: "referral",
+          amountCents: rewardCents,
+          status: "completed",
+          source: `Referral commission (${userAcc.first_name} ${userAcc.last_name}${levelSuffix})`,
+          createdAt: now,
         };
+
+        const updatedDesk: StoredDeskData = {
+          ...desk,
+          withdrawableCents: (desk.withdrawableCents ?? 0) + rewardCents,
+          referrals: updatedReferrals,
+          ledger: [ledgerEntry, ...(desk.ledger ?? [])],
+        };
+
+        await supabase
+          .from("tradebot_desk_states")
+          .update({ data: updatedDesk, updated_at: now })
+          .eq("owner_key", refAcc.email);
+
+        await supabase
+          .from("tradebot_referrals")
+          .update({ status: "active", reward_cents: rewardCents })
+          .eq("referrer_email", refAcc.email)
+          .eq("referred_email", depositorEmail);
+
+        await syncLedgerTransactionsSupabase(supabase, refAcc.email, [ledgerEntry]);
+        return;
       }
-      return r;
+    }
+
+    const pgSql = await getPostgresSql();
+    if (pgSql) {
+      const userRows = await pgSql<{
+        first_name: string;
+        last_name: string;
+        referred_by: string | null;
+      }>`
+        SELECT first_name, last_name, referred_by FROM tradebot_accounts WHERE email = ${depositorEmail} LIMIT 1
+      `;
+      const userAcc = userRows[0];
+      if (!userAcc?.referred_by) return;
+
+      const refRows = await pgSql<{ email: string }>`
+        SELECT email FROM tradebot_accounts WHERE referral_code = ${userAcc.referred_by.toUpperCase()} LIMIT 1
+      `;
+      const refAcc = refRows[0];
+      if (!refAcc?.email) return;
+
+      const adminRows = await pgSql<{ data: unknown }>`
+        SELECT data FROM tradebot_admin_states WHERE id = 'default' LIMIT 1
+      `;
+      const adminConfig = parseJsonData<{
+        referralConfig?: {
+          rewardType?: "fixed" | "percentage";
+          rewardValue?: number;
+        };
+      }>(adminRows[0]?.data);
+      const rewardType = adminConfig?.referralConfig?.rewardType ?? "fixed";
+      if (rewardType === "percentage" && activatedLevelCents <= 0) {
+        return;
+      }
+      const basisCents = activatedLevelCents > 0 ? activatedLevelCents : depositAmountCents;
+      const rewardCents = computeReferralRewardCents(adminConfig, basisCents);
+
+      const deskRows = await pgSql<{ data: unknown }>`
+        SELECT data FROM tradebot_desk_states WHERE owner_key = ${refAcc.email} LIMIT 1
+      `;
+      const desk = parseJsonData<StoredDeskData>(deskRows[0]?.data);
+      if (!desk || !Array.isArray(desk.referrals)) return;
+
+      let modified = false;
+      const updatedReferrals = desk.referrals.map((r) => {
+        if (r.email === depositorEmail && r.status === "pending_deposit") {
+          modified = true;
+          return {
+            ...r,
+            status: "active" as const,
+            rewardCents,
+            depositCents: depositAmountCents || basisCents,
+            ...(activatedLevelCents > 0 ? { activatedLevelCents } : {}),
+            ...(activatedLevelName ? { activatedLevelName } : {}),
+          };
+        }
+        return r;
+      });
+      if (!modified) return;
+
+      const now = new Date().toISOString();
+      const levelSuffix = activatedLevelName ? ` · ${activatedLevelName}` : "";
+      const ledgerEntry: LedgerEntry = {
+        id: `led_ref_${Date.now().toString(36)}`,
+        kind: "referral",
+        amountCents: rewardCents,
+        status: "completed",
+        source: `Referral commission (${userAcc.first_name} ${userAcc.last_name}${levelSuffix})`,
+        createdAt: now,
+      };
+      const updatedDesk: StoredDeskData = {
+        ...desk,
+        withdrawableCents: (desk.withdrawableCents ?? 0) + rewardCents,
+        referrals: updatedReferrals,
+        ledger: [ledgerEntry, ...(desk.ledger ?? [])],
+      };
+      const updatedJson = JSON.stringify(updatedDesk);
+      await pgSql`
+        UPDATE tradebot_desk_states
+        SET data = ${updatedJson}::jsonb, updated_at = now()
+        WHERE owner_key = ${refAcc.email}
+      `;
+      await pgSql`
+        UPDATE tradebot_referrals
+        SET status = 'active', reward_cents = ${rewardCents}
+        WHERE referrer_email = ${refAcc.email} AND referred_email = ${depositorEmail}
+      `;
+      await syncLedgerTransactionsPg(pgSql, refAcc.email, [ledgerEntry]);
+      return;
+    }
+
+    await withLocalStore((store) => {
+      const userAcc = store.accounts[depositorEmail];
+      if (!userAcc?.referred_by) return { dirty: false, result: undefined };
+
+      const targetCode = userAcc.referred_by.toUpperCase();
+      const refAcc = Object.values(store.accounts).find(
+        (acc) => acc.referral_code?.toUpperCase() === targetCode && acc.email !== depositorEmail,
+      );
+      if (!refAcc) return { dirty: false, result: undefined };
+
+      const deskRow = store.deskStates[refAcc.email];
+      if (!deskRow || !Array.isArray(deskRow.data?.referrals)) {
+        return { dirty: false, result: undefined };
+      }
+
+      const adminConfig = store.adminState as {
+        referralConfig?: {
+          rewardType?: "fixed" | "percentage";
+          rewardValue?: number;
+        };
+      } | null;
+      const rewardType = adminConfig?.referralConfig?.rewardType ?? "fixed";
+      if (rewardType === "percentage" && activatedLevelCents <= 0) {
+        return { dirty: false, result: undefined };
+      }
+      const basisCents = activatedLevelCents > 0 ? activatedLevelCents : depositAmountCents;
+      const rewardCents = computeReferralRewardCents(adminConfig, basisCents);
+
+      let modified = false;
+      const updatedReferrals = deskRow.data.referrals.map((r) => {
+        if (r.email === depositorEmail && r.status === "pending_deposit") {
+          modified = true;
+          return {
+            ...r,
+            status: "active" as const,
+            rewardCents,
+            depositCents: depositAmountCents || basisCents,
+            ...(activatedLevelCents > 0 ? { activatedLevelCents } : {}),
+            ...(activatedLevelName ? { activatedLevelName } : {}),
+          };
+        }
+        return r;
+      });
+      if (!modified) return { dirty: false, result: undefined };
+
+      const now = new Date().toISOString();
+      const levelSuffix = activatedLevelName ? ` · ${activatedLevelName}` : "";
+      const ledgerEntry: LedgerEntry = {
+        id: `led_ref_${Date.now().toString(36)}`,
+        kind: "referral",
+        amountCents: rewardCents,
+        status: "completed",
+        source: `Referral commission (${userAcc.first_name} ${userAcc.last_name}${levelSuffix})`,
+        createdAt: now,
+      };
+      deskRow.data = {
+        ...deskRow.data,
+        withdrawableCents: (deskRow.data.withdrawableCents ?? 0) + rewardCents,
+        referrals: updatedReferrals,
+        ledger: [ledgerEntry, ...(deskRow.data.ledger ?? [])],
+      };
+      deskRow.updated_at = now;
+
+      for (const ref of Object.values(store.referrals)) {
+        if (ref.referrer_email === refAcc.email && ref.referred_email === depositorEmail) {
+          ref.status = "active";
+          ref.reward_cents = rewardCents;
+        }
+      }
+      syncLedgerTransactionsLocal(store, refAcc.email, [ledgerEntry]);
+      return { dirty: true, result: undefined };
     });
-
-    if (!modified) return;
-
-    const now = new Date().toISOString();
-    const ledgerEntry: LedgerEntry = {
-      id: `led_ref_${Date.now().toString(36)}`,
-      kind: "referral",
-      amountCents: rewardCents,
-      status: "completed",
-      source: `Referral deposit commission (${userAcc.first_name} ${userAcc.last_name})`,
-      createdAt: now,
-    };
-
-    const updatedDesk: StoredDeskData = {
-      ...desk,
-      withdrawableCents: (desk.withdrawableCents ?? 0) + rewardCents,
-      referrals: updatedReferrals,
-      ledger: [ledgerEntry, ...(desk.ledger ?? [])],
-    };
-
-    await supabase
-      .from("tradebot_desk_states")
-      .update({ data: updatedDesk, updated_at: now })
-      .eq("owner_key", refAcc.email);
-
-    await supabase
-      .from("tradebot_referrals")
-      .update({ status: "active", reward_cents: rewardCents })
-      .eq("referrer_email", refAcc.email)
-      .eq("referred_email", depositorEmail);
-
-    await syncLedgerTransactionsSupabase(supabase, refAcc.email, [ledgerEntry]);
+  } catch {
+    /* keep deposit save resilient if referral lookup encounters an error */
   }
 }
 
@@ -781,13 +1321,14 @@ export const saveDeskStateFn = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<{ ok: true }> => {
     const ownerKey = data.ownerKey.trim().toLowerCase();
     if (!ownerKey) return { ok: true };
-    const parsed = JSON.parse(data.json) as Record<string, unknown>;
+    const parsed = JSON.parse(data.json) as StoredDeskData;
 
     const { getSupabaseAdmin } = await import("@/lib/supabase.server");
     const supabase = getSupabaseAdmin();
 
+    let saved = false;
     if (supabase) {
-      await supabase.from("tradebot_desk_states").upsert(
+      const { error } = await supabase.from("tradebot_desk_states").upsert(
         {
           owner_key: ownerKey,
           data: parsed,
@@ -795,27 +1336,66 @@ export const saveDeskStateFn = createServerFn({ method: "POST" })
         },
         { onConflict: "owner_key" },
       );
-      await syncLedgerTransactionsSupabase(supabase, ownerKey, parsed.ledger);
-      if (Array.isArray(parsed.ledger)) {
-        const latestDeposit = (parsed.ledger as LedgerEntry[]).find(
-          (e) => e.kind === "deposit" && e.status === "completed",
-        );
-        if (latestDeposit && latestDeposit.amountCents > 0) {
-          void checkAndRewardReferrerOnDeposit(ownerKey, latestDeposit.amountCents);
-        }
+      if (!error) {
+        await syncLedgerTransactionsSupabase(supabase, ownerKey, parsed.ledger);
+        saved = true;
       }
-      return { ok: true };
     }
 
-    const sql = await getFallbackSql();
-    await sql`
-      INSERT INTO tradebot_desk_states (owner_key, data, updated_at)
-      VALUES (${ownerKey}, ${data.json}::jsonb, now())
-      ON CONFLICT (owner_key) DO UPDATE SET
-        data = EXCLUDED.data,
-        updated_at = now()
-    `;
-    await syncLedgerTransactionsFallback(sql, ownerKey, parsed.ledger);
+    if (!saved) {
+      const pgSql = await getPostgresSql();
+      if (pgSql) {
+        await pgSql`
+          INSERT INTO tradebot_desk_states (owner_key, data, updated_at)
+          VALUES (${ownerKey}, ${data.json}::jsonb, now())
+          ON CONFLICT (owner_key) DO UPDATE SET
+            data = EXCLUDED.data,
+            updated_at = now()
+        `;
+        await syncLedgerTransactionsPg(pgSql, ownerKey, parsed.ledger);
+        saved = true;
+      }
+    }
+
+    if (!saved) {
+      await withLocalStore((store) => {
+        store.deskStates[ownerKey] = {
+          owner_key: ownerKey,
+          data: parsed,
+          updated_at: new Date().toISOString(),
+        };
+        syncLedgerTransactionsLocal(store, ownerKey, parsed.ledger);
+        return { dirty: true, result: undefined };
+      });
+    }
+
+    const latestDeposit = Array.isArray(parsed.ledger)
+      ? parsed.ledger.find((e) => e.kind === "deposit" && e.status === "completed" && e.amountCents > 0)
+      : undefined;
+    const latestPaidActivation = Array.isArray(parsed.ledger)
+      ? parsed.ledger.find(
+          (e) =>
+            e.kind === "activation" &&
+            e.status === "completed" &&
+            e.amountCents > 0 &&
+            !e.source.startsWith("Level 0"),
+        )
+      : undefined;
+    const paidCycleCents = parsed.cycle && parsed.cycle.level > 0 ? parsed.cycle.amountCents : 0;
+    const activatedLevelCents = paidCycleCents > 0 ? paidCycleCents : (latestPaidActivation?.amountCents ?? 0);
+    const activatedLevelName =
+      parsed.cycle && parsed.cycle.level > 0
+        ? `Level ${parsed.cycle.level}`
+        : latestPaidActivation?.source?.replace(/ started$/i, "");
+
+    if ((latestDeposit?.amountCents ?? 0) > 0 || activatedLevelCents > 0) {
+      await checkAndRewardReferrerOnDeposit(ownerKey, {
+        depositAmountCents: latestDeposit?.amountCents ?? 0,
+        activatedLevelCents,
+        activatedLevelName,
+      });
+    }
+
     return { ok: true };
   });
 
@@ -830,17 +1410,27 @@ export const loadAdminStateFn = createServerFn({ method: "POST" }).handler(
         .select("data")
         .eq("id", "default")
         .maybeSingle<{ data: unknown }>();
-      if (error || !row) return { json: null };
+      if (!error) {
+        if (!row) return { json: null };
+        return { json: typeof row.data === "string" ? row.data : JSON.stringify(row.data) };
+      }
+      if (!isMissingTableError(error.code, error.message)) return { json: null };
+    }
+
+    const pgSql = await getPostgresSql();
+    if (pgSql) {
+      const rows = await pgSql<{ data: unknown }>`
+        SELECT data FROM tradebot_admin_states WHERE id = 'default' LIMIT 1
+      `;
+      const row = rows[0];
+      if (!row) return { json: null };
       return { json: typeof row.data === "string" ? row.data : JSON.stringify(row.data) };
     }
 
-    const sql = await getFallbackSql();
-    const rows = await sql<{ data: unknown }>`
-      SELECT data FROM tradebot_admin_states WHERE id = 'default' LIMIT 1
-    `;
-    const row = rows[0];
-    if (!row) return { json: null };
-    return { json: typeof row.data === "string" ? row.data : JSON.stringify(row.data) };
+    return withLocalStore((store) => ({
+      dirty: false,
+      result: { json: store.adminState ? JSON.stringify(store.adminState) : null },
+    }));
   },
 );
 
@@ -850,27 +1440,51 @@ export const loadPublicLevelsFn = createServerFn({ method: "POST" }).handler(
     const supabase = getSupabaseAdmin();
 
     if (supabase) {
-      const { data: row } = await supabase
+      const { data: row, error } = await supabase
         .from("tradebot_admin_states")
         .select("data")
         .eq("id", "default")
         .maybeSingle<{ data: unknown }>();
-      const parsed = parseJsonData<{ levels?: unknown[]; referralConfig?: unknown }>(row?.data);
+      if (!error) {
+        const parsed = parseJsonData<{ levels?: unknown[]; referralConfig?: unknown }>(row?.data);
+        return {
+          levelsJson:
+            Array.isArray(parsed?.levels) && parsed.levels.length > 0
+              ? JSON.stringify(parsed.levels)
+              : null,
+          referralConfigJson: parsed?.referralConfig ? JSON.stringify(parsed.referralConfig) : null,
+        };
+      }
+    }
+
+    const pgSql = await getPostgresSql();
+    if (pgSql) {
+      const rows = await pgSql<{ data: unknown }>`
+        SELECT data FROM tradebot_admin_states WHERE id = 'default' LIMIT 1
+      `;
+      const parsed = parseJsonData<{ levels?: unknown[]; referralConfig?: unknown }>(rows[0]?.data);
       return {
-        levelsJson: Array.isArray(parsed?.levels) && parsed.levels.length > 0 ? JSON.stringify(parsed.levels) : null,
+        levelsJson:
+          Array.isArray(parsed?.levels) && parsed.levels.length > 0
+            ? JSON.stringify(parsed.levels)
+            : null,
         referralConfigJson: parsed?.referralConfig ? JSON.stringify(parsed.referralConfig) : null,
       };
     }
 
-    const sql = await getFallbackSql();
-    const rows = await sql<{ data: unknown }>`
-      SELECT data FROM tradebot_admin_states WHERE id = 'default' LIMIT 1
-    `;
-    const parsed = parseJsonData<{ levels?: unknown[]; referralConfig?: unknown }>(rows[0]?.data);
-    return {
-      levelsJson: Array.isArray(parsed?.levels) && parsed.levels.length > 0 ? JSON.stringify(parsed.levels) : null,
-      referralConfigJson: parsed?.referralConfig ? JSON.stringify(parsed.referralConfig) : null,
-    };
+    return withLocalStore((store) => {
+      const parsed = store.adminState as { levels?: unknown[]; referralConfig?: unknown } | null;
+      return {
+        dirty: false,
+        result: {
+          levelsJson:
+            Array.isArray(parsed?.levels) && parsed.levels.length > 0
+              ? JSON.stringify(parsed.levels)
+              : null,
+          referralConfigJson: parsed?.referralConfig ? JSON.stringify(parsed.referralConfig) : null,
+        },
+      };
+    });
   },
 );
 
@@ -883,7 +1497,7 @@ export const saveAdminStateFn = createServerFn({ method: "POST" })
     const supabase = getSupabaseAdmin();
 
     if (supabase) {
-      await supabase.from("tradebot_admin_states").upsert(
+      const { error } = await supabase.from("tradebot_admin_states").upsert(
         {
           id: "default",
           data: parsed,
@@ -891,17 +1505,25 @@ export const saveAdminStateFn = createServerFn({ method: "POST" })
         },
         { onConflict: "id" },
       );
+      if (!error) return { ok: true };
+    }
+
+    const pgSql = await getPostgresSql();
+    if (pgSql) {
+      await pgSql`
+        INSERT INTO tradebot_admin_states (id, data, updated_at)
+        VALUES ('default', ${data.json}::jsonb, now())
+        ON CONFLICT (id) DO UPDATE SET
+          data = EXCLUDED.data,
+          updated_at = now()
+      `;
       return { ok: true };
     }
 
-    const sql = await getFallbackSql();
-    await sql`
-      INSERT INTO tradebot_admin_states (id, data, updated_at)
-      VALUES ('default', ${data.json}::jsonb, now())
-      ON CONFLICT (id) DO UPDATE SET
-        data = EXCLUDED.data,
-        updated_at = now()
-    `;
+    await withLocalStore((store) => {
+      store.adminState = parsed;
+      return { dirty: true, result: undefined };
+    });
     return { ok: true };
   });
 
@@ -910,38 +1532,78 @@ export const loadAdminSnapshotFn = createServerFn({ method: "POST" }).handler(
     const { getSupabaseAdmin } = await import("@/lib/supabase.server");
     const supabase = getSupabaseAdmin();
 
-    let accounts: Array<{ email: string; first_name: string; last_name: string; created_at: string }> = [];
+    let accounts: Array<{ email: string; first_name: string; last_name: string; created_at: string }> =
+      [];
     let deskRows: Array<{ owner_key: string; data: unknown; updated_at: string }> = [];
     let adminConfig: Record<string, unknown> = {};
 
+    let loaded = false;
     if (supabase) {
       const [accRes, deskRes, adminRes] = await Promise.all([
-        supabase.from("tradebot_accounts").select("email, first_name, last_name, created_at").order("created_at", { ascending: false }),
+        supabase
+          .from("tradebot_accounts")
+          .select("email, first_name, last_name, created_at")
+          .order("created_at", { ascending: false }),
         supabase.from("tradebot_desk_states").select("owner_key, data, updated_at"),
-        supabase.from("tradebot_admin_states").select("data").eq("id", "default").maybeSingle<{ data: unknown }>(),
+        supabase
+          .from("tradebot_admin_states")
+          .select("data")
+          .eq("id", "default")
+          .maybeSingle<{ data: unknown }>(),
       ]);
-      accounts = (accRes.data ?? []) as typeof accounts;
-      deskRows = (deskRes.data ?? []) as typeof deskRows;
-      adminConfig = parseJsonData<Record<string, unknown>>(adminRes.data?.data) ?? {};
-    } else {
-      const sql = await getFallbackSql();
-      accounts = await sql<{ email: string; first_name: string; last_name: string; created_at: string }>`
-        SELECT email, first_name, last_name, created_at FROM tradebot_accounts ORDER BY created_at DESC
-      `;
-      deskRows = await sql<{ owner_key: string; data: unknown; updated_at: string }>`
-        SELECT owner_key, data, updated_at FROM tradebot_desk_states
-      `;
-      const adminRows = await sql<{ data: unknown }>`
-        SELECT data FROM tradebot_admin_states WHERE id = 'default' LIMIT 1
-      `;
-      adminConfig = parseJsonData<Record<string, unknown>>(adminRows[0]?.data) ?? {};
+      if (!accRes.error) {
+        accounts = (accRes.data ?? []) as typeof accounts;
+        deskRows = (deskRes.data ?? []) as typeof deskRows;
+        adminConfig = parseJsonData<Record<string, unknown>>(adminRes.data?.data) ?? {};
+        loaded = true;
+      }
+    }
+
+    if (!loaded) {
+      const pgSql = await getPostgresSql();
+      if (pgSql) {
+        accounts = await pgSql<{
+          email: string;
+          first_name: string;
+          last_name: string;
+          created_at: string;
+        }>`
+          SELECT email, first_name, last_name, created_at FROM tradebot_accounts ORDER BY created_at DESC
+        `;
+        deskRows = await pgSql<{ owner_key: string; data: unknown; updated_at: string }>`
+          SELECT owner_key, data, updated_at FROM tradebot_desk_states
+        `;
+        const adminRows = await pgSql<{ data: unknown }>`
+          SELECT data FROM tradebot_admin_states WHERE id = 'default' LIMIT 1
+        `;
+        adminConfig = parseJsonData<Record<string, unknown>>(adminRows[0]?.data) ?? {};
+        loaded = true;
+      }
+    }
+
+    if (!loaded) {
+      await withLocalStore((store) => {
+        accounts = Object.values(store.accounts).sort((a, b) =>
+          b.created_at.localeCompare(a.created_at),
+        );
+        deskRows = Object.values(store.deskStates).map((row) => ({
+          owner_key: row.owner_key,
+          data: row.data,
+          updated_at: row.updated_at,
+        }));
+        adminConfig = store.adminState ?? {};
+        return { dirty: false, result: undefined };
+      });
     }
 
     const deskMap = new Map<string, { desk: StoredDeskData; updatedAt: string }>();
     for (const row of deskRows) {
       const parsed = parseJsonData<StoredDeskData>(row.data);
       if (parsed) {
-        deskMap.set(row.owner_key.trim().toLowerCase(), { desk: parsed, updatedAt: row.updated_at });
+        deskMap.set(row.owner_key.trim().toLowerCase(), {
+          desk: parsed,
+          updatedAt: row.updated_at,
+        });
       }
     }
 
@@ -949,7 +1611,9 @@ export const loadAdminSnapshotFn = createServerFn({ method: "POST" }).handler(
       accounts.map(async (acc) => {
         const key = acc.email.trim().toLowerCase();
         const entry = deskMap.get(key);
-        const desk = entry?.desk ?? buildFreshDeskData(`${acc.first_name} ${acc.last_name}`.trim(), key, acc.created_at);
+        const desk =
+          entry?.desk ??
+          buildFreshDeskData(`${acc.first_name} ${acc.last_name}`.trim(), key, acc.created_at);
         const userId = await stableUserId(key);
         const levelIdx = desk.cycle ? desk.cycle.level : 0;
         const vip = desk.vipOverride || VIP_BY_LEVEL[levelIdx] || "Starter";
@@ -1021,7 +1685,11 @@ export const loadAdminSnapshotFn = createServerFn({ method: "POST" }).handler(
       for (const item of desk.ledger) {
         if (item.kind === "deposit") {
           const dStatus =
-            item.status === "rejected" ? "Rejected" : item.status === "pending" ? "Pending" : "Verified";
+            item.status === "rejected"
+              ? "Rejected"
+              : item.status === "pending"
+                ? "Pending"
+                : "Verified";
           deposits.push({
             id: item.id,
             userId,
@@ -1060,7 +1728,12 @@ export const loadAdminSnapshotFn = createServerFn({ method: "POST" }).handler(
             userId,
             type: "Withdrawal",
             amountCents: Math.abs(item.amountCents),
-            status: wStatus === "Completed" ? "Completed" : wStatus === "Rejected" ? "Rejected" : "Pending",
+            status:
+              wStatus === "Completed"
+                ? "Completed"
+                : wStatus === "Rejected"
+                  ? "Rejected"
+                  : "Pending",
             at: item.createdAt,
             note: item.source,
           });
@@ -1079,7 +1752,9 @@ export const loadAdminSnapshotFn = createServerFn({ method: "POST" }).handler(
     }
 
     deposits.sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime());
-    withdrawals.sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime());
+    withdrawals.sort(
+      (a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime(),
+    );
 
     const storedAudit = Array.isArray(adminConfig.audit)
       ? (adminConfig.audit as typeof ledgerAudit)
@@ -1102,6 +1777,83 @@ export const loadAdminSnapshotFn = createServerFn({ method: "POST" }).handler(
   },
 );
 
+function applyAdminDeskMutation(
+  desk: StoredDeskData,
+  data: {
+    action: "adjustBalance" | "setStatus" | "setVip" | "setDepositStatus" | "setWithdrawalStatus";
+    field?: "withdrawableCents" | "tradingCents";
+    deltaCents?: number;
+    status?: string;
+    vip?: string;
+    ledgerId?: string;
+  },
+  now: string,
+) {
+  if (data.action === "adjustBalance" && data.field && typeof data.deltaCents === "number") {
+    const current = desk[data.field] ?? 0;
+    const next = Math.max(0, current + data.deltaCents);
+    desk[data.field] = next;
+    const entry: LedgerEntry = {
+      id: `led_adm_${Date.now().toString(36)}`,
+      kind: data.deltaCents >= 0 ? "deposit" : "withdrawal",
+      amountCents: data.deltaCents,
+      status: "completed",
+      source: `Admin adjustment (${data.field === "tradingCents" ? "Trading" : "Withdrawable"})`,
+      createdAt: now,
+    };
+    desk.ledger = [entry, ...(desk.ledger ?? [])];
+  } else if (data.action === "setStatus" && data.status) {
+    if (data.status === "Active" || data.status === "Inactive" || data.status === "Blocked") {
+      desk.status = data.status;
+    }
+  } else if (data.action === "setVip" && data.vip) {
+    desk.vipOverride = data.vip;
+    const vipIdx = VIP_BY_LEVEL.indexOf(data.vip as (typeof VIP_BY_LEVEL)[number]);
+    if (vipIdx >= 0) {
+      desk.unlockedThrough = Math.max(desk.unlockedThrough ?? 0, Math.min(3, vipIdx)) as LevelId;
+    }
+  } else if (data.action === "setDepositStatus" && data.ledgerId && data.status) {
+    const targetStatus: LedgerEntry["status"] =
+      data.status === "Rejected"
+        ? "rejected"
+        : data.status === "Pending"
+          ? "pending"
+          : "completed";
+    desk.ledger = (desk.ledger ?? []).map((entry) => {
+      if (entry.id !== data.ledgerId) return entry;
+      const wasCompleted = entry.status === "completed";
+      const willComplete = targetStatus === "completed";
+      if (!wasCompleted && willComplete) {
+        desk.tradingCents = (desk.tradingCents ?? 0) + Math.abs(entry.amountCents);
+      } else if (wasCompleted && !willComplete) {
+        desk.tradingCents = Math.max(0, (desk.tradingCents ?? 0) - Math.abs(entry.amountCents));
+      }
+      return { ...entry, status: targetStatus };
+    });
+  } else if (data.action === "setWithdrawalStatus" && data.ledgerId && data.status) {
+    const targetStatus: LedgerEntry["status"] =
+      data.status === "Rejected"
+        ? "rejected"
+        : data.status === "Pending review" || data.status === "Recorded"
+          ? "pending"
+          : "completed";
+    desk.ledger = (desk.ledger ?? []).map((entry) => {
+      if (entry.id !== data.ledgerId) return entry;
+      const wasRejected = entry.status === "rejected";
+      const willReject = targetStatus === "rejected";
+      if (!wasRejected && willReject) {
+        desk.withdrawableCents = (desk.withdrawableCents ?? 0) + Math.abs(entry.amountCents);
+      } else if (wasRejected && !willReject) {
+        desk.withdrawableCents = Math.max(
+          0,
+          (desk.withdrawableCents ?? 0) - Math.abs(entry.amountCents),
+        );
+      }
+      return { ...entry, status: targetStatus };
+    });
+  }
+}
+
 export const adminUpdateUserDeskFn = createServerFn({ method: "POST" })
   .validator(
     (input: {
@@ -1122,139 +1874,107 @@ export const adminUpdateUserDeskFn = createServerFn({ method: "POST" })
     const supabase = getSupabaseAdmin();
     const now = new Date().toISOString();
 
-    let desk: StoredDeskData | null = null;
     if (supabase) {
-      const { data: row } = await supabase
+      const { data: row, error } = await supabase
         .from("tradebot_desk_states")
         .select("data")
         .eq("owner_key", email)
         .maybeSingle<{ data: unknown }>();
-      desk = parseJsonData<StoredDeskData>(row?.data);
-    } else {
-      const sql = await getFallbackSql();
-      const rows = await sql<{ data: unknown }>`
+      if (!error) {
+        const desk = parseJsonData<StoredDeskData>(row?.data) ?? buildFreshDeskData(email, email, now);
+        applyAdminDeskMutation(desk, data, now);
+        await supabase.from("tradebot_desk_states").upsert(
+          { owner_key: email, data: desk, updated_at: now },
+          { onConflict: "owner_key" },
+        );
+        await syncLedgerTransactionsSupabase(supabase, email, desk.ledger);
+        return { ok: true };
+      }
+    }
+
+    const pgSql = await getPostgresSql();
+    if (pgSql) {
+      const rows = await pgSql<{ data: unknown }>`
         SELECT data FROM tradebot_desk_states WHERE owner_key = ${email} LIMIT 1
       `;
-      desk = parseJsonData<StoredDeskData>(rows[0]?.data);
-    }
-
-    if (!desk) {
-      desk = buildFreshDeskData(email, email, now);
-    }
-
-    if (data.action === "adjustBalance" && data.field && typeof data.deltaCents === "number") {
-      const current = desk[data.field] ?? 0;
-      const next = Math.max(0, current + data.deltaCents);
-      desk[data.field] = next;
-      const entry: LedgerEntry = {
-        id: `led_adm_${Date.now().toString(36)}`,
-        kind: data.deltaCents >= 0 ? "deposit" : "withdrawal",
-        amountCents: data.deltaCents,
-        status: "completed",
-        source: `Admin adjustment (${data.field === "tradingCents" ? "Trading" : "Withdrawable"})`,
-        createdAt: now,
-      };
-      desk.ledger = [entry, ...(desk.ledger ?? [])];
-    } else if (data.action === "setStatus" && data.status) {
-      if (data.status === "Active" || data.status === "Inactive" || data.status === "Blocked") {
-        desk.status = data.status;
-      }
-    } else if (data.action === "setVip" && data.vip) {
-      desk.vipOverride = data.vip;
-      const vipIdx = VIP_BY_LEVEL.indexOf(data.vip as (typeof VIP_BY_LEVEL)[number]);
-      if (vipIdx >= 0) {
-        desk.unlockedThrough = Math.max(desk.unlockedThrough ?? 0, Math.min(3, vipIdx)) as LevelId;
-      }
-    } else if (data.action === "setDepositStatus" && data.ledgerId && data.status) {
-      const targetStatus: LedgerEntry["status"] =
-        data.status === "Rejected" ? "rejected" : data.status === "Pending" ? "pending" : "completed";
-      desk.ledger = (desk.ledger ?? []).map((entry) => {
-        if (entry.id !== data.ledgerId) return entry;
-        const wasCompleted = entry.status === "completed";
-        const willComplete = targetStatus === "completed";
-        if (!wasCompleted && willComplete) {
-          desk!.tradingCents = (desk!.tradingCents ?? 0) + Math.abs(entry.amountCents);
-        } else if (wasCompleted && !willComplete) {
-          desk!.tradingCents = Math.max(0, (desk!.tradingCents ?? 0) - Math.abs(entry.amountCents));
-        }
-        return { ...entry, status: targetStatus };
-      });
-    } else if (data.action === "setWithdrawalStatus" && data.ledgerId && data.status) {
-      const targetStatus: LedgerEntry["status"] =
-        data.status === "Rejected"
-          ? "rejected"
-          : data.status === "Pending review" || data.status === "Recorded"
-            ? "pending"
-            : "completed";
-      desk.ledger = (desk.ledger ?? []).map((entry) => {
-        if (entry.id !== data.ledgerId) return entry;
-        const wasRejected = entry.status === "rejected";
-        const willReject = targetStatus === "rejected";
-        if (!wasRejected && willReject) {
-          desk!.withdrawableCents = (desk!.withdrawableCents ?? 0) + Math.abs(entry.amountCents);
-        } else if (wasRejected && !willReject) {
-          desk!.withdrawableCents = Math.max(0, (desk!.withdrawableCents ?? 0) - Math.abs(entry.amountCents));
-        }
-        return { ...entry, status: targetStatus };
-      });
-    }
-
-    if (supabase) {
-      await supabase.from("tradebot_desk_states").upsert(
-        { owner_key: email, data: desk, updated_at: now },
-        { onConflict: "owner_key" },
-      );
-      await syncLedgerTransactionsSupabase(supabase, email, desk.ledger);
-    } else {
-      const sql = await getFallbackSql();
+      const desk =
+        parseJsonData<StoredDeskData>(rows[0]?.data) ?? buildFreshDeskData(email, email, now);
+      applyAdminDeskMutation(desk, data, now);
       const json = JSON.stringify(desk);
-      await sql`
+      await pgSql`
         INSERT INTO tradebot_desk_states (owner_key, data, updated_at)
         VALUES (${email}, ${json}::jsonb, now())
         ON CONFLICT (owner_key) DO UPDATE SET data = EXCLUDED.data, updated_at = now()
       `;
-      await syncLedgerTransactionsFallback(sql, email, desk.ledger);
+      await syncLedgerTransactionsPg(pgSql, email, desk.ledger);
+      return { ok: true };
     }
 
-    return { ok: true };
+    return withLocalStore((store) => {
+      const existing = store.deskStates[email]?.data;
+      const desk = existing ? { ...existing } : buildFreshDeskData(email, email, now);
+      applyAdminDeskMutation(desk, data, now);
+      store.deskStates[email] = {
+        owner_key: email,
+        data: desk,
+        updated_at: now,
+      };
+      syncLedgerTransactionsLocal(store, email, desk.ledger);
+      return { dirty: true, result: { ok: true } };
+    });
   });
 
 export const submitSupportTicketFn = createServerFn({ method: "POST" })
   .validator((input: { email: string; subject: string; message: string }) => input)
-  .handler(async ({ data }): Promise<{ ok: true; ticketId: string } | { ok: false; error: string }> => {
-    const email = data.email.trim().toLowerCase();
-    const subject = data.subject.trim();
-    const message = data.message.trim();
-    if (!email || !email.includes("@") || !subject || !message) {
-      return { ok: false, error: "Please enter a valid email, subject, and message." };
-    }
-    const ticketId = `SUP-${Date.now().toString(36).toUpperCase()}`;
-    const now = new Date().toISOString();
-    const { getSupabaseAdmin } = await import("@/lib/supabase.server");
-    const supabase = getSupabaseAdmin();
+  .handler(
+    async ({ data }): Promise<{ ok: true; ticketId: string } | { ok: false; error: string }> => {
+      const email = data.email.trim().toLowerCase();
+      const subject = data.subject.trim();
+      const message = data.message.trim();
+      if (!email || !email.includes("@") || !subject || !message) {
+        return { ok: false, error: "Please enter a valid email, subject, and message." };
+      }
+      const ticketId = `SUP-${Date.now().toString(36).toUpperCase()}`;
+      const now = new Date().toISOString();
+      const { getSupabaseAdmin } = await import("@/lib/supabase.server");
+      const supabase = getSupabaseAdmin();
 
-    if (supabase) {
-      const { error } = await supabase.from("tradebot_support_tickets").insert({
-        id: ticketId,
-        email,
-        subject,
-        message,
-        status: "open",
-        created_at: now,
-      });
-      if (!error) {
+      if (supabase) {
+        const { error } = await supabase.from("tradebot_support_tickets").insert({
+          id: ticketId,
+          email,
+          subject,
+          message,
+          status: "open",
+          created_at: now,
+        });
+        if (!error) {
+          return { ok: true, ticketId };
+        }
+        if (!isMissingTableError(error.code, error.message)) {
+          return { ok: false, error: "Could not save support request." };
+        }
+      }
+
+      const pgSql = await getPostgresSql();
+      if (pgSql) {
+        await pgSql`
+          INSERT INTO tradebot_support_tickets (id, email, subject, message, status, created_at)
+          VALUES (${ticketId}, ${email}, ${subject}, ${message}, 'open', ${now})
+        `;
         return { ok: true, ticketId };
       }
-      if (!isMissingTableError(error.code, error.message)) {
-        return { ok: false, error: "Could not save support request to Supabase." };
-      }
-      // Fall through to fallback SQL if table is missing
-    }
 
-    const sql = await getFallbackSql();
-    await sql`
-      INSERT INTO tradebot_support_tickets (id, email, subject, message, status, created_at)
-      VALUES (${ticketId}, ${email}, ${subject}, ${message}, 'open', ${now})
-    `;
-    return { ok: true, ticketId };
-  });
+      return withLocalStore((store) => {
+        store.supportTickets.push({
+          id: ticketId,
+          email,
+          subject,
+          message,
+          status: "open",
+          created_at: now,
+        });
+        return { dirty: true, result: { ok: true as const, ticketId } };
+      });
+    },
+  );

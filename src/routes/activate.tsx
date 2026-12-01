@@ -3,7 +3,7 @@ import { ArrowRight, Bot, Calendar, Check, Layers, Shield, Wallet, Zap } from "l
 import { useState } from "react";
 import { toast } from "sonner";
 import { Shell } from "@/components/desk/shell";
-import { dailyIncome, levelById, money, rangeLabel, rateLabel } from "@/lib/desk/model";
+import { DEFAULT_LEVELS, dailyIncome, levelById, money, rangeLabel, rateLabel } from "@/lib/desk/model";
 import { useDesk } from "@/lib/desk/store";
 import { cn } from "@/lib/utils";
 
@@ -15,15 +15,18 @@ export const Route = createFileRoute("/activate")({
 });
 
 const BLURB: Record<number, string> = {
-  0: "Get started with automated trading.",
-  1: "Higher returns with balanced risk.",
-  2: "Higher returns, more growth.",
-  3: "Maximum earning potential.",
+  0: "Welcome bonus starter automation.",
+  1: "Entry level automated growth.",
+  2: "Higher returns with balanced risk.",
+  3: "Accelerated AI cycle growth.",
+  4: "High-yield AI strategy tier.",
+  5: "Maximum unlimited earning potential.",
 };
 
 function ActivatePage() {
   const { level: levelId } = Route.useSearch();
-  const level = levelById(levelId);
+  const levels = useDesk((s) => (s.levels?.length ? s.levels : DEFAULT_LEVELS));
+  const level = levelById(levelId, levels);
   const trading = useDesk((s) => s.tradingCents);
   const available = useDesk((s) => s.withdrawableCents);
   const activate = useDesk((s) => s.activate);
@@ -47,23 +50,23 @@ function ActivatePage() {
 
   return (
     <Shell>
-      <Link to="/auto-trade" className="inline-flex items-center py-1 text-sm font-semibold text-brand">← Auto Trade Plans</Link>
+      <Link to="/auto-trade" className="inline-flex items-center py-1 text-sm font-semibold text-brand hover:underline">← Auto Trade Plans</Link>
       <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight sm:mt-2 sm:text-4xl">Plan Activation</h1>
       <p className="mt-0.5 text-xs text-slate sm:mt-1 sm:text-sm">Fund your chosen plan and activate automated trading.</p>
 
       <div className="mt-3 grid grid-cols-2 gap-2.5 xl:hidden">
-        <article className="rounded-2xl border border-line bg-surface p-3.5">
+        <article className="card-surface rounded-2xl border border-line bg-surface p-3.5">
           <p className="flex items-center gap-1.5 text-xs text-slate"><Wallet className="size-3.5 text-success" /> Available</p>
-          <p className="mt-1 text-lg font-semibold tabular-nums">{money(available)}</p>
+          <p className="mt-1 font-mono text-lg font-semibold tabular-nums">{money(available)}</p>
         </article>
-        <article className="rounded-2xl border border-line bg-surface p-3.5">
+        <article className="card-surface rounded-2xl border border-line bg-surface p-3.5">
           <p className="flex items-center gap-1.5 text-xs text-slate"><Layers className="size-3.5 text-brand" /> Trading Balance</p>
-          <p className="mt-1 text-lg font-semibold tabular-nums">{money(trading)}</p>
+          <p className="mt-1 font-mono text-lg font-semibold tabular-nums">{money(trading)}</p>
         </article>
       </div>
 
       <div className="mt-3 grid gap-4 sm:mt-5 xl:grid-cols-[0.7fr_1.2fr_0.8fr]">
-        <article className="hidden rounded-3xl bg-gradient-to-br from-[#6d5efc] to-[#3b27c8] p-6 text-surface xl:block">
+        <article className="card-surface hidden rounded-3xl bg-gradient-to-br from-[#6d5efc] to-[#3b27c8] p-6 text-surface xl:block">
           <Bot className="size-10" />
           <h2 className="mt-8 text-3xl font-semibold">Activate Your Trading Plan</h2>
           <p className="mt-3 text-sm text-white/80">Fund the plan from your trading balance to start your cycle.</p>
@@ -74,7 +77,7 @@ function ActivatePage() {
           </ul>
         </article>
 
-        <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5">
+        <article className="card-surface rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <h2 className="text-lg font-semibold sm:text-xl">Activate Trading Plan</h2>
           <p className="text-xs text-slate sm:text-sm">Review your plan, enter a funding amount, and confirm.</p>
           <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-line p-3.5 sm:mt-4 sm:p-4">
@@ -85,20 +88,33 @@ function ActivatePage() {
                 <p className="truncate text-xs text-slate sm:text-sm">{BLURB[level.id] ?? BLURB[0]}</p>
               </div>
             </div>
-            <span className="shrink-0 rounded-full bg-brand-soft px-2 py-1 text-xs font-semibold text-brand">Eligible</span>
+            <span className="shrink-0 text-xs font-semibold text-brand">Eligible</span>
           </div>
           <div className="mt-3 grid grid-cols-3 gap-2 rounded-2xl bg-brand-mist p-3 text-center text-xs sm:mt-4 sm:text-sm">
-            <p><span className="block text-base font-semibold tabular-nums text-success sm:text-lg">{rateLabel(level.rateBps)}</span><span className="text-[11px] text-slate sm:text-xs">Daily Rate</span></p>
-            <p><span className="block text-base font-semibold tabular-nums sm:text-lg">{level.durationDays} Days</span><span className="text-[11px] text-slate sm:text-xs">Duration</span></p>
-            <p><span className="block text-base font-semibold tabular-nums sm:text-lg">{rangeLabel(level)}</span><span className="text-[11px] text-slate sm:text-xs">Range</span></p>
+            <p><span className="block font-mono text-base font-semibold tabular-nums text-success sm:text-lg">{rateLabel(level.rateBps)}</span><span className="text-[11px] text-slate sm:text-xs">Daily Rate</span></p>
+            <p><span className="block font-mono text-base font-semibold tabular-nums sm:text-lg">{level.durationDays} Days</span><span className="text-[11px] text-slate sm:text-xs">Duration</span></p>
+            <p><span className="block font-mono text-base font-semibold tabular-nums sm:text-lg">{rangeLabel(level)}</span><span className="text-[11px] text-slate sm:text-xs">Range</span></p>
           </div>
           <label className="mt-4 block text-sm font-semibold">
             Funding Amount
-            <input value={dollars} onChange={(event) => setDollars(event.target.value)} inputMode="decimal" className="mt-2 h-13 w-full rounded-2xl border border-line px-4 text-xl font-semibold tabular-nums outline-none focus:border-brand sm:h-14 sm:text-2xl" />
+            <input
+              value={dollars}
+              onChange={(event) => setDollars(event.target.value)}
+              inputMode="decimal"
+              className="mt-2 h-13 w-full rounded-2xl border border-line px-4 font-mono text-xl font-semibold tabular-nums transition-all outline-none focus:border-brand focus:ring-3 focus:ring-brand/12 sm:h-14 sm:text-2xl"
+            />
           </label>
           <div className="mt-3 flex flex-wrap gap-2">
             {chips.map((chip) => (
-              <button key={chip} type="button" onClick={() => setDollars(String(chip))} className={cn("min-h-11 rounded-xl border px-3.5 text-sm font-medium tabular-nums sm:px-4", dollars === String(chip) ? "border-brand bg-brand-soft text-brand" : "border-line")}>
+              <button
+                key={chip}
+                type="button"
+                onClick={() => setDollars(String(chip))}
+                className={cn(
+                  "btn-tactile min-h-11 rounded-xl border px-3.5 font-mono text-sm font-medium tabular-nums sm:px-4",
+                  dollars === String(chip) ? "border-brand bg-brand-soft text-brand" : "border-line hover:border-brand/40",
+                )}
+              >
                 ${chip.toLocaleString("en-US")}
               </button>
             ))}
@@ -108,22 +124,26 @@ function ActivatePage() {
             {covered ? "" : " Trading balance does not cover it."}
           </p>
           <div className="mt-3 grid grid-cols-2 gap-2.5 text-xs sm:gap-3 sm:text-sm">
-            <p className="rounded-2xl border border-line p-3"><span className="block text-slate">Expected Daily</span><span className="text-base font-semibold tabular-nums text-success sm:text-lg">{money(expected)}</span></p>
-            <p className="rounded-2xl border border-line p-3"><span className="flex items-center gap-1 text-slate"><Calendar className="size-3" /> Total ({level.durationDays}d)</span><span className="text-base font-semibold tabular-nums sm:text-lg">{money(expected * level.durationDays)}</span></p>
+            <p className="rounded-2xl border border-line p-3"><span className="block text-slate">Expected Daily</span><span className="font-mono text-base font-semibold tabular-nums text-success sm:text-lg">{money(expected)}</span></p>
+            <p className="rounded-2xl border border-line p-3"><span className="flex items-center gap-1 text-slate"><Calendar className="size-3" /> Total ({level.durationDays}d)</span><span className="font-mono text-base font-semibold tabular-nums sm:text-lg">{money(expected * level.durationDays)}</span></p>
           </div>
-          <button type="button" onClick={submit} className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand font-semibold whitespace-nowrap text-surface">
-            <Zap className="size-4" /> Confirm Activation <ArrowRight className="size-4" />
+          <button
+            type="button"
+            onClick={submit}
+            className="btn-tactile group mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand font-semibold whitespace-nowrap text-surface shadow-sm hover:bg-brand-deep hover:shadow-md hover:shadow-brand/20"
+          >
+            <Zap className="size-4" /> Confirm Activation <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />
           </button>
         </article>
 
         <div className="space-y-4">
-          <article className="hidden space-y-3 rounded-3xl border border-line bg-surface p-4 xl:block">
+          <article className="card-surface hidden space-y-3 rounded-3xl border border-line bg-surface p-4 xl:block">
             <p className="flex items-center justify-between text-sm"><span className="flex items-center gap-2 text-slate"><Wallet className="size-4 text-success" /> Available Balance</span><span className="text-slate">›</span></p>
-            <p className="text-2xl font-semibold tabular-nums">{money(available)}</p>
+            <p className="font-mono text-2xl font-semibold tabular-nums">{money(available)}</p>
             <p className="flex items-center gap-2 text-sm text-slate"><Layers className="size-4 text-brand" /> Trading Balance</p>
-            <p className="text-2xl font-semibold tabular-nums">{money(trading)}</p>
+            <p className="font-mono text-2xl font-semibold tabular-nums">{money(trading)}</p>
           </article>
-          <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5">
+          <article className="card-surface rounded-3xl border border-line bg-surface p-4 sm:p-5">
             <h2 className="flex items-center gap-2 font-semibold"><Shield className="size-4 text-brand" /> Plan Activation Rules</h2>
             <ul className="mt-3 space-y-2 text-xs text-slate sm:text-sm">
               {["Amount must be within the plan’s deposit range.", "The cycle starts immediately when you confirm.", "Daily income credits directly to your withdrawable balance."].map((rule) => (
@@ -131,7 +151,7 @@ function ActivatePage() {
               ))}
             </ul>
           </article>
-          <article className="hidden rounded-3xl border border-line bg-surface p-5 md:block">
+          <article className="card-surface hidden rounded-3xl border border-line bg-surface p-5 md:block">
             <h2 className="font-semibold">What Happens Next?</h2>
             <ol className="mt-4 grid grid-cols-3 text-center text-xs text-slate">
               {["Confirm Activation", "Trading Active", "Earn Daily Income"].map((step, index) => (
@@ -146,11 +166,11 @@ function ActivatePage() {
 }
 
 function chipsFor(minCents: number, maxCents: number | null) {
-  const min = minCents / 100;
-  const max = (maxCents ?? minCents * 4) / 100;
+  const min = Math.max(1, minCents / 100);
+  const max = (maxCents ?? Math.max(1000, minCents) * 4) / 100;
   const mid = Math.round((min + max) / 2 / 100) * 100 || Math.round((min + max) / 2);
-  const low = Math.max(min, Math.round(min / 100) * 100);
-  const high = Math.floor(max);
+  const low = Math.max(min, Math.round(min));
+  const high = Math.max(low, Math.floor(max));
   const upperMid = Math.round((mid + high) / 2);
   return Array.from(new Set([low, mid, upperMid, high].map((value) => Math.round(value))));
 }

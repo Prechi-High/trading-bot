@@ -152,7 +152,7 @@ function TaskDetail() {
         </article>
       </div>
       <article className="mt-4 hidden flex-col gap-3 rounded-3xl border border-line bg-surface p-5 sm:flex sm:flex-row sm:items-center sm:justify-between">
-        <p className="flex items-start gap-2 text-sm"><Shield className="size-4 text-brand" /> Rewards are synced directly to your TradeBot account.</p>
+        <p className="flex items-start gap-2 text-sm"><Shield className="size-4 text-brand" /> Rewards are synced directly to your Ally Invest account.</p>
         <Link to="/support" className="inline-flex h-10 items-center gap-2 rounded-full border border-brand px-3 text-sm font-semibold text-brand"><Headphones className="size-4" /> Contact Support →</Link>
       </article>
     </Shell>

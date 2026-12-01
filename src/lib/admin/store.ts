@@ -449,6 +449,33 @@ export const useAdmin = create<AdminState>()(
         set({ settings: get().savedSettings });
         queueAdminSync(get);
       },
+      updateReferralConfig: (patch) => {
+        set({ referralConfig: { ...get().referralConfig, ...patch } });
+        queueAdminSync(get);
+      },
+      saveReferralMilestone: (milestone) => {
+        const milestones = get().referralConfig.milestones;
+        const exists = milestones.some((m) => m.id === milestone.id);
+        const newMilestones = exists
+          ? milestones.map((m) => (m.id === milestone.id ? milestone : m))
+          : [...milestones, milestone];
+        set({
+          referralConfig: {
+            ...get().referralConfig,
+            milestones: newMilestones,
+          },
+        });
+        queueAdminSync(get);
+      },
+      deleteReferralMilestone: (id) => {
+        set({
+          referralConfig: {
+            ...get().referralConfig,
+            milestones: get().referralConfig.milestones.filter((m) => m.id !== id),
+          },
+        });
+        queueAdminSync(get);
+      },
       hydrateFromServer: async () => {
         if (typeof localStorage !== "undefined") {
           localStorage.removeItem("tradebot-admin-v2");
@@ -468,6 +495,10 @@ export const useAdmin = create<AdminState>()(
               assignments: parsed.assignments ?? get().assignments,
               settings: parsed.settings ?? get().settings,
               savedSettings: parsed.savedSettings ?? get().savedSettings,
+              referralConfig:
+                parsed.referralConfig && Array.isArray(parsed.referralConfig.milestones)
+                  ? parsed.referralConfig
+                  : get().referralConfig,
               selectedUserId:
                 parsed.selectedUserId || (Array.isArray(parsed.users) && parsed.users[0]?.id) || "",
             });

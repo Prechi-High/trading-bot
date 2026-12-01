@@ -19,7 +19,7 @@ function ForgotPage() {
     event.preventDefault();
     try {
       if (!(await findAccount(email))) {
-        setError("No TradeBot account uses that email.");
+        setError("No Ally Invest account uses that email.");
         setSent("");
         return;
       }
@@ -39,14 +39,14 @@ function ForgotPage() {
           <Link to="/login" className="text-xs font-semibold text-brand">Back to Log In</Link>
         </div>
         <section className="hidden lg:block">
-          <Mark />
+          <Mark variant="stacked" />
           <div className="mt-10">
             <Pill>
               <Bot className="size-4" /> AI Trading Automation
             </Pill>
             <h1 className="mt-5 font-display text-5xl font-semibold tracking-tight">Reset Your Access</h1>
             <p className="mt-4 max-w-md text-slate">
-              No worries. You can quickly recover your TradeBot account and get back to your trading journey.
+              No worries. You can quickly recover your Ally Invest account and get back to your trading journey.
             </p>
           </div>
           <div className="relative mt-8 h-56">
@@ -67,7 +67,7 @@ function ForgotPage() {
             <form onSubmit={submit} className="rounded-3xl border border-line bg-surface p-5 shadow-sm sm:p-6 md:p-8">
               <h2 className="font-display text-2xl font-semibold sm:text-4xl">Forgot Password?</h2>
               <p className="mt-2 text-sm text-slate sm:text-base">
-                Enter the email address linked to your TradeBot account to reset your password.
+                Enter the email address linked to your Ally Invest account to reset your password.
               </p>
               <div className="mt-5">
                 <Field label="Email Address" icon="mail" type="email" required placeholder="Enter your email address" value={email} onChange={(event) => setEmail(event.target.value)} />

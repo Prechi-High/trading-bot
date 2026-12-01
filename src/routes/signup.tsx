@@ -130,7 +130,7 @@ function SignupPage() {
               <Bot className="size-4" /> Automated Trading Platform
             </Pill>
             <h1 className="mt-5 font-display text-5xl font-semibold tracking-tight">Create Your Trading Account</h1>
-            <p className="mt-4 max-w-md text-slate">Join TradeBot and start earning with AI-powered, automated trading.</p>
+            <p className="mt-4 max-w-md text-slate">Join Ally Invest and start earning with AI-powered, automated trading.</p>
           </div>
           <HeroArt />
           <FeatureRow

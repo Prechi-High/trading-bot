@@ -30,16 +30,28 @@ function AdminLogin() {
   return (
     <div className="min-h-screen bg-[#f7f5ff] px-4 py-6 text-ink sm:py-8">
       <div className="mx-auto mb-5 flex max-w-md items-center justify-between lg:hidden">
-        <Link to="/" className="font-display text-lg font-semibold">TradeBot</Link>
+        <Link to="/" className="inline-flex items-center">
+          <img
+            src="/assets/aistudio/Ally_Invest_Gradient_Logo_31e36206.png"
+            alt="Ally Invest"
+            className="h-9 w-auto object-contain"
+          />
+        </Link>
         <span className="rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand">Admin Portal</span>
       </div>
       <div className="mx-auto grid max-w-6xl items-center gap-8 lg:grid-cols-2">
         <div className="hidden lg:block">
-          <div className="flex items-center gap-2">
-            <Link to="/" className="font-display text-xl font-semibold">TradeBot</Link>
-            <span className="rounded-full bg-brand-soft px-2 py-1 text-xs font-semibold text-brand">Admin Portal</span>
+          <div className="flex items-center gap-3">
+            <Link to="/" className="inline-flex items-center">
+              <img
+                src="/assets/aistudio/Ally_Invest_Ribbon_Logo__1__6c4a3d16.png"
+                alt="Ally Invest"
+                className="h-20 w-auto object-contain"
+              />
+            </Link>
+            <span className="rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand">Admin Portal</span>
           </div>
-          <h1 className="mt-8 font-display text-4xl font-semibold tracking-tight sm:text-5xl">Manage, Monitor and Secure <span className="text-brand">TradeBot</span></h1>
+          <h1 className="mt-8 font-display text-4xl font-semibold tracking-tight sm:text-5xl">Manage, Monitor and Secure <span className="text-brand">Ally Invest</span></h1>
           <p className="mt-4 max-w-md text-slate">A local admin desk for sample users, play balances, tasks, and level settings. Nothing here is a live payout system.</p>
           <div className="mt-8 grid gap-4 sm:grid-cols-3">
             <Feature title="User Management" text="Sample accounts in this preview" />

@@ -2,11 +2,11 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import {
   DEFAULT_LEVELS,
+  DEFAULT_REFERRAL_MILESTONES,
   LEVELS,
   MIN_WITHDRAW_CENTS,
-  REFERRAL_GOAL,
-  REFERRAL_REWARD_CENTS,
   addDays,
+  computeMilestoneRewardCents,
   dailyIncome,
   levelById,
   uid,
@@ -16,6 +16,7 @@ import {
   type Level,
   type LevelId,
   type Referral,
+  type ReferralMilestone,
 } from "./model";
 import { clearAccountSession } from "@/lib/tradebot/accounts";
 import { loadDeskStateFn, loadPublicLevelsFn, saveDeskStateFn } from "@/lib/tradebot/storage";
@@ -24,6 +25,12 @@ export type Profile = {
   name: string;
   email: string;
   code: string;
+};
+
+export type ReferralConfig = {
+  rewardType: "fixed" | "percentage";
+  rewardValue: number;
+  milestones: ReferralMilestone[];
 };
 
 export type DeskData = {
@@ -35,6 +42,7 @@ export type DeskData = {
   ledger: LedgerEntry[];
   referrals: Referral[];
   milestoneClaimed: boolean;
+  claimedMilestoneIds: string[];
   bonusTradeClaimed?: boolean;
   accrualCents: number;
   depositTaskCents: number;
@@ -43,6 +51,7 @@ export type DeskData = {
   joinedAt: string;
   status: "Active" | "Inactive" | "Blocked";
   vipOverride?: string;
+  referralConfig: ReferralConfig;
 };
 
 type DeskState = DeskData & {
@@ -63,7 +72,7 @@ type DeskState = DeskData & {
   endCycle: () => { ok: true } | { ok: false; error: string };
   addFunds: (amountCents: number, source?: string) => { ok: true } | { ok: false; error: string };
   withdraw: (amountCents: number) => { ok: true } | { ok: false; error: string };
-  claimMilestone: () => { ok: true } | { ok: false; error: string };
+  claimMilestone: (milestoneId?: string) => { ok: true; amountCents: number; title: string } | { ok: false; error: string };
   claimTask: (taskId: string, rewardCents: number, source: string) => { ok: true } | { ok: false; error: string };
   checkIn: () => { ok: true } | { ok: false; error: string };
 };
@@ -85,6 +94,7 @@ export function emptyDeskData(name = "", email = ""): DeskData {
     ledger: [],
     referrals: [],
     milestoneClaimed: false,
+    claimedMilestoneIds: [],
     bonusTradeClaimed: false,
     accrualCents: 0,
     depositTaskCents: 0,
@@ -92,6 +102,11 @@ export function emptyDeskData(name = "", email = ""): DeskData {
     checkedInDate: null,
     joinedAt: new Date().toISOString(),
     status: "Active",
+    referralConfig: {
+      rewardType: "fixed",
+      rewardValue: 10,
+      milestones: DEFAULT_REFERRAL_MILESTONES,
+    },
   };
 }
 
@@ -115,6 +130,7 @@ function normalizeDeskData(parsed: Partial<DeskData>, fallbackName = "", fallbac
     ledger: Array.isArray(parsed.ledger) ? parsed.ledger : [],
     referrals: Array.isArray(parsed.referrals) ? parsed.referrals : [],
     milestoneClaimed: Boolean(parsed.milestoneClaimed),
+    claimedMilestoneIds: Array.isArray(parsed.claimedMilestoneIds) ? parsed.claimedMilestoneIds : [],
     bonusTradeClaimed: Boolean(parsed.bonusTradeClaimed),
     accrualCents: typeof parsed.accrualCents === "number" ? parsed.accrualCents : 0,
     depositTaskCents: typeof parsed.depositTaskCents === "number" ? parsed.depositTaskCents : 0,
@@ -123,6 +139,7 @@ function normalizeDeskData(parsed: Partial<DeskData>, fallbackName = "", fallbac
     joinedAt: parsed.joinedAt || base.joinedAt,
     status: parsed.status ?? "Active",
     vipOverride: parsed.vipOverride,
+    referralConfig: parsed.referralConfig ?? base.referralConfig,
   };
 }
 
@@ -153,6 +170,7 @@ function snapshotDeskData(state: DeskData): DeskData {
     ledger: state.ledger,
     referrals: state.referrals,
     milestoneClaimed: state.milestoneClaimed,
+    claimedMilestoneIds: state.claimedMilestoneIds,
     bonusTradeClaimed: state.bonusTradeClaimed,
     accrualCents: state.accrualCents,
     depositTaskCents: state.depositTaskCents,
@@ -161,6 +179,7 @@ function snapshotDeskData(state: DeskData): DeskData {
     joinedAt: state.joinedAt,
     status: state.status,
     vipOverride: state.vipOverride,
+    referralConfig: state.referralConfig,
   };
 }
 
@@ -202,6 +221,12 @@ export const useDesk = create<DeskState>()(
               set({ levels: parsed });
             }
           }
+          if (res.referralConfigJson) {
+            const parsedCfg = JSON.parse(res.referralConfigJson) as ReferralConfig;
+            if (parsedCfg && Array.isArray(parsedCfg.milestones)) {
+              set({ referralConfig: parsedCfg });
+            }
+          }
         } catch {
           /* keep default levels if request fails */
         }
@@ -210,27 +235,43 @@ export const useDesk = create<DeskState>()(
       applyServerDesk: (deskJson) => {
         try {
           const parsed = JSON.parse(deskJson) as Partial<DeskData>;
+          const normalized = normalizeDeskData(parsed);
           set({
-            ...normalizeDeskData(parsed),
+            ...normalized,
+            referralConfig: get().referralConfig,
             hydrated: true,
             accrualAt: Date.now(),
           });
+          void get().loadLevels();
         } catch {
           set({ hydrated: true });
         }
       },
       hydrateFromServer: async (ownerKey) => {
         const key = (ownerKey ?? "").trim().toLowerCase();
-        void get().loadLevels();
         if (!key) {
-          set({ ...emptyDeskData(), hydrated: true, accrualAt: Date.now() });
+          await get().loadLevels();
+          set({
+            ...emptyDeskData(),
+            referralConfig: get().referralConfig,
+            hydrated: true,
+            accrualAt: Date.now(),
+          });
           return;
         }
         try {
-          const res = await loadDeskStateFn({ data: { ownerKey: key } });
+          const [res] = await Promise.all([
+            loadDeskStateFn({ data: { ownerKey: key } }),
+            get().loadLevels(),
+          ]);
           if (res.json) {
             const parsed = JSON.parse(res.json) as Partial<DeskData>;
-            set({ ...normalizeDeskData(parsed, "", key), hydrated: true });
+            const normalized = normalizeDeskData(parsed, "", key);
+            set({
+              ...normalized,
+              referralConfig: get().referralConfig,
+              hydrated: true,
+            });
           } else {
             set({ hydrated: true });
           }
@@ -241,11 +282,17 @@ export const useDesk = create<DeskState>()(
       switchAccount: async ({ name, email, deskJson }) => {
         const cleanEmail = email.trim().toLowerCase();
         const cleanName = name.trim() || "Trader";
-        void get().loadLevels();
+        await get().loadLevels();
         if (deskJson) {
           try {
             const parsed = JSON.parse(deskJson) as Partial<DeskData>;
-            set({ ...normalizeDeskData(parsed, cleanName, cleanEmail), hydrated: true, accrualAt: Date.now() });
+            const normalized = normalizeDeskData(parsed, cleanName, cleanEmail);
+            set({
+              ...normalized,
+              referralConfig: get().referralConfig,
+              hydrated: true,
+              accrualAt: Date.now(),
+            });
             return;
           } catch {
             /* fall through */
@@ -255,14 +302,25 @@ export const useDesk = create<DeskState>()(
           const res = await loadDeskStateFn({ data: { ownerKey: cleanEmail } });
           if (res.json) {
             const parsed = JSON.parse(res.json) as Partial<DeskData>;
-            set({ ...normalizeDeskData(parsed, cleanName, cleanEmail), hydrated: true, accrualAt: Date.now() });
+            const normalized = normalizeDeskData(parsed, cleanName, cleanEmail);
+            set({
+              ...normalized,
+              referralConfig: get().referralConfig,
+              hydrated: true,
+              accrualAt: Date.now(),
+            });
             return;
           }
         } catch {
           /* continue with clean empty desk */
         }
         const fresh = emptyDeskData(cleanName, cleanEmail);
-        set({ ...fresh, hydrated: true, accrualAt: Date.now() });
+        set({
+          ...fresh,
+          referralConfig: get().referralConfig,
+          hydrated: true,
+          accrualAt: Date.now(),
+        });
         syncDeskNow(get, cleanEmail);
       },
       logout: () => {
@@ -478,21 +536,49 @@ export const useDesk = create<DeskState>()(
         syncDeskNow(get);
         return { ok: true };
       },
-      claimMilestone: () => {
+      claimMilestone: (milestoneId) => {
         const state = get();
-        if (state.milestoneClaimed) return { ok: false, error: "Already claimed." };
-        if (state.referrals.length < REFERRAL_GOAL) return { ok: false, error: "Milestone is not reached yet." };
+        if (state.status === "Blocked") {
+          return { ok: false, error: "Your account is currently restricted." };
+        }
+        const activeMilestones = (state.referralConfig?.milestones ?? DEFAULT_REFERRAL_MILESTONES)
+          .filter((m) => m.status === "active")
+          .sort((a, b) => a.count - b.count);
+        const claimedIds = Array.isArray(state.claimedMilestoneIds) ? state.claimedMilestoneIds : [];
+        const target = milestoneId
+          ? activeMilestones.find((m) => m.id === milestoneId)
+          : activeMilestones.find((m) => !claimedIds.includes(m.id));
+        if (!target) {
+          return { ok: false, error: "No eligible milestone found." };
+        }
+        if (claimedIds.includes(target.id)) {
+          return { ok: false, error: "This milestone reward has already been claimed." };
+        }
+        const activeReferrals = state.referrals.filter((r) => r.status === "active");
+        if (activeReferrals.length < target.count) {
+          return {
+            ok: false,
+            error: `Requires ${target.count} active referral${target.count === 1 ? "" : "s"} to unlock.`,
+          };
+        }
+        const currentLevels = state.levels?.length ? state.levels : DEFAULT_LEVELS;
+        const fallbackLevelCents = state.cycle?.amountCents || levelById(1, currentLevels).minCents;
+        const rewardCents = computeMilestoneRewardCents(target, activeReferrals, fallbackLevelCents);
+        if (rewardCents <= 0) {
+          return { ok: false, error: "Reward amount is not configured yet." };
+        }
         set({
           milestoneClaimed: true,
-          withdrawableCents: state.withdrawableCents + REFERRAL_REWARD_CENTS,
+          claimedMilestoneIds: [...claimedIds, target.id],
+          withdrawableCents: state.withdrawableCents + rewardCents,
           ledger: pushLedger(state.ledger, {
             kind: "referral",
-            amountCents: REFERRAL_REWARD_CENTS,
-            source: "Referral milestone bonus",
+            amountCents: rewardCents,
+            source: `Milestone bonus: ${target.title}`,
           }),
         });
         syncDeskNow(get);
-        return { ok: true };
+        return { ok: true, amountCents: rewardCents, title: target.title };
       },
       claimTask: (taskId, rewardCents, source) => {
         const state = get();
@@ -534,6 +620,8 @@ export const useDesk = create<DeskState>()(
         ledger: state.ledger,
         referrals: state.referrals,
         milestoneClaimed: state.milestoneClaimed,
+        claimedMilestoneIds: state.claimedMilestoneIds,
+        bonusTradeClaimed: state.bonusTradeClaimed,
         accrualCents: state.accrualCents,
         depositTaskCents: state.depositTaskCents,
         completedTaskIds: state.completedTaskIds,
@@ -541,6 +629,7 @@ export const useDesk = create<DeskState>()(
         joinedAt: state.joinedAt,
         status: state.status,
         vipOverride: state.vipOverride,
+        referralConfig: state.referralConfig,
       }),
     },
   ),

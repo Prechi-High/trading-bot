@@ -4,7 +4,7 @@ import { PreviewHostBridge } from "@/components/preview-host-bridge";
 import { Toaster } from "sonner";
 import appCss from "../styles.css?url";
 
-const APP_NAME = "TradeBot";
+const APP_NAME = "Ally Invest";
 
 export const Route = createRootRoute({
   head: () => ({
@@ -16,13 +16,14 @@ export const Route = createRootRoute({
       { name: "theme-color", content: "#F4F1FF" },
     ],
     links: [
-      { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
+      { rel: "icon", type: "image/png", href: "/assets/aistudio/Gradient_Stylized_A_Logo_38dca2d7.png" },
+      { rel: "shortcut icon", type: "image/png", href: "/assets/aistudio/Gradient_Stylized_A_Logo_38dca2d7.png" },
       { rel: "stylesheet", href: appCss },
       { rel: "manifest", href: "/__grok/manifest.webmanifest" },
-      { rel: "apple-touch-icon", href: "/__grok/icon-180.png" },
+      { rel: "apple-touch-icon", href: "/assets/aistudio/Gradient_Stylized_A_Logo_38dca2d7.png" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap",
       },
     ],
   }),

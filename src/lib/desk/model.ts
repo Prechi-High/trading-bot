@@ -25,9 +25,6 @@ export const DEFAULT_LEVELS: Level[] = [
 export const LEVELS: Level[] = DEFAULT_LEVELS;
 
 export const MIN_WITHDRAW_CENTS = 1000;
-export const REFERRAL_GOAL = 5;
-export const REFERRAL_REWARD_CENTS = 2500;
-export const REFERRAL_SIGNUP_BONUS_CENTS = 1000;
 
 export type LedgerKind = "deposit" | "income" | "referral" | "withdrawal" | "activation";
 
@@ -59,6 +56,8 @@ export type Referral = {
   rewardCents?: number;
   status: "active" | "pending_deposit";
   depositCents?: number;
+  activatedLevelCents?: number;
+  activatedLevelName?: string;
 };
 
 export type ReferralMilestone = {
@@ -71,11 +70,48 @@ export type ReferralMilestone = {
 };
 
 export const DEFAULT_REFERRAL_MILESTONES: ReferralMilestone[] = [
-  { id: "milestone_1", count: 1, title: "Tier 1: 1 Active Referral (First Deposit)", rewardType: "fixed", value: 10, status: "active" },
-  { id: "milestone_3", count: 3, title: "Tier 2: 3 Active Referrals", rewardType: "fixed", value: 25, status: "active" },
-  { id: "milestone_5", count: 5, title: "Tier 3: 5 Active Referrals", rewardType: "fixed", value: 50, status: "active" },
-  { id: "milestone_10", count: 10, title: "Tier 4: 10 Active Referrals (VIP Ambassador)", rewardType: "fixed", value: 120, status: "active" },
+  { id: "milestone_1", count: 1, title: "Starter Network", rewardType: "fixed", value: 10, status: "active" },
+  { id: "milestone_3", count: 3, title: "Growth Builder", rewardType: "fixed", value: 25, status: "active" },
+  { id: "milestone_5", count: 5, title: "Partner Tier", rewardType: "fixed", value: 50, status: "active" },
+  { id: "milestone_10", count: 10, title: "VIP Ambassador", rewardType: "fixed", value: 120, status: "active" },
 ];
+
+export function formatReferralValue(rewardType: "fixed" | "percentage", value: number): string {
+  const safe = Number.isFinite(value) ? value : 0;
+  if (rewardType === "percentage") {
+    const formatted = Number.isInteger(safe) ? String(safe) : safe.toFixed(1).replace(/\.0$/, "");
+    return `${formatted}%`;
+  }
+  const formatted = Number.isInteger(safe)
+    ? safe.toLocaleString("en-US")
+    : safe.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `$${formatted}`;
+}
+
+export function formatReferralRewardLabel(rewardType: "fixed" | "percentage", value: number): string {
+  const base = formatReferralValue(rewardType, value);
+  return rewardType === "percentage" ? `${base} of Activated Level` : `${base} Fixed`;
+}
+
+export function computeMilestoneRewardCents(
+  milestone: ReferralMilestone,
+  activeReferrals: Referral[],
+  fallbackLevelCents = 0,
+): number {
+  if (milestone.rewardType === "fixed") {
+    return Math.max(0, Math.round((Number(milestone.value) || 0) * 100));
+  }
+  const qualifying = activeReferrals.slice(0, Math.max(1, milestone.count));
+  const recordedBasisCents = qualifying.reduce(
+    (sum, ref) => sum + Math.max(0, ref.activatedLevelCents ?? ref.depositCents ?? 0),
+    0,
+  );
+  const basisCents =
+    recordedBasisCents > 0
+      ? recordedBasisCents
+      : Math.max(0, fallbackLevelCents) * Math.max(1, qualifying.length || milestone.count);
+  return Math.max(0, Math.round((basisCents * (Number(milestone.value) || 0)) / 100));
+}
 
 export function money(cents: number) {
   const negative = cents < 0;

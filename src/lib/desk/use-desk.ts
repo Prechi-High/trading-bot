@@ -10,7 +10,11 @@ export function useDeskReady() {
   useEffect(() => {
     let timer = 0;
     if (typeof localStorage !== "undefined") {
-      localStorage.removeItem("tradebot-desk-v2");
+      try {
+        localStorage.removeItem("tradebot-desk-v2");
+      } catch {
+        /* ignore restricted storage errors */
+      }
     }
     void Promise.resolve(useDesk.persist.rehydrate()).then(async () => {
       const email = getSessionEmail();

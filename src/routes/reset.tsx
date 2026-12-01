@@ -52,7 +52,7 @@ function ResetPage() {
         <Mark />
         <form onSubmit={submit} className="rounded-3xl border border-line bg-surface p-5 shadow-sm sm:p-6 md:p-8">
           <h1 className="font-display text-2xl font-semibold sm:text-3xl">Set New Password</h1>
-          <p className="mt-1.5 text-sm text-slate">Create a new password for your TradeBot account.</p>
+          <p className="mt-1.5 text-sm text-slate">Create a new password for your Ally Invest account.</p>
           <div className="mt-5 space-y-4">
             <Field label="New Password" icon="lock" secret required placeholder="Enter new password" value={password} onChange={(event) => setPassword(event.target.value)} />
             <Field label="Confirm New Password" icon="lock" secret required placeholder="Confirm new password" value={confirm} onChange={(event) => setConfirm(event.target.value)} />

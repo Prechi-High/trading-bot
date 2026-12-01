@@ -2,10 +2,12 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Calendar, ChartColumn, CirclePlay, Clock, Info, Layers, Zap } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { AiSignalEqualizer, InteractiveAreaChart, type ChartDatum } from "@/components/desk/ai-visuals";
 import { Shell } from "@/components/desk/shell";
 import { Countdown } from "@/components/desk/simulation";
-import { levelById, money, rateLabel } from "@/lib/desk/model";
+import { DEFAULT_LEVELS, levelById, money, rateLabel } from "@/lib/desk/model";
 import { useDesk } from "@/lib/desk/store";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/income")({
   component: IncomePage,
@@ -13,11 +15,13 @@ export const Route = createFileRoute("/income")({
 
 function IncomePage() {
   const cycle = useDesk((s) => s.cycle);
+  const levels = useDesk((s) => (s.levels?.length ? s.levels : DEFAULT_LEVELS));
   const ledger = useDesk((s) => s.ledger);
   const creditDay = useDesk((s) => s.creditDay);
   const endCycle = useDesk((s) => s.endCycle);
   const active = cycle?.status === "active";
-  const plan = cycle ? levelById(cycle.level).name : "No active plan";
+  const currentLevel = cycle ? levelById(cycle.level, levels) : null;
+  const plan = currentLevel ? currentLevel.name : "No active plan";
   const [range, setRange] = useState<"7" | "30" | "90">("7");
 
   const {
@@ -27,9 +31,7 @@ function IncomePage() {
     monthIncome,
     cycleIncome,
     historyRows,
-    chartPoints,
-    maxChartCents,
-    axisLabels,
+    chartData,
   } = useMemo(() => {
     const days = Number(range);
     const now = Date.now();
@@ -60,10 +62,6 @@ function IncomePage() {
     const bucketCount = 7;
     const stepMs = (days * 86_400_000) / bucketCount;
     const buckets = Array.from({ length: bucketCount }, () => 0);
-    const labels = Array.from({ length: bucketCount }, (_, idx) => {
-      const d = new Date(now - (bucketCount - 1 - idx) * stepMs);
-      return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-    });
 
     for (const item of filtered) {
       const ageMs = Math.max(0, now - new Date(item.createdAt).getTime());
@@ -71,12 +69,11 @@ function IncomePage() {
       buckets[bucketIdx] += item.amountCents;
     }
 
-    const maxCents = Math.max(100, ...buckets);
-    const pts = buckets.map((val, idx) => ({
-      x: 56 + idx * 90,
-      y: val === 0 ? 196 : Math.round(196 - (val / maxCents) * 150),
-      val,
-    }));
+    const data: ChartDatum[] = buckets.map((val, idx) => {
+      const d = new Date(now - (bucketCount - 1 - idx) * stepMs);
+      const label = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      return { label, sublabel: `${label} · ${range}d window`, valueCents: val };
+    });
 
     return {
       totalIncome: total,
@@ -85,15 +82,14 @@ function IncomePage() {
       monthIncome: month,
       cycleIncome: cyc,
       historyRows: filtered,
-      chartPoints: pts,
-      maxChartCents: maxCents,
-      axisLabels: labels,
+      chartData: data,
     };
   }, [cycle, ledger, range]);
 
-  const cycleProgressPct = cycle
-    ? Math.min(100, Math.max(0, Math.round(((levelById(cycle.level).durationDays - cycle.daysLeft) / levelById(cycle.level).durationDays) * 100)))
-    : 0;
+  const cycleProgressPct =
+    cycle && currentLevel
+      ? Math.min(100, Math.max(0, Math.round(((currentLevel.durationDays - cycle.daysLeft) / Math.max(1, currentLevel.durationDays)) * 100)))
+      : 0;
 
   function handleCollect() {
     const res = creditDay();
@@ -125,23 +121,26 @@ function IncomePage() {
           <p className="mt-0.5 text-xs text-slate sm:mt-1 sm:text-sm">Track your trading income and daily cycle activity.</p>
         </div>
         <span className="inline-flex h-9 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-xs font-medium whitespace-nowrap sm:h-10 sm:text-sm">
-          <Calendar className="size-4 text-slate" /> Last {range} Days
+          <Calendar className="size-4 text-brand" /> Last {range} Days
         </span>
       </div>
 
       <div className="grid gap-3 sm:gap-4 xl:grid-cols-[1.3fr_1fr_1fr]">
-        <article className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#6d5efc] to-[#3d2ed4] p-4 text-surface sm:p-5">
+        <article className="card-surface relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#6d5efc] to-[#3d2ed4] p-4 text-surface sm:p-5">
           <div className="flex items-start gap-3 sm:gap-4">
             <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-white/15 sm:size-12">
               <ChartColumn className="size-5 sm:size-6" />
             </span>
-            <div>
-              <p className="flex items-center gap-1 text-xs text-white/80 sm:text-sm">
-                Total Income <Info className="size-3.5" />
-              </p>
-              <p className="mt-1 font-display text-3xl font-semibold tabular-nums sm:text-4xl">{money(totalIncome)}</p>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2">
+                <p className="flex items-center gap-1 text-xs text-white/80 sm:text-sm">
+                  Total Income <Info className="size-3.5" />
+                </p>
+                <AiSignalEqualizer active={active} tone="light" className="h-3.5" />
+              </div>
+              <p className="mt-1 font-mono text-3xl font-semibold tabular-nums sm:text-4xl">{money(totalIncome)}</p>
               <p className="mt-2.5 flex flex-wrap items-center gap-2 text-xs sm:mt-3 sm:text-sm">
-                <span className="rounded-full bg-white/20 px-2 py-0.5 text-xs font-semibold tabular-nums text-surface">
+                <span className="rounded-full bg-white/20 px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-surface">
                   {active ? `+${rateLabel(cycle.rateBps)} / day` : "0.00% / day"}
                 </span>
                 <span className="text-white/80">{historyRows.length} payout{historyRows.length === 1 ? "" : "s"} in range</span>
@@ -149,12 +148,13 @@ function IncomePage() {
             </div>
           </div>
         </article>
-        <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5">
+        <article className="card-surface rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <div className="flex items-start justify-between">
             <span className="flex size-10 items-center justify-center rounded-2xl bg-brand-soft text-brand sm:size-11">
               <Layers className="size-5" />
             </span>
-            <span className={active ? "rounded-full bg-success/10 px-2 py-1 text-xs font-semibold text-success" : "rounded-full bg-paper px-2 py-1 text-xs font-semibold text-slate"}>
+            <span className={cn("inline-flex items-center gap-1.5 text-xs font-semibold", active ? "text-success" : "text-slate")}>
+              {active ? <AiSignalEqualizer active tone="brand" className="h-3.5" /> : null}
               {active ? "Active" : "Inactive"}
             </span>
           </div>
@@ -166,21 +166,29 @@ function IncomePage() {
               : "Activate a plan in Auto Trade to start earning daily returns."}
           </p>
         </article>
-        <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5">
+        <article className="card-surface rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <p className="flex items-center gap-2 text-xs text-slate sm:text-sm">
             <Clock className="size-4 text-brand" /> Next Income / Reset
           </p>
-          <Countdown className="mt-2 font-display text-2xl font-semibold tracking-widest tabular-nums sm:mt-3 sm:text-3xl" />
+          <Countdown className="mt-2 font-mono text-2xl font-semibold tracking-widest tabular-nums sm:mt-3 sm:text-3xl" />
           <p className="mt-1 text-xs text-slate">Hrs · Min · Sec</p>
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-brand-soft">
-            <div className="h-full rounded-full bg-brand transition-all" style={{ width: `${cycleProgressPct}%` }} />
+            <div className="h-full rounded-full bg-brand transition-all duration-300" style={{ width: `${cycleProgressPct}%` }} />
           </div>
           {active ? (
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" onClick={handleCollect} className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-brand px-3.5 text-xs font-semibold whitespace-nowrap text-surface">
+              <button
+                type="button"
+                onClick={handleCollect}
+                className="btn-tactile inline-flex h-11 items-center gap-1.5 rounded-xl bg-brand px-3.5 text-xs font-semibold whitespace-nowrap text-surface shadow-xs hover:bg-brand-deep"
+              >
                 <Zap className="size-3.5" /> Collect Daily Income
               </button>
-              <button type="button" onClick={handleEnd} className="inline-flex h-11 items-center rounded-xl border border-line px-3.5 text-xs font-semibold whitespace-nowrap">
+              <button
+                type="button"
+                onClick={handleEnd}
+                className="btn-tactile inline-flex h-11 items-center rounded-xl border border-line px-3.5 text-xs font-semibold whitespace-nowrap hover:border-brand/40"
+              >
                 End Cycle
               </button>
             </div>
@@ -189,11 +197,11 @@ function IncomePage() {
       </div>
 
       <div className="mt-3 grid gap-3 sm:mt-4 sm:gap-4 xl:grid-cols-[1.6fr_1fr]">
-        <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5">
+        <article className="card-surface rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-semibold sm:text-lg">Income Overview</h2>
-              <p className="text-xs text-slate sm:text-sm">Your trading income over time.</p>
+              <p className="text-xs text-slate sm:text-sm">Hover or tap any point to inspect period earnings.</p>
             </div>
             <div className="flex rounded-full bg-brand-mist p-1 text-xs sm:text-sm">
               {(["7", "30", "90"] as const).map((item) => (
@@ -201,16 +209,21 @@ function IncomePage() {
                   key={item}
                   type="button"
                   onClick={() => setRange(item)}
-                  className={item === range ? "min-h-9 rounded-full bg-brand px-3 py-1 font-medium whitespace-nowrap text-surface" : "min-h-9 px-3 py-1 whitespace-nowrap text-slate"}
+                  className={cn(
+                    "min-h-9 rounded-full px-3 py-1 font-medium whitespace-nowrap transition-all duration-150",
+                    item === range ? "bg-brand text-surface shadow-xs" : "text-slate hover:text-ink",
+                  )}
                 >
                   {item} Days
                 </button>
               ))}
             </div>
           </div>
-          <IncomeChart points={chartPoints} maxCents={maxChartCents} labels={axisLabels} />
+          <div className="mt-4">
+            <InteractiveAreaChart data={chartData} showAxes heightClass="h-44 sm:h-56" />
+          </div>
         </article>
-        <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5">
+        <article className="card-surface rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <h2 className="flex items-center gap-2 text-base font-semibold sm:text-lg">
             <Layers className="size-5 text-brand" /> Cycle Details
           </h2>
@@ -225,20 +238,20 @@ function IncomePage() {
           ) : (
             <div className="mt-4 rounded-2xl bg-brand-mist p-4 text-sm text-slate">
               <p>No active or previous cycle yet.</p>
-              <Link to="/auto-trade" className="mt-2 inline-block font-semibold text-brand">Activate a trading plan →</Link>
+              <Link to="/auto-trade" className="mt-2 inline-block font-semibold text-brand hover:underline">Activate a trading plan →</Link>
             </div>
           )}
         </article>
       </div>
 
       <div className="mt-3 grid gap-3 sm:mt-4 sm:gap-4 xl:grid-cols-[1.6fr_1fr]">
-        <article className="overflow-hidden rounded-3xl border border-line bg-surface">
+        <article className="card-surface overflow-hidden rounded-3xl border border-line bg-surface">
           <div className="flex items-center justify-between gap-2 px-4 pt-4 sm:px-5 sm:pt-5">
             <div>
               <h2 className="text-base font-semibold sm:text-lg">Daily Income History</h2>
               <p className="text-xs text-slate sm:text-sm">A record of your daily trading income.</p>
             </div>
-            <Link to="/transactions" className="shrink-0 text-xs font-semibold whitespace-nowrap text-brand sm:text-sm">
+            <Link to="/transactions" className="shrink-0 text-xs font-semibold whitespace-nowrap text-brand hover:underline sm:text-sm">
               View All →
             </Link>
           </div>
@@ -248,7 +261,7 @@ function IncomePage() {
             <>
               <ul className="mt-3 divide-y divide-line md:hidden">
                 {historyRows.map((row) => (
-                  <li key={row.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+                  <li key={row.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm transition-colors hover:bg-brand-mist/40">
                     <div className="min-w-0">
                       <p className="truncate font-medium">{row.source}</p>
                       <p className="text-xs text-slate">
@@ -261,8 +274,8 @@ function IncomePage() {
                       </p>
                     </div>
                     <div className="shrink-0 text-right">
-                      <p className="font-semibold tabular-nums text-success">{money(row.amountCents)}</p>
-                      <span className="inline-block rounded-full bg-success/10 px-2 py-0.5 text-[10px] font-semibold text-success">
+                      <p className="font-mono font-semibold tabular-nums text-success">{money(row.amountCents)}</p>
+                      <span className="text-[11px] font-semibold text-success">
                         Credited
                       </span>
                     </div>
@@ -281,7 +294,7 @@ function IncomePage() {
                   </thead>
                   <tbody>
                     {historyRows.map((row) => (
-                      <tr key={row.id} className="border-t border-line">
+                      <tr key={row.id} className="border-t border-line transition-colors hover:bg-brand-mist/35">
                         <td className="px-5 py-3">
                           {new Date(row.createdAt).toLocaleString("en-US", {
                             month: "short",
@@ -291,9 +304,9 @@ function IncomePage() {
                             minute: "2-digit",
                           })}
                         </td>
-                        <td className="px-3 py-3 font-semibold tabular-nums text-success">{money(row.amountCents)}</td>
+                        <td className="px-3 py-3 font-mono font-semibold tabular-nums text-success">{money(row.amountCents)}</td>
                         <td className="px-3 py-3">
-                          <span className="rounded-full bg-success/10 px-2 py-1 text-xs font-semibold text-success">
+                          <span className="text-xs font-semibold text-success">
                             Credited
                           </span>
                         </td>
@@ -306,7 +319,7 @@ function IncomePage() {
             </>
           )}
         </article>
-        <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5">
+        <article className="card-surface rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <h2 className="flex items-center gap-2 text-base font-semibold sm:text-lg">
             <ChartColumn className="size-5 text-brand" /> Income Summary
           </h2>
@@ -328,7 +341,7 @@ function Row({ icon: Icon, label, value, good, strong }: { icon: typeof Calendar
       <span className="flex items-center gap-2 text-slate">
         <Icon className="size-4 shrink-0" /> {label}
       </span>
-      <span className={good ? "rounded-full bg-success/10 px-2 py-1 text-xs font-semibold text-success" : strong ? "font-semibold tabular-nums" : "text-right font-medium"}>{value}</span>
+      <span className={good ? "text-xs font-semibold text-success" : strong ? "font-mono font-semibold tabular-nums" : "text-right font-medium"}>{value}</span>
     </div>
   );
 }
@@ -339,46 +352,7 @@ function Summary({ label, value }: { label: string; value: string }) {
       <span className="flex items-center gap-2 text-slate">
         <Calendar className="size-4 shrink-0" /> {label}
       </span>
-      <span className="font-semibold tabular-nums text-success">{value}</span>
+      <span className="font-mono font-semibold tabular-nums text-success">{value}</span>
     </div>
-  );
-}
-
-function IncomeChart({
-  points,
-  maxCents,
-  labels,
-}: {
-  points: Array<{ x: number; y: number; val: number }>;
-  maxCents: number;
-  labels: string[];
-}) {
-  const poly = points.map((p) => `${p.x},${p.y}`).join(" ");
-  const area = `56,196 ${poly} ${points[points.length - 1]?.x ?? 596},196`;
-  const ticks = [1, 0.75, 0.5, 0.25, 0].map((ratio) => `$${Math.round((maxCents * ratio) / 100)}`);
-  const last = points[points.length - 1];
-
-  return (
-    <svg viewBox="0 0 640 240" className="mt-3 h-44 w-full sm:mt-4 sm:h-56">
-      {[46, 84, 121, 158, 196].map((y, idx) => (
-        <g key={y}>
-          <line x1="56" x2="620" y1={y} y2={y} stroke="#eceaf3" />
-          <text x="4" y={y + 4} className="fill-slate text-[13px] sm:text-[11px]">
-            {ticks[idx]}
-          </text>
-        </g>
-      ))}
-      <polygon points={area} fill="#5646f6" opacity="0.12" />
-      <polyline fill="none" stroke="#5646f6" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" points={poly} />
-      {points.map((pt) => (
-        <circle key={pt.x} cx={pt.x} cy={pt.y} r={pt.val > 0 ? 4 : 2.5} fill="#5646f6" />
-      ))}
-      {last ? <circle cx={last.x} cy={last.y} r="5" fill="#5646f6" /> : null}
-      {labels.map((label, index) => (
-        <text key={`${label}-${index}`} x={40 + index * 90} y="226" className="fill-slate text-[12px] sm:text-[11px]">
-          {label}
-        </text>
-      ))}
-    </svg>
   );
 }

@@ -108,7 +108,7 @@ function TransactionsPage() {
       <p className="mt-0.5 text-xs text-slate sm:mt-1 sm:text-sm">History of your deposits, withdrawals, trading income, and referral rewards.</p>
 
       <div className="mt-4 grid grid-cols-3 gap-2 sm:mt-5 sm:gap-3 lg:grid-cols-[1.2fr_repeat(3,0.7fr)]">
-        <article className="hidden rounded-3xl bg-gradient-to-br from-[#6d5efc] to-[#3b27c8] p-5 text-surface lg:block">
+        <article className="card-surface hidden rounded-3xl bg-gradient-to-br from-[#6d5efc] to-[#3b27c8] p-5 text-surface lg:block">
           <h2 className="text-2xl font-semibold">Your Transaction History</h2>
           <p className="mt-2 text-sm text-white/80">Track all account activity in one place.</p>
         </article>
@@ -118,11 +118,11 @@ function TransactionsPage() {
       </div>
 
       <div className="mt-3 grid grid-cols-2 gap-2 sm:mt-4 sm:flex sm:flex-wrap">
-        <label className="col-span-2 flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm">
+        <label className="col-span-2 flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm transition-all focus-within:border-brand focus-within:ring-3 focus-within:ring-brand/12">
           <Search className="size-4 shrink-0 text-slate" />
           <input value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Search history" className="w-full min-w-0 bg-transparent text-base outline-none sm:text-sm" />
         </label>
-        <select value={kind} onChange={(event) => { setKind(event.target.value); setPage(0); }} className="h-11 rounded-xl border border-line bg-surface px-3 text-sm">
+        <select value={kind} onChange={(event) => { setKind(event.target.value); setPage(0); }} className="h-11 rounded-xl border border-line bg-surface px-3 text-sm outline-none transition-all focus:border-brand">
           <option value="all">All types</option>
           <option value="income">Income</option>
           <option value="deposit">Deposits</option>
@@ -130,13 +130,17 @@ function TransactionsPage() {
           <option value="referral">Referrals</option>
           <option value="activation">Activations</option>
         </select>
-        <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(0); }} className="h-11 rounded-xl border border-line bg-surface px-3 text-sm">
+        <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(0); }} className="h-11 rounded-xl border border-line bg-surface px-3 text-sm outline-none transition-all focus:border-brand">
           <option value="all">All statuses</option>
           <option value="Completed">Completed</option>
           <option value="Pending">Pending</option>
           <option value="Rejected">Rejected</option>
         </select>
-        <button type="button" onClick={download} className="col-span-2 inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-brand px-4 text-sm font-semibold whitespace-nowrap text-brand sm:col-span-1">
+        <button
+          type="button"
+          onClick={download}
+          className="btn-tactile col-span-2 inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-brand px-4 text-sm font-semibold whitespace-nowrap text-brand hover:bg-brand-soft sm:col-span-1"
+        >
           <Download className="size-4" /> Export
         </button>
       </div>
@@ -144,19 +148,19 @@ function TransactionsPage() {
       <div className="mt-4 grid gap-4 xl:grid-cols-[1fr_16rem]">
         <div className="min-w-0 space-y-3">
           {slice.length === 0 ? (
-            <article className="rounded-3xl border border-line bg-surface p-6 text-center sm:p-8">
+            <article className="card-surface rounded-3xl border border-line bg-surface p-6 text-center sm:p-8">
               <h2 className="font-semibold">No Transactions Found</h2>
               <p className="mt-2 text-sm text-slate">
                 {rows.length === 0 ? "Your account has no transactions yet." : "Nothing matches these filters."}
               </p>
               {rows.length > 0 ? (
-                <button type="button" onClick={() => { setKind("all"); setStatus("all"); setQuery(""); setPage(0); }} className="mt-4 h-11 rounded-full border border-brand px-4 text-sm font-semibold text-brand">Clear Filters</button>
+                <button type="button" onClick={() => { setKind("all"); setStatus("all"); setQuery(""); setPage(0); }} className="btn-tactile mt-4 h-11 rounded-full border border-brand px-4 text-sm font-semibold text-brand hover:bg-brand-soft">Clear Filters</button>
               ) : (
-                <Link to="/deposit" className="mt-4 inline-flex h-11 items-center rounded-full bg-brand px-4 text-sm font-semibold text-surface">Make a Deposit</Link>
+                <Link to="/deposit" className="btn-tactile mt-4 inline-flex h-11 items-center rounded-full bg-brand px-4 text-sm font-semibold text-surface hover:bg-brand-deep">Make a Deposit</Link>
               )}
             </article>
           ) : (
-            <div className="overflow-hidden rounded-3xl border border-line bg-surface">
+            <div className="card-surface overflow-hidden rounded-3xl border border-line bg-surface">
               <div className="hidden grid-cols-[1.4fr_1fr_0.7fr_0.7fr_0.8fr] gap-2 px-4 py-3 text-xs font-medium text-slate md:grid">
                 <span>Transaction</span><span>Date & time</span><span>Amount</span><span>Status</span><span>Source</span>
               </div>
@@ -164,10 +168,12 @@ function TransactionsPage() {
                 const showDay = index === 0 || slice[index - 1]?.day !== row.day;
                 return (
                   <div key={row.id}>
-                    {showDay ? <p className="bg-brand-mist px-4 py-2 text-xs font-medium text-slate">{row.day}</p> : null}
-                    <article className="flex items-center justify-between gap-3 border-t border-line px-4 py-3 md:grid md:grid-cols-[1.4fr_1fr_0.7fr_0.7fr_0.8fr] md:items-center">
+                    {showDay ? <p className="bg-brand-mist px-4 py-2 text-xs font-semibold text-slate">{row.day}</p> : null}
+                    <article className="flex items-center justify-between gap-3 border-t border-line px-4 py-3 transition-colors hover:bg-brand-mist/35 md:grid md:grid-cols-[1.4fr_1fr_0.7fr_0.7fr_0.8fr] md:items-center">
                       <div className="flex min-w-0 items-center gap-3">
-                        <Icon kind={row.kind} />
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-brand-soft">
+                          <Icon kind={row.kind} />
+                        </span>
                         <div className="min-w-0">
                           <p className="text-sm font-semibold sm:text-base">{row.title}</p>
                           <p className="truncate text-xs text-slate">{row.detail}</p>
@@ -176,7 +182,7 @@ function TransactionsPage() {
                       </div>
                       <p className="hidden text-sm text-slate md:block md:text-ink">{row.when}</p>
                       <div className="shrink-0 text-right md:contents">
-                        <p className={row.amountCents < 0 ? "text-sm font-semibold tabular-nums text-danger md:text-base" : "text-sm font-semibold tabular-nums text-success md:text-base"}>
+                        <p className={row.amountCents < 0 ? "font-mono text-sm font-semibold tabular-nums text-danger md:text-base" : "font-mono text-sm font-semibold tabular-nums text-success md:text-base"}>
                           {row.kind === "activation" ? money(row.amountCents) : signedMoney(row.amountCents)}
                         </p>
                         <p className={row.status === "Rejected" ? "text-[11px] font-semibold text-danger md:text-xs" : row.status === "Pending" ? "text-[11px] font-semibold text-warning md:text-xs" : "text-[11px] font-semibold text-success md:text-xs"}>
@@ -191,30 +197,30 @@ function TransactionsPage() {
             </div>
           )}
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-slate">
-            <p className="tabular-nums">Showing {filtered.length === 0 ? 0 : safePage * PAGE + 1}–{Math.min(filtered.length, safePage * PAGE + PAGE)} of {filtered.length}</p>
+            <p className="font-mono tabular-nums">Showing {filtered.length === 0 ? 0 : safePage * PAGE + 1}–{Math.min(filtered.length, safePage * PAGE + PAGE)} of {filtered.length}</p>
             <div className="flex gap-2">
-              <button type="button" disabled={safePage === 0} onClick={() => setPage(safePage - 1)} className="size-10 rounded-full border border-line disabled:opacity-40">‹</button>
-              <span className="flex size-10 items-center justify-center rounded-full bg-brand font-semibold text-surface">{safePage + 1}</span>
-              <button type="button" disabled={safePage >= pages - 1} onClick={() => setPage(safePage + 1)} className="size-10 rounded-full border border-line disabled:opacity-40">›</button>
+              <button type="button" disabled={safePage === 0} onClick={() => setPage(safePage - 1)} className="btn-tactile size-10 rounded-full border border-line bg-surface hover:border-brand/40 disabled:opacity-40">‹</button>
+              <span className="flex size-10 items-center justify-center rounded-full bg-brand font-mono font-semibold text-surface">{safePage + 1}</span>
+              <button type="button" disabled={safePage >= pages - 1} onClick={() => setPage(safePage + 1)} className="btn-tactile size-10 rounded-full border border-line bg-surface hover:border-brand/40 disabled:opacity-40">›</button>
             </div>
           </div>
         </div>
         <aside className="space-y-4">
-          <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5">
+          <article className="card-surface rounded-3xl border border-line bg-surface p-4 sm:p-5">
             <h2 className="font-semibold">Transaction Breakdown</h2>
-            <div className="mx-auto mt-4 size-28 rounded-full" style={{ background: breakdown.gradient }} />
+            <div className="mx-auto mt-4 size-28 rounded-full shadow-inner" style={{ background: breakdown.gradient }} />
             <ul className="mt-4 space-y-2 text-sm text-slate">
-              <li className="flex justify-between"><span>Trading income</span><span className="font-medium tabular-nums text-ink">{breakdown.incPct}%</span></li>
-              <li className="flex justify-between"><span>Deposits</span><span className="font-medium tabular-nums text-ink">{breakdown.depPct}%</span></li>
-              <li className="flex justify-between"><span>Referral rewards</span><span className="font-medium tabular-nums text-ink">{breakdown.refPct}%</span></li>
+              <li className="flex justify-between"><span>Trading income</span><span className="font-mono font-medium tabular-nums text-ink">{breakdown.incPct}%</span></li>
+              <li className="flex justify-between"><span>Deposits</span><span className="font-mono font-medium tabular-nums text-ink">{breakdown.depPct}%</span></li>
+              <li className="flex justify-between"><span>Referral rewards</span><span className="font-mono font-medium tabular-nums text-ink">{breakdown.refPct}%</span></li>
             </ul>
           </article>
-          <article className="hidden rounded-3xl border border-line bg-surface p-5 xl:block">
+          <article className="card-surface hidden rounded-3xl border border-line bg-surface p-5 xl:block">
             <h2 className="font-semibold">Quick Actions</h2>
             <div className="mt-3 grid grid-cols-1 gap-2">
-              <button type="button" onClick={download} className="rounded-2xl border border-line px-3 py-3 text-sm font-medium">Download history</button>
-              <Link to="/tasks" className="rounded-2xl border border-line px-3 py-3 text-center text-sm font-medium">Bonus tasks</Link>
-              <Link to="/income" className="rounded-2xl border border-line px-3 py-3 text-center text-sm font-medium">Income</Link>
+              <button type="button" onClick={download} className="btn-tactile rounded-2xl border border-line px-3 py-3 text-sm font-medium hover:border-brand/40 hover:bg-brand-mist/40">Download history</button>
+              <Link to="/tasks" className="btn-tactile rounded-2xl border border-line px-3 py-3 text-center text-sm font-medium hover:border-brand/40 hover:bg-brand-mist/40">Bonus tasks</Link>
+              <Link to="/income" className="btn-tactile rounded-2xl border border-line px-3 py-3 text-center text-sm font-medium hover:border-brand/40 hover:bg-brand-mist/40">Income</Link>
             </div>
           </article>
         </aside>
@@ -225,7 +231,7 @@ function TransactionsPage() {
 
 function Stat({ label, fullLabel, value }: { label: string; fullLabel?: string; value: string }) {
   return (
-    <article className="rounded-2xl border border-line bg-surface p-3 sm:rounded-3xl sm:p-4">
+    <article className="card-surface rounded-2xl border border-line bg-surface p-3 sm:rounded-3xl sm:p-4">
       <p className="text-xs text-slate sm:text-sm">
         {fullLabel ? (
           <>
@@ -236,13 +242,13 @@ function Stat({ label, fullLabel, value }: { label: string; fullLabel?: string; 
           label
         )}
       </p>
-      <p className="mt-0.5 truncate text-base font-semibold tabular-nums sm:mt-1 sm:text-2xl">{value}</p>
+      <p className="mt-0.5 truncate font-mono text-base font-semibold tabular-nums sm:mt-1 sm:text-2xl">{value}</p>
     </article>
   );
 }
 
 function Icon({ kind }: { kind: Row["kind"] }) {
-  const className = "mt-0.5 size-4 text-brand";
+  const className = "size-4 text-brand";
   if (kind === "withdrawal") return <ArrowUpFromLine className={className} />;
   if (kind === "referral") return <Gift className={className} />;
   return <ArrowDownToLine className={className} />;
