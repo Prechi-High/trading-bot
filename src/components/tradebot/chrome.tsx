@@ -37,15 +37,20 @@ export function Field({
   return (
     <label className="block">
       <span className="text-sm font-semibold">{label}</span>
-      <span className="mt-2 flex h-12 items-center gap-2 rounded-xl border border-line bg-surface px-3 focus-within:border-brand">
+      <span className="mt-1.5 flex h-12 items-center gap-2 rounded-xl border border-line bg-surface px-3 focus-within:border-brand">
         {icon ? <Icon className="size-4 shrink-0 text-slate" /> : null}
         <input
           {...props}
           type={secret ? (shown ? "text" : "password") : type}
-          className="h-full w-full bg-transparent text-sm outline-none placeholder:text-slate"
+          className="h-full w-full min-w-0 bg-transparent text-base outline-none placeholder:text-slate sm:text-sm"
         />
         {secret ? (
-          <button type="button" className="text-slate" onClick={() => setShown((value) => !value)} aria-label="Toggle password">
+          <button
+            type="button"
+            className="-mr-2 flex size-10 shrink-0 items-center justify-center rounded-lg text-slate hover:text-ink"
+            onClick={() => setShown((value) => !value)}
+            aria-label="Toggle password"
+          >
             {shown ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
           </button>
         ) : null}
@@ -58,7 +63,7 @@ export function BrandButton({ children, className, ...props }: ComponentProps<"b
   return (
     <button
       className={cn(
-        "inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand text-sm font-semibold text-surface hover:bg-brand-deep disabled:opacity-40",
+        "inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-semibold whitespace-nowrap text-surface transition-colors hover:bg-brand-deep disabled:opacity-40",
         className,
       )}
       {...props}
@@ -92,7 +97,7 @@ export function HeroArt() {
       </div>
       <div className="absolute right-6 bottom-2 rounded-2xl border border-line bg-surface px-3 py-2 shadow-sm">
         <p className="text-xs text-slate">Daily Income</p>
-        <p className="font-semibold text-success">+2.48%</p>
+        <p className="font-semibold text-success tabular-nums">+2.48%</p>
       </div>
     </div>
   );
@@ -131,12 +136,20 @@ export function Split({
 }) {
   return (
     <main className="min-h-screen bg-brand-mist text-ink">
-      <div className="mx-auto grid min-h-screen max-w-6xl items-center gap-10 px-5 py-8 lg:grid-cols-2">
-        <section className="order-2 lg:order-1">
+      <div className="mx-auto flex min-h-screen max-w-6xl flex-col justify-center gap-6 px-4 py-6 sm:px-5 sm:py-8 lg:grid lg:grid-cols-2 lg:items-center lg:gap-10">
+        <div className="flex items-center justify-between lg:hidden">
+          <Mark />
+          <Link to="/support" className="text-xs font-semibold text-brand">
+            Need help?
+          </Link>
+        </div>
+        <section className="hidden lg:order-1 lg:block">
           <Mark />
           {aside}
         </section>
-        <section className="order-1 rounded-3xl border border-line bg-surface p-6 shadow-sm md:p-8 lg:order-2">{children}</section>
+        <section className="w-full rounded-3xl border border-line bg-surface p-5 shadow-sm sm:p-6 md:p-8 lg:order-2">
+          {children}
+        </section>
       </div>
     </main>
   );

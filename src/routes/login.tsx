@@ -14,14 +14,30 @@ function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
-  function submit(event: FormEvent) {
+  const [submitting, setSubmitting] = useState(false);
+
+  async function submit(event: FormEvent) {
     event.preventDefault();
-    const account = signInAccount(email, password);
-    if (!account) {
-      toast.error("Email or password does not match an account.");
-      return;
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      const res = await signInAccount(email, password);
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      const { useDesk } = await import("@/lib/desk/store");
+      await useDesk.getState().switchAccount({
+        name: `${res.account.first} ${res.account.last}`.trim(),
+        email: res.account.email,
+        deskJson: res.deskJson,
+      });
+      void navigate({ to: "/home" });
+    } catch {
+      toast.error("Could not reach the database.");
+    } finally {
+      setSubmitting(false);
     }
-    navigate({ to: "/home" });
   }
 
   return (
@@ -46,29 +62,29 @@ function LoginPage() {
         </>
       }
     >
-      <form onSubmit={submit} className="space-y-5">
+      <form onSubmit={submit} className="space-y-4 sm:space-y-5">
         <div>
-          <h2 className="font-display text-4xl font-semibold tracking-tight">Log In</h2>
-          <p className="mt-2 text-slate">Access your TradeBot account.</p>
+          <h2 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Log In</h2>
+          <p className="mt-1.5 text-sm text-slate sm:text-base">Access your TradeBot account.</p>
         </div>
         <Field label="Email Address" icon="mail" type="email" required placeholder="Enter your email address" value={email} onChange={(event) => setEmail(event.target.value)} />
         <Field label="Password" icon="lock" secret required placeholder="Enter your password" value={password} onChange={(event) => setPassword(event.target.value)} />
         <div className="text-right">
-          <Link to="/forgot" className="text-sm font-semibold text-brand">Forgot Password?</Link>
+          <Link to="/forgot" className="inline-block py-1 text-sm font-semibold text-brand">Forgot Password?</Link>
         </div>
-        <BrandButton type="submit">
-          Log In <ArrowRight className="size-4" />
+        <BrandButton type="submit" disabled={submitting}>
+          {submitting ? "Logging In..." : "Log In"} <ArrowRight className="size-4" />
         </BrandButton>
         <p className="border-t border-line pt-4 text-center text-sm text-slate">
           Don’t have an account?{" "}
           <Link to="/signup" className="font-semibold text-brand">Sign Up</Link>
         </p>
-        <div className="flex items-center justify-between gap-3 rounded-2xl bg-brand-soft p-4">
+        <div className="hidden items-center justify-between gap-3 rounded-2xl bg-brand-soft p-4 sm:flex">
           <div>
             <p className="text-sm font-semibold">Need Help?</p>
             <p className="text-xs text-slate">Contact our support team anytime.</p>
           </div>
-          <Link to="/support" className="rounded-full border border-brand px-3 py-2 text-sm font-semibold text-brand">
+          <Link to="/support" className="shrink-0 rounded-full border border-brand px-3 py-2 text-sm font-semibold whitespace-nowrap text-brand">
             Contact Support
           </Link>
         </div>

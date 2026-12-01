@@ -16,15 +16,15 @@ export function Pill({ children, tone = "slate" }: { children: React.ReactNode; 
     slate: "bg-paper text-slate",
     brand: "bg-brand-soft text-brand",
   };
-  return <span className={cn("inline-flex rounded-full px-2 py-1 text-xs font-semibold", tones[tone])}>{children}</span>;
+  return <span className={cn("inline-flex whitespace-nowrap rounded-full px-2 py-1 text-xs font-semibold", tones[tone])}>{children}</span>;
 }
 
 export function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
-    <article className="rounded-3xl border border-line bg-surface p-4">
-      <p className="text-sm text-slate">{label}</p>
-      <p className="mt-1 text-2xl font-semibold">{value}</p>
-      {note ? <p className="mt-1 text-xs text-slate">{note}</p> : null}
+    <article className="rounded-2xl border border-line bg-surface p-3.5 sm:rounded-3xl sm:p-4">
+      <p className="text-xs text-slate sm:text-sm">{label}</p>
+      <p className="mt-1 text-xl font-semibold tabular-nums sm:text-2xl">{value}</p>
+      {note ? <p className="mt-1 text-xs text-slate tabular-nums">{note}</p> : null}
     </article>
   );
 }
@@ -38,4 +38,4 @@ export function Field({ label, children }: { label: string; children: React.Reac
   );
 }
 
-export const inputClass = "h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-brand";
+export const inputClass = "h-11 w-full rounded-xl border border-line bg-surface px-3 text-base outline-none focus:border-brand sm:text-sm";

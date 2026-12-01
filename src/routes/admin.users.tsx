@@ -62,63 +62,63 @@ function UsersAdmin() {
 
   return (
     <div>
-      <p className="text-sm text-slate">Users Management</p>
-      <h1 className="font-display text-4xl font-semibold tracking-tight">Users</h1>
-      <p className="mt-1 text-sm text-slate">Sample accounts in this preview. Balances are play money.</p>
-      <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
-        <Mini label="Total Users" value={String(users.length)} note="This preview" />
+      <p className="text-xs text-slate sm:text-sm">Users Management</p>
+      <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-4xl">Users</h1>
+      <p className="mt-1 text-sm text-slate">Registered member accounts synced from the database.</p>
+      <div className="mt-4 grid grid-cols-2 gap-2.5 sm:mt-5 sm:gap-3 xl:grid-cols-3 2xl:grid-cols-6">
+        <Mini label="Total Users" value={String(users.length)} note="Database" />
         <Mini label="Active Users" value={String(active)} note={users.length ? `${Math.round((active / users.length) * 1000) / 10}%` : "0%"} />
         <Mini label="Inactive Users" value={String(inactive)} note={users.length ? `${Math.round((inactive / users.length) * 1000) / 10}%` : "0%"} />
         <Mini label="Blocked Users" value={String(blocked)} note={users.length ? `${Math.round((blocked / users.length) * 1000) / 10}%` : "0%"} />
         <Mini label="Total Withdrawable" value={money(withdrawable)} />
-        <Mini label="Total Trading Balance" value={money(trading)} />
+        <Mini label="Total Trading" value={money(trading)} />
       </div>
-      <div className="mt-4 flex flex-col gap-2 lg:flex-row lg:flex-wrap">
-        <input value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Search by name, user ID, or email" className="h-11 min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 text-sm" />
-        <select value={status} onChange={(event) => { setStatus(event.target.value as typeof status); setPage(0); }} className="h-11 rounded-xl border border-line bg-surface px-3 text-sm">
+      <div className="mt-4 grid grid-cols-2 gap-2 lg:flex lg:flex-wrap">
+        <input value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Search by name, user ID, or email" className="col-span-2 h-11 min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 text-base sm:text-sm" />
+        <select value={status} onChange={(event) => { setStatus(event.target.value as typeof status); setPage(0); }} className="h-11 rounded-xl border border-line bg-surface px-3 text-base sm:text-sm">
           <option value="all">All statuses</option>
           <option>Active</option>
           <option>Inactive</option>
           <option>Blocked</option>
         </select>
-        <select value={vip} onChange={(event) => { setVip(event.target.value as typeof vip); setPage(0); }} className="h-11 rounded-xl border border-line bg-surface px-3 text-sm">
+        <select value={vip} onChange={(event) => { setVip(event.target.value as typeof vip); setPage(0); }} className="h-11 rounded-xl border border-line bg-surface px-3 text-base sm:text-sm">
           <option value="all">All levels</option>
           {["Starter", "Silver", "Gold", "VIP", "Elite", "Platinum"].map((item) => <option key={item}>{item}</option>)}
         </select>
-        <select value={task} onChange={(event) => { setTask(event.target.value as typeof task); setPage(0); }} className="h-11 rounded-xl border border-line bg-surface px-3 text-sm">
+        <select value={task} onChange={(event) => { setTask(event.target.value as typeof task); setPage(0); }} className="col-span-2 h-11 rounded-xl border border-line bg-surface px-3 text-base sm:text-sm lg:col-span-1">
           <option value="all">All tasks</option>
           <option>Completed</option>
           <option>In Progress</option>
           <option>Not Started</option>
           <option>Suspended</option>
         </select>
-        <button type="button" onClick={reset} className="h-11 rounded-xl border border-line bg-surface px-4 text-sm font-semibold">Reset</button>
-        <button type="button" onClick={exportUsers} className="h-11 rounded-xl bg-brand px-4 text-sm font-semibold text-surface">Export Users</button>
+        <button type="button" onClick={reset} className="h-11 whitespace-nowrap rounded-xl border border-line bg-surface px-4 text-sm font-semibold">Reset</button>
+        <button type="button" onClick={exportUsers} className="h-11 whitespace-nowrap rounded-xl bg-brand px-4 text-sm font-semibold text-surface">Export Users</button>
       </div>
       {slice.length === 0 ? (
         <article className="mt-4 rounded-3xl border border-line bg-surface p-8 text-center">
           <h2 className="font-semibold">No Users Found</h2>
           <p className="mt-2 text-sm text-slate">Nothing matches these filters.</p>
-          <button type="button" onClick={reset} className="mt-4 h-10 rounded-full border border-brand px-4 text-sm font-semibold text-brand">Clear Filters</button>
+          <button type="button" onClick={reset} className="mt-4 h-11 rounded-full border border-brand px-4 text-sm font-semibold text-brand">Clear Filters</button>
         </article>
       ) : (
         <div className="mt-4 space-y-3">
           {slice.map((user) => (
             <article key={user.id} className="rounded-2xl border border-line bg-surface p-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-semibold">{user.name}</p>
-                  <p className="text-xs text-slate">{user.id} · {user.email}</p>
+                  <p className="break-all text-xs text-slate">{user.id} · {user.email}</p>
                 </div>
-                <Link to="/admin/user/$id" params={{ id: user.id }} onClick={() => setSelectedUser(user.id)} className="rounded-full border border-brand px-3 py-1 text-sm font-semibold text-brand">View</Link>
+                <Link to="/admin/user/$id" params={{ id: user.id }} onClick={() => setSelectedUser(user.id)} className="inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-full border border-brand px-3.5 py-1 text-sm font-semibold text-brand">View</Link>
               </div>
-              <div className="mt-3 flex flex-wrap gap-2 text-sm">
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-xs sm:text-sm">
                 <Pill tone={user.status === "Active" ? "green" : user.status === "Blocked" ? "red" : "slate"}>{user.status}</Pill>
                 <Pill tone="brand">{user.vip}</Pill>
-                <span className="text-slate">Withdrawable {money(user.withdrawableCents)}</span>
-                <span className="text-slate">Trading {money(user.tradingCents)}</span>
-                <span className="text-slate">{user.taskState}</span>
-                <span className="text-slate">{user.cycleId ?? "No cycle"} {user.cycleStatus ?? ""}</span>
+                <span className="text-slate tabular-nums">Withdrawable {money(user.withdrawableCents)}</span>
+                <span className="text-slate tabular-nums">Trading {money(user.tradingCents)}</span>
+                <span className="hidden text-slate sm:inline">{user.taskState}</span>
+                <span className="hidden text-slate sm:inline">{user.cycleId ?? "No cycle"} {user.cycleStatus ?? ""}</span>
                 <span className="text-slate">{user.lastActivity}</span>
               </div>
             </article>
@@ -126,11 +126,11 @@ function UsersAdmin() {
         </div>
       )}
       <div className="mt-4 flex items-center justify-between text-sm text-slate">
-        <p>Showing {filtered.length === 0 ? 0 : safe * PAGE + 1}–{Math.min(filtered.length, safe * PAGE + PAGE)} of {filtered.length}</p>
+        <p className="tabular-nums">Showing {filtered.length === 0 ? 0 : safe * PAGE + 1}–{Math.min(filtered.length, safe * PAGE + PAGE)} of {filtered.length}</p>
         <div className="flex gap-2">
-          <button type="button" disabled={safe === 0} onClick={() => setPage(safe - 1)} className="size-9 rounded-full border border-line disabled:opacity-40">‹</button>
-          <span className="flex size-9 items-center justify-center rounded-full bg-brand font-semibold text-surface">{safe + 1}</span>
-          <button type="button" disabled={safe >= pages - 1} onClick={() => setPage(safe + 1)} className="size-9 rounded-full border border-line disabled:opacity-40">›</button>
+          <button type="button" disabled={safe === 0} onClick={() => setPage(safe - 1)} className="size-11 rounded-full border border-line disabled:opacity-40">‹</button>
+          <span className="flex size-11 items-center justify-center rounded-full bg-brand font-semibold text-surface tabular-nums">{safe + 1}</span>
+          <button type="button" disabled={safe >= pages - 1} onClick={() => setPage(safe + 1)} className="size-11 rounded-full border border-line disabled:opacity-40">›</button>
         </div>
       </div>
     </div>
@@ -139,10 +139,10 @@ function UsersAdmin() {
 
 function Mini({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
-    <article className="rounded-2xl border border-line bg-surface p-4">
+    <article className="rounded-2xl border border-line bg-surface p-3.5 sm:p-4">
       <p className="text-xs text-slate">{label}</p>
-      <p className="mt-1 text-xl font-semibold">{value}</p>
-      {note ? <p className="text-xs text-success">{note}</p> : null}
+      <p className="mt-1 text-lg font-semibold tabular-nums sm:text-xl">{value}</p>
+      {note ? <p className="text-xs text-success tabular-nums">{note}</p> : null}
     </article>
   );
 }

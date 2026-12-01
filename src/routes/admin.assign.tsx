@@ -22,6 +22,7 @@ function AssignPage() {
   const [userIndex, setUserIndex] = useState(0);
 
   function changeUser() {
+    if (users.length === 0) return;
     const next = users[(userIndex + 1) % users.length];
     setUserIndex(userIndex + 1);
     if (next) setSelectedUser(next.id);
@@ -38,27 +39,27 @@ function AssignPage() {
 
   return (
     <div>
-      <p className="text-sm text-slate">Tasks & Bonuses / Assign Task</p>
-      <h1 className="font-display text-4xl font-semibold tracking-tight">Assign Task</h1>
-      <p className="mt-1 text-sm text-slate">Attach up to 3 play-money tasks. The member sees them in this preview only.</p>
-      <article className="mt-5 flex flex-col gap-4 rounded-3xl border border-line bg-surface p-4 sm:flex-row sm:items-center">
+      <p className="text-xs text-slate sm:text-sm">Tasks & Bonuses / Assign Task</p>
+      <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-4xl">Assign Task</h1>
+      <p className="mt-1 text-sm text-slate">Attach up to 3 bonus tasks to a registered member account.</p>
+      <article className="mt-4 flex flex-col gap-3 rounded-3xl border border-line bg-surface p-4 sm:mt-5 sm:flex-row sm:items-center">
         <div className="min-w-0 flex-1">
-          <p className="font-semibold">{user?.name}</p>
-          <p className="text-sm text-slate">{user?.id} · {user?.status} · {user?.vip}</p>
+          <p className="font-semibold">{user ? user.name : "No registered users yet"}</p>
+          <p className="text-sm text-slate">{user ? `${user.id} · ${user.status} · ${user.vip}` : "Create an account first to assign tasks."}</p>
         </div>
-        <p className="text-sm">Trading balance <span className="font-semibold">{money(user?.tradingCents ?? 0)}</span></p>
-        <button type="button" onClick={changeUser} className="h-10 rounded-xl border border-brand px-3 text-sm font-semibold text-brand">Change user</button>
+        <p className="text-sm">Trading balance <span className="font-semibold tabular-nums">{money(user?.tradingCents ?? 0)}</span></p>
+        <button type="button" disabled={users.length === 0} onClick={changeUser} className="h-11 whitespace-nowrap rounded-xl border border-brand px-3.5 text-sm font-semibold text-brand disabled:opacity-40">Change user</button>
       </article>
       <div className="mt-4 grid gap-4 xl:grid-cols-[1fr_18rem]">
         <section className="rounded-3xl border border-line bg-surface p-4">
           <div className="flex items-center justify-between">
             <h2 className="font-semibold">Assign tasks</h2>
-            <span className="text-xs text-slate">{filled.length}/3 tasks added</span>
+            <span className="text-xs text-slate tabular-nums">{filled.length}/3 tasks added</span>
           </div>
           <div className="mt-3 space-y-3">
             {rows.map((row, index) => (
               <div key={row.key} className="grid gap-2 rounded-2xl border border-line p-3 md:grid-cols-[1.3fr_1fr_8rem_auto]">
-                <select className="h-11 rounded-xl border border-line px-3 text-sm" value={row.taskId} onChange={(event) => setRows(rows.map((item) => item.key === row.key ? { ...item, taskId: event.target.value } : item))}>
+                <select className="h-11 rounded-xl border border-line px-3 text-base sm:text-sm" value={row.taskId} onChange={(event) => setRows(rows.map((item) => item.key === row.key ? { ...item, taskId: event.target.value } : item))}>
                   {tasks.map((task) => <option key={task.id} value={task.id}>{task.name}</option>)}
                 </select>
                 <div className="grid grid-cols-2 gap-2">
@@ -66,8 +67,8 @@ function AssignPage() {
                     <button key={kind} type="button" onClick={() => setRows(rows.map((item) => item.key === row.key ? { ...item, rewardType: kind } : item))} className={cn("h-11 rounded-xl border text-sm", row.rewardType === kind ? "border-brand text-brand" : "border-line")}>{kind === "fixed" ? "Fixed" : "Percent"}</button>
                   ))}
                 </div>
-                <input className="h-11 rounded-xl border border-line px-3 text-sm" inputMode="decimal" value={String(row.value)} onChange={(event) => setRows(rows.map((item) => item.key === row.key ? { ...item, value: Number(event.target.value) || 0 } : item))} />
-                <button type="button" className="h-11 rounded-xl border border-line px-3 text-sm" onClick={() => setRows(rows.filter((item) => item.key !== row.key))}>Remove {index + 1}</button>
+                <input className="h-11 rounded-xl border border-line px-3 text-base sm:text-sm" inputMode="decimal" value={String(row.value)} onChange={(event) => setRows(rows.map((item) => item.key === row.key ? { ...item, value: Number(event.target.value) || 0 } : item))} />
+                <button type="button" className="h-11 whitespace-nowrap rounded-xl border border-line px-3 text-sm" onClick={() => setRows(rows.filter((item) => item.key !== row.key))}>Remove {index + 1}</button>
               </div>
             ))}
             {rows.length < 3 ? <button type="button" onClick={addRow} className="h-12 w-full rounded-2xl border border-dashed border-line text-sm font-semibold text-brand">Add another task</button> : null}
@@ -75,7 +76,7 @@ function AssignPage() {
         </section>
         <aside className="rounded-3xl border border-line bg-surface p-4">
           <h2 className="font-semibold">Assignment preview</h2>
-          <ol className="mt-3 space-y-2 text-sm">
+          <ol className="mt-3 space-y-2 text-sm tabular-nums">
             {filled.map((row, index) => {
               const task = tasks.find((item) => item.id === row.taskId);
               return <li key={row.key}>{index + 1}. {task?.name} · {row.rewardType === "fixed" ? `$${row.value.toFixed(2)}` : `${row.value}%`}</li>;

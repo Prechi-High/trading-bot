@@ -47,80 +47,91 @@ function ActivatePage() {
 
   return (
     <Shell>
-      <Link to="/auto-trade" className="text-sm font-semibold text-brand">← Auto Trade Plans</Link>
-      <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight">Plan Activation</h1>
-      <p className="mt-1 text-sm text-slate">Fund your chosen plan and activate automated trading.</p>
+      <Link to="/auto-trade" className="inline-flex items-center py-1 text-sm font-semibold text-brand">← Auto Trade Plans</Link>
+      <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight sm:mt-2 sm:text-4xl">Plan Activation</h1>
+      <p className="mt-0.5 text-xs text-slate sm:mt-1 sm:text-sm">Fund your chosen plan and activate automated trading.</p>
 
-      <div className="mt-5 grid gap-4 xl:grid-cols-[0.7fr_1.2fr_0.8fr]">
-        <article className="rounded-3xl bg-gradient-to-br from-[#6d5efc] to-[#3b27c8] p-6 text-surface">
+      <div className="mt-3 grid grid-cols-2 gap-2.5 xl:hidden">
+        <article className="rounded-2xl border border-line bg-surface p-3.5">
+          <p className="flex items-center gap-1.5 text-xs text-slate"><Wallet className="size-3.5 text-success" /> Available</p>
+          <p className="mt-1 text-lg font-semibold tabular-nums">{money(available)}</p>
+        </article>
+        <article className="rounded-2xl border border-line bg-surface p-3.5">
+          <p className="flex items-center gap-1.5 text-xs text-slate"><Layers className="size-3.5 text-brand" /> Trading Balance</p>
+          <p className="mt-1 text-lg font-semibold tabular-nums">{money(trading)}</p>
+        </article>
+      </div>
+
+      <div className="mt-3 grid gap-4 sm:mt-5 xl:grid-cols-[0.7fr_1.2fr_0.8fr]">
+        <article className="hidden rounded-3xl bg-gradient-to-br from-[#6d5efc] to-[#3b27c8] p-6 text-surface xl:block">
           <Bot className="size-10" />
           <h2 className="mt-8 text-3xl font-semibold">Activate Your Trading Plan</h2>
-          <p className="mt-3 text-sm text-white/80">Fund the plan from your trading balance. The cycle is simulated.</p>
+          <p className="mt-3 text-sm text-white/80">Fund the plan from your trading balance to start your cycle.</p>
           <ul className="mt-6 space-y-2 text-sm">
-            {["AI-style simulated trading", "Daily income inside the desk", "Play funds only"].map((item) => (
+            {["Automated trading cycle", "Daily income credited to your account", "Tracked in your ledger"].map((item) => (
               <li key={item} className="flex items-center gap-2"><Check className="size-4" /> {item}</li>
             ))}
           </ul>
         </article>
 
-        <article className="rounded-3xl border border-line bg-surface p-5">
-          <h2 className="text-xl font-semibold">Activate Trading Plan</h2>
-          <p className="text-sm text-slate">Review your plan, enter a funding amount, and confirm.</p>
-          <div className="mt-4 flex items-center justify-between rounded-2xl border border-line p-4">
-            <div className="flex items-center gap-3">
-              <span className="flex size-10 items-center justify-center rounded-xl bg-brand-soft text-brand"><Layers className="size-5" /></span>
-              <div>
+        <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5">
+          <h2 className="text-lg font-semibold sm:text-xl">Activate Trading Plan</h2>
+          <p className="text-xs text-slate sm:text-sm">Review your plan, enter a funding amount, and confirm.</p>
+          <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-line p-3.5 sm:mt-4 sm:p-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand"><Layers className="size-5" /></span>
+              <div className="min-w-0">
                 <p className="font-semibold">{level.name}</p>
-                <p className="text-sm text-slate">{BLURB[level.id] ?? BLURB[0]}</p>
+                <p className="truncate text-xs text-slate sm:text-sm">{BLURB[level.id] ?? BLURB[0]}</p>
               </div>
             </div>
-            <span className="rounded-full bg-brand-soft px-2 py-1 text-xs font-semibold text-brand">Eligible</span>
+            <span className="shrink-0 rounded-full bg-brand-soft px-2 py-1 text-xs font-semibold text-brand">Eligible</span>
           </div>
-          <div className="mt-4 grid grid-cols-3 gap-2 rounded-2xl bg-brand-mist p-3 text-center text-sm">
-            <p><span className="block text-lg font-semibold text-success">{rateLabel(level.rateBps)}</span><span className="text-xs text-slate">Daily Rate</span></p>
-            <p><span className="block text-lg font-semibold">{level.durationDays} Days</span><span className="text-xs text-slate">Cycle Duration</span></p>
-            <p><span className="block text-lg font-semibold">{rangeLabel(level)}</span><span className="text-xs text-slate">Deposit Range</span></p>
+          <div className="mt-3 grid grid-cols-3 gap-2 rounded-2xl bg-brand-mist p-3 text-center text-xs sm:mt-4 sm:text-sm">
+            <p><span className="block text-base font-semibold tabular-nums text-success sm:text-lg">{rateLabel(level.rateBps)}</span><span className="text-[11px] text-slate sm:text-xs">Daily Rate</span></p>
+            <p><span className="block text-base font-semibold tabular-nums sm:text-lg">{level.durationDays} Days</span><span className="text-[11px] text-slate sm:text-xs">Duration</span></p>
+            <p><span className="block text-base font-semibold tabular-nums sm:text-lg">{rangeLabel(level)}</span><span className="text-[11px] text-slate sm:text-xs">Range</span></p>
           </div>
           <label className="mt-4 block text-sm font-semibold">
             Funding Amount
-            <input value={dollars} onChange={(event) => setDollars(event.target.value)} inputMode="decimal" className="mt-2 h-14 w-full rounded-2xl border border-line px-4 text-2xl font-semibold outline-none focus:border-brand" />
+            <input value={dollars} onChange={(event) => setDollars(event.target.value)} inputMode="decimal" className="mt-2 h-13 w-full rounded-2xl border border-line px-4 text-xl font-semibold tabular-nums outline-none focus:border-brand sm:h-14 sm:text-2xl" />
           </label>
           <div className="mt-3 flex flex-wrap gap-2">
             {chips.map((chip) => (
-              <button key={chip} type="button" onClick={() => setDollars(String(chip))} className={cn("h-10 rounded-xl border px-4 text-sm font-medium", dollars === String(chip) ? "border-brand text-brand" : "border-line")}>
+              <button key={chip} type="button" onClick={() => setDollars(String(chip))} className={cn("min-h-11 rounded-xl border px-3.5 text-sm font-medium tabular-nums sm:px-4", dollars === String(chip) ? "border-brand bg-brand-soft text-brand" : "border-line")}>
                 ${chip.toLocaleString("en-US")}
               </button>
             ))}
           </div>
-          <p className={cn("mt-3 rounded-xl px-3 py-2 text-sm", inRange ? "bg-success/10 text-success" : "bg-danger/10 text-danger")}>
+          <p className={cn("mt-3 rounded-xl px-3 py-2 text-xs sm:text-sm", inRange ? "bg-success/10 text-success" : "bg-danger/10 text-danger")}>
             {inRange ? "Amount is within the allowed range for this plan." : "Amount is outside this plan’s range."}
             {covered ? "" : " Trading balance does not cover it."}
           </p>
-          <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
-            <p className="rounded-2xl border border-line p-3"><span className="block text-slate">Expected Daily Income</span><span className="text-lg font-semibold text-success">{money(expected)}</span></p>
-            <p className="rounded-2xl border border-line p-3"><span className="flex items-center gap-1 text-slate"><Calendar className="size-3" /> Total ({level.durationDays} Days)</span><span className="text-lg font-semibold">{money(expected * level.durationDays)}</span></p>
+          <div className="mt-3 grid grid-cols-2 gap-2.5 text-xs sm:gap-3 sm:text-sm">
+            <p className="rounded-2xl border border-line p-3"><span className="block text-slate">Expected Daily</span><span className="text-base font-semibold tabular-nums text-success sm:text-lg">{money(expected)}</span></p>
+            <p className="rounded-2xl border border-line p-3"><span className="flex items-center gap-1 text-slate"><Calendar className="size-3" /> Total ({level.durationDays}d)</span><span className="text-base font-semibold tabular-nums sm:text-lg">{money(expected * level.durationDays)}</span></p>
           </div>
-          <button type="button" onClick={submit} className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand font-semibold text-surface">
+          <button type="button" onClick={submit} className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand font-semibold whitespace-nowrap text-surface">
             <Zap className="size-4" /> Confirm Activation <ArrowRight className="size-4" />
           </button>
         </article>
 
         <div className="space-y-4">
-          <article className="space-y-3 rounded-3xl border border-line bg-surface p-4">
+          <article className="hidden space-y-3 rounded-3xl border border-line bg-surface p-4 xl:block">
             <p className="flex items-center justify-between text-sm"><span className="flex items-center gap-2 text-slate"><Wallet className="size-4 text-success" /> Available Balance</span><span className="text-slate">›</span></p>
-            <p className="text-2xl font-semibold">{money(available)}</p>
+            <p className="text-2xl font-semibold tabular-nums">{money(available)}</p>
             <p className="flex items-center gap-2 text-sm text-slate"><Layers className="size-4 text-brand" /> Trading Balance</p>
-            <p className="text-2xl font-semibold">{money(trading)}</p>
+            <p className="text-2xl font-semibold tabular-nums">{money(trading)}</p>
           </article>
-          <article className="rounded-3xl border border-line bg-surface p-5">
+          <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5">
             <h2 className="flex items-center gap-2 font-semibold"><Shield className="size-4 text-brand" /> Plan Activation Rules</h2>
-            <ul className="mt-3 space-y-2 text-sm text-slate">
-              {["Amount must be within the plan’s deposit range.", "The simulated cycle starts when you confirm.", "Daily income is credited inside this desk.", "Play funds are not sent anywhere. They stay in the simulation for the cycle."].map((rule) => (
+            <ul className="mt-3 space-y-2 text-xs text-slate sm:text-sm">
+              {["Amount must be within the plan’s deposit range.", "The cycle starts immediately when you confirm.", "Daily income credits directly to your withdrawable balance."].map((rule) => (
                 <li key={rule} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-brand" /> {rule}</li>
               ))}
             </ul>
           </article>
-          <article className="rounded-3xl border border-line bg-surface p-5">
+          <article className="hidden rounded-3xl border border-line bg-surface p-5 md:block">
             <h2 className="font-semibold">What Happens Next?</h2>
             <ol className="mt-4 grid grid-cols-3 text-center text-xs text-slate">
               {["Confirm Activation", "Trading Active", "Earn Daily Income"].map((step, index) => (

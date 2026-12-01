@@ -1,5 +1,5 @@
-import { Link, useRouterState } from "@tanstack/react-router";
-import { Bell, Bot, ChartColumn, Headphones, Home, Layers, Search, UserRound, Users } from "lucide-react";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { Bell, Bot, ChartColumn, Headphones, Home, Layers, LogOut, Search, UserRound, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { useDeskReady } from "@/lib/desk/use-desk";
@@ -7,10 +7,10 @@ import { useDesk } from "@/lib/desk/store";
 
 const NAV = [
   { to: "/home", label: "Home", icon: Home },
+  { to: "/auto-trade", label: "Trade", icon: Layers },
   { to: "/income", label: "Income", icon: ChartColumn },
   { to: "/referral", label: "Referral", icon: Users },
-  { to: "/auto-trade", label: "Auto Trade", icon: Layers },
-  { to: "/account", label: "Account", icon: UserRound },
+  { to: "/account", label: "Profile", icon: UserRound },
 ] as const;
 
 function isActive(path: string, to: string) {
@@ -22,9 +22,18 @@ function isActive(path: string, to: string) {
 
 export function Shell({ children }: { children: ReactNode }) {
   useDeskReady();
+  const navigate = useNavigate();
   const path = useRouterState({ select: (state) => state.location.pathname });
-  const name = useDesk((s) => s.profile.name);
+  const name = useDesk((s) => s.profile.name) || "Trader";
+  const ledgerCount = useDesk((s) => s.ledger.length);
+  const logout = useDesk((s) => s.logout);
   const first = name.split(" ")[0] ?? name;
+  const initials = `${first.slice(0, 1)}${name.split(" ")[1]?.slice(0, 1) ?? ""}`.toUpperCase() || "T";
+
+  function handleLogout() {
+    logout();
+    void navigate({ to: "/login" });
+  }
 
   return (
     <div className="min-h-screen bg-[#f6f5fb] text-ink">
@@ -69,40 +78,59 @@ export function Shell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="lg:pl-[220px]">
-        <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-[#f6f5fb]/90 px-4 py-3 backdrop-blur md:px-6">
-          <Link to="/home" className="flex items-center gap-2 font-semibold lg:hidden">
+        <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-[#f6f5fb]/90 px-4 backdrop-blur md:h-auto md:gap-3 md:px-6 md:py-3">
+          <Link to="/home" className="flex items-center gap-2 text-base font-semibold tracking-tight lg:hidden">
             <Bars /> TradeBot
           </Link>
           <label className="ml-auto hidden h-11 min-w-72 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm text-slate md:flex">
             <Search className="size-4" />
             <input placeholder="Search anything..." className="w-full bg-transparent outline-none" />
           </label>
-          <button type="button" className="relative ml-auto flex size-10 items-center justify-center rounded-full border border-line bg-surface md:ml-0" aria-label="Notifications">
+          <Link
+            to="/transactions"
+            className="relative ml-auto flex size-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface md:ml-0"
+            aria-label="Activity"
+          >
             <Bell className="size-4" />
-            <span className="absolute top-2 right-2 size-2 rounded-full bg-danger" />
-          </button>
-          <div className="flex items-center gap-2 rounded-full border border-line bg-surface py-1 pr-3 pl-1">
+            {ledgerCount > 0 ? <span className="absolute top-2 right-2 size-2 rounded-full bg-brand" /> : null}
+          </Link>
+          <div className="flex shrink-0 items-center gap-2 rounded-full border border-line bg-surface p-1 sm:pr-3">
             <span className="flex size-8 items-center justify-center rounded-full bg-brand-soft text-xs font-semibold text-brand">
-              {first.slice(0, 1)}
-              {name.split(" ")[1]?.slice(0, 1) ?? ""}
+              {initials}
             </span>
             <span className="hidden text-left sm:block">
               <span className="block text-sm font-semibold leading-tight">{name}</span>
               <span className="block text-xs text-slate">Member</span>
             </span>
           </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="flex size-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-slate hover:text-ink"
+            aria-label="Log out"
+            title="Log out"
+          >
+            <LogOut className="size-4" />
+          </button>
         </header>
-        <main className="overflow-x-hidden px-4 py-6 pb-24 md:px-6 lg:pb-10">{children}</main>
+        <main className="overflow-x-hidden px-4 py-4 pb-24 md:px-6 md:py-6 lg:pb-10">{children}</main>
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-surface lg:hidden">
+      <nav className="pb-safe fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-surface/95 backdrop-blur-md lg:hidden">
         {NAV.map((item) => {
           const Icon = item.icon;
           const active = isActive(path, item.to);
           return (
-            <Link key={item.to} to={item.to} className={cn("flex min-h-14 flex-col items-center justify-center gap-1 px-0.5 text-[10px] leading-none font-medium", active ? "text-brand" : "text-slate")}>
-              <Icon className="size-5" />
-              {item.label === "Auto Trade" ? "Trade" : item.label}
+            <Link
+              key={item.to}
+              to={item.to}
+              className={cn(
+                "relative flex h-14 flex-col items-center justify-center gap-1 px-0.5 text-[10px] leading-none font-medium whitespace-nowrap transition-colors",
+                active ? "font-semibold text-brand" : "text-slate",
+              )}
+            >
+              <Icon className="size-5" strokeWidth={active ? 2.2 : 1.75} />
+              <span>{item.label}</span>
             </Link>
           );
         })}

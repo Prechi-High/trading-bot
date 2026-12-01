@@ -1,5 +1,11 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { DEFAULT_REFERRAL_MILESTONES, type ReferralMilestone } from "@/lib/desk/model";
+import {
+  adminUpdateUserDeskFn,
+  loadAdminSnapshotFn,
+  saveAdminStateFn,
+} from "@/lib/tradebot/storage";
 
 export type Vip = "Starter" | "Silver" | "Gold" | "VIP" | "Elite" | "Platinum";
 export type UserStatus = "Active" | "Inactive" | "Blocked";
@@ -39,6 +45,7 @@ export type Assignment = {
 export type WithdrawalRow = {
   id: string;
   userId: string;
+  userEmail: string;
   amountCents: number;
   status: "Pending review" | "Recorded" | "Completed" | "Rejected";
   submittedAt: string;
@@ -47,9 +54,11 @@ export type WithdrawalRow = {
 export type DepositRow = {
   id: string;
   userId: string;
+  userEmail: string;
   amountCents: number;
   status: "Pending" | "Verified" | "Rejected";
   submittedAt: string;
+  source?: string;
 };
 
 export type AuditRow = {
@@ -72,6 +81,7 @@ export type AdminLevel = {
   durationDays: number;
   status: "Active" | "Inactive";
   expiry: string;
+  bonusGiftCents?: number;
 };
 
 export type PlatformSettings = {
@@ -93,6 +103,8 @@ type AdminState = {
   audit: AuditRow[];
   settings: PlatformSettings;
   savedSettings: PlatformSettings;
+  referralConfig: AdminReferralConfig;
+  loading: boolean;
   setSelectedUser: (id: string) => void;
   saveTask: (task: AdminTask) => void;
   createTask: () => string;
@@ -107,14 +119,23 @@ type AdminState = {
   updateSettings: (patch: Partial<PlatformSettings>) => void;
   saveSettings: () => void;
   resetSettings: () => void;
+  updateReferralConfig: (patch: Partial<AdminReferralConfig>) => void;
+  saveReferralMilestone: (milestone: ReferralMilestone) => void;
+  deleteReferralMilestone: (id: string) => void;
+  hydrateFromServer: () => Promise<void>;
 };
 
-const stamp = (daysAgo: number, hour: number, minute: number) => {
-  const date = new Date();
-  date.setDate(date.getDate() - daysAgo);
-  date.setHours(hour, minute, 0, 0);
-  return date.toISOString();
+export type AdminReferralConfig = {
+  rewardType: "fixed" | "percentage";
+  rewardValue: number;
+  milestones: ReferralMilestone[];
 };
+
+const referralConfigSeed = (): AdminReferralConfig => ({
+  rewardType: "fixed",
+  rewardValue: 10,
+  milestones: DEFAULT_REFERRAL_MILESTONES,
+});
 
 const settingsSeed = (): PlatformSettings => ({
   minWithdrawCents: 1000,
@@ -125,133 +146,224 @@ const settingsSeed = (): PlatformSettings => ({
 });
 
 function seedTasks(): AdminTask[] {
+  const now = new Date().toISOString();
   return [
-    ["task_deposit", "Deposit Task – Level Up Bonus", "Reach a play-fund target inside the desk.", "fixed", 25, "active", stamp(0, 10, 24)],
-    ["task_volume", "Trading Volume Task", "A simulated volume goal. No market order is placed.", "percentage", 2, "active", stamp(1, 16, 11)],
-    ["task_invite", "Referral Task", "Record a play-money reward when someone joins this preview.", "fixed", 15, "active", stamp(2, 9, 37)],
-    ["task_login", "Daily Login Task", "Open the desk once today.", "fixed", 1, "active", stamp(3, 15, 20)],
-  ].map(([id, name, description, rewardType, value, status, updatedAt]) => ({
-    id: id as string,
-    name: name as string,
-    description: description as string,
-    rewardType: rewardType as AdminTask["rewardType"],
-    value: value as number,
-    status: status as AdminTask["status"],
-    updatedAt: updatedAt as string,
-  }));
+    {
+      id: "task_deposit",
+      name: "Deposit Task – Level Up Bonus",
+      description: "Reach $500 in trading deposits to claim a $25 bonus.",
+      rewardType: "fixed",
+      value: 25,
+      status: "active",
+      updatedAt: now,
+    },
+    {
+      id: "task_volume",
+      name: "Trading Plan Activation Task",
+      description: "Activate any Auto Trade plan to claim a $20 bonus.",
+      rewardType: "fixed",
+      value: 20,
+      status: "active",
+      updatedAt: now,
+    },
+    {
+      id: "task_invite",
+      name: "Referral Task",
+      description: "Invite 3 friends with your referral code for a $15 bonus.",
+      rewardType: "fixed",
+      value: 15,
+      status: "active",
+      updatedAt: now,
+    },
+  ];
 }
 
 function seedLevels(): AdminLevel[] {
   return [
-    { id: 0, name: "Starter", tier: "Starter", minCents: 0, maxCents: 49900, rateBps: 248, durationDays: 30, status: "Active", expiry: "Keep balance" },
-    { id: 1, name: "Silver", tier: "Silver", minCents: 50000, maxCents: 199900, rateBps: 320, durationDays: 30, status: "Active", expiry: "Keep balance" },
-    { id: 2, name: "Gold", tier: "Gold", minCents: 200000, maxCents: 499900, rateBps: 420, durationDays: 30, status: "Active", expiry: "Keep balance" },
-    { id: 3, name: "VIP", tier: "VIP", minCents: 500000, maxCents: 999900, rateBps: 480, durationDays: 30, status: "Active", expiry: "Keep balance" },
-    { id: 4, name: "Elite", tier: "Elite", minCents: 1000000, maxCents: 2499900, rateBps: 500, durationDays: 30, status: "Active", expiry: "Keep balance" },
-    { id: 5, name: "Platinum", tier: "Platinum", minCents: 2500000, maxCents: null, rateBps: 550, durationDays: 30, status: "Inactive", expiry: "Pause cycle" },
+    { id: 0, name: "Level 0 · Starter Bonus Plan", tier: "Starter", minCents: 0, maxCents: 1000, rateBps: 250, durationDays: 7, bonusGiftCents: 1000, status: "Active", expiry: "Keep balance" },
+    { id: 1, name: "Level 1 · Growth Plan", tier: "Silver", minCents: 2000, maxCents: 10000, rateBps: 320, durationDays: 30, status: "Active", expiry: "Keep balance" },
+    { id: 2, name: "Level 2 · Pro Plan", tier: "Gold", minCents: 10000, maxCents: 30000, rateBps: 420, durationDays: 30, status: "Active", expiry: "Keep balance" },
+    { id: 3, name: "Level 3 · Elite Plan", tier: "VIP", minCents: 30000, maxCents: 100000, rateBps: 550, durationDays: 30, status: "Active", expiry: "Keep balance" },
+    { id: 4, name: "Level 4 · High-Yield Plan", tier: "Elite", minCents: 100000, maxCents: 400000, rateBps: 680, durationDays: 30, status: "Active", expiry: "Keep balance" },
+    { id: 5, name: "Level 5 · Diamond Unlimited", tier: "Platinum", minCents: 400000, maxCents: null, rateBps: 850, durationDays: 30, status: "Active", expiry: "Keep balance" },
   ];
 }
 
-function note(set: (partial: Partial<AdminState> | ((state: AdminState) => Partial<AdminState>)) => void, get: () => AdminState, row: Omit<AuditRow, "id" | "at">) {
+function note(
+  set: (partial: Partial<AdminState> | ((state: AdminState) => Partial<AdminState>)) => void,
+  get: () => AdminState,
+  row: Omit<AuditRow, "id" | "at">,
+) {
   set({
     audit: [{ id: `TRX-${Date.now()}`, at: new Date().toISOString(), ...row }, ...get().audit],
   });
 }
 
+let adminSyncChain: Promise<unknown> = Promise.resolve();
+function queueAdminSync(get: () => AdminState) {
+  if (typeof window === "undefined") return;
+  const s = get();
+  const payload = {
+    tasks: s.tasks,
+    levels: s.levels,
+    selectedUserId: s.selectedUserId,
+    assignments: s.assignments,
+    audit: s.audit.filter((a) => a.type === "Admin action" || a.id.startsWith("TRX-")),
+    settings: s.settings,
+    savedSettings: s.savedSettings,
+    referralConfig: s.referralConfig,
+  };
+  adminSyncChain = adminSyncChain
+    .then(() => saveAdminStateFn({ data: { json: JSON.stringify(payload) } }))
+    .catch(() => {
+      /* keep local state if DB is temporarily unreachable */
+    });
+}
+
 export const useAdmin = create<AdminState>()(
   persist(
     (set, get) => ({
-      users: [
-        { id: "USR-7842", name: "James Okafor", email: "james.okafor@example.com", status: "Active", vip: "Gold", withdrawableCents: 42000, tradingCents: 284000, taskState: "Completed", cycleId: "#7842", cycleStatus: "Live", lastActivity: "2 min ago", joined: "Oct 12, 2026" },
-        { id: "USR-6631", name: "Chioma Daniels", email: "chioma.daniels@example.com", status: "Active", vip: "VIP", withdrawableCents: 125000, tradingCents: 648000, taskState: "In Progress", cycleId: "#7841", cycleStatus: "Live", lastActivity: "5 min ago", joined: "Sep 2, 2026" },
-        { id: "USR-4470", name: "Michael Adebayo", email: "michael.adebayo@example.com", status: "Active", vip: "Silver", withdrawableCents: 12000, tradingCents: 98000, taskState: "In Progress", cycleId: "#7840", cycleStatus: "Live", lastActivity: "12 min ago", joined: "Aug 18, 2026" },
-        { id: "USR-3395", name: "Tolu Ajayi", email: "tolu.ajayi@example.com", status: "Active", vip: "Gold", withdrawableCents: 76000, tradingCents: 320000, taskState: "Completed", cycleId: "#7839", cycleStatus: "Closing", lastActivity: "18 min ago", joined: "Jul 9, 2026" },
-        { id: "USR-2281", name: "Samuel Eze", email: "samuel.eze@example.com", status: "Inactive", vip: "Starter", withdrawableCents: 0, tradingCents: 10000, taskState: "Not Started", cycleId: null, cycleStatus: null, lastActivity: "3 hours ago", joined: "Nov 1, 2026" },
-        { id: "USR-9932", name: "Ada Nwosu", email: "ada.nwosu@example.com", status: "Active", vip: "Elite", withdrawableCents: 230000, tradingCents: 1254000, taskState: "In Progress", cycleId: "#7842", cycleStatus: "Live", lastActivity: "4 min ago", joined: "May 22, 2026" },
-        { id: "USR-8871", name: "Femi Oladipo", email: "femi.oladipo@example.com", status: "Blocked", vip: "Silver", withdrawableCents: 0, tradingCents: 0, taskState: "Suspended", cycleId: null, cycleStatus: null, lastActivity: "2 days ago", joined: "Apr 3, 2026" },
-        { id: "USR-7753", name: "Grace Ibeh", email: "grace.ibeh@example.com", status: "Active", vip: "Starter", withdrawableCents: 8000, tradingCents: 56000, taskState: "In Progress", cycleId: "#7841", cycleStatus: "Live", lastActivity: "27 min ago", joined: "Oct 30, 2026" },
-        { id: "USR-6610", name: "Kelechi Umeh", email: "kelechi.umeh@example.com", status: "Active", vip: "Gold", withdrawableCents: 104000, tradingCents: 422000, taskState: "Completed", cycleId: "#7840", cycleStatus: "Live", lastActivity: "36 min ago", joined: "Jun 14, 2026" },
-        { id: "USR-5509", name: "Ruth Ekene", email: "ruth.ekene@example.com", status: "Inactive", vip: "Silver", withdrawableCents: 0, tradingCents: 22000, taskState: "Not Started", cycleId: null, cycleStatus: null, lastActivity: "1 hour ago", joined: "Nov 20, 2026" },
-      ],
+      users: [],
       tasks: seedTasks(),
       levels: seedLevels(),
-      selectedUserId: "USR-7842",
+      selectedUserId: "",
       assignments: {},
-      withdrawals: [
-        { id: "WTH-98241", userId: "USR-7842", amountCents: 120000, status: "Pending review", submittedAt: stamp(0, 10, 14) },
-        { id: "WTH-98240", userId: "USR-6631", amountCents: 50000, status: "Pending review", submittedAt: stamp(0, 10, 2) },
-        { id: "WTH-98239", userId: "USR-4470", amountCents: 200000, status: "Pending review", submittedAt: stamp(0, 9, 58) },
-        { id: "WTH-98238", userId: "USR-3395", amountCents: 32000, status: "Completed", submittedAt: stamp(1, 18, 41) },
-        { id: "WTH-98237", userId: "USR-7753", amountCents: 80000, status: "Completed", submittedAt: stamp(1, 16, 20) },
-      ],
-      deposits: [
-        { id: "DEP-8801", userId: "USR-7842", amountCents: 120000, status: "Verified", submittedAt: stamp(0, 10, 14) },
-        { id: "DEP-8800", userId: "USR-6631", amountCents: 50000, status: "Verified", submittedAt: stamp(1, 21, 47) },
-        { id: "DEP-8799", userId: "USR-4470", amountCents: 200000, status: "Pending", submittedAt: stamp(1, 16, 21) },
-        { id: "DEP-8798", userId: "USR-9932", amountCents: 32000, status: "Verified", submittedAt: stamp(2, 15, 19) },
-        { id: "DEP-8797", userId: "USR-7753", amountCents: 80000, status: "Rejected", submittedAt: stamp(2, 11, 8) },
-      ],
-      audit: [
-        { id: "TRX-104928", userId: "USR-7842", type: "Deposit", amountCents: 120000, status: "Completed", at: stamp(0, 10, 14), note: "Play funds recorded in the admin preview." },
-        { id: "TRX-104927", userId: "USR-6631", type: "Withdrawal", amountCents: 50000, status: "Pending", at: stamp(0, 9, 47), note: "Simulated withdrawal waiting for review." },
-        { id: "TRX-104926", userId: "USR-4470", type: "Deposit", amountCents: 200000, status: "Completed", at: stamp(1, 16, 21), note: "Play funds recorded in the admin preview." },
-        { id: "TRX-104925", userId: "USR-3395", type: "Admin action", amountCents: null, status: "Completed", at: stamp(1, 13, 36), note: "Level label updated in the preview." },
-        { id: "TRX-104924", userId: "USR-7753", type: "Bonus", amountCents: 2500, status: "Completed", at: stamp(2, 11, 8), note: "Play-money task reward." },
-      ],
+      withdrawals: [],
+      deposits: [],
+      audit: [],
       settings: settingsSeed(),
       savedSettings: settingsSeed(),
-      setSelectedUser: (id) => set({ selectedUserId: id }),
-      saveTask: (task) => set({ tasks: get().tasks.map((item) => (item.id === task.id ? { ...task, updatedAt: new Date().toISOString() } : item)) }),
+      referralConfig: referralConfigSeed(),
+      loading: false,
+      setSelectedUser: (id) => {
+        set({ selectedUserId: id });
+        queueAdminSync(get);
+      },
+      saveTask: (task) => {
+        set({
+          tasks: get().tasks.map((item) =>
+            item.id === task.id ? { ...task, updatedAt: new Date().toISOString() } : item,
+          ),
+        });
+        queueAdminSync(get);
+      },
       createTask: () => {
         const id = `task_${Date.now()}`;
         const task: AdminTask = {
           id,
           name: "New task",
-          description: "Play-money task. It does not pay out outside this preview.",
+          description: "Bonus task credited to member accounts upon completion.",
           rewardType: "fixed",
           value: 5,
           status: "active",
           updatedAt: new Date().toISOString(),
         };
         set({ tasks: [task, ...get().tasks] });
+        queueAdminSync(get);
         return id;
       },
-      toggleTask: (id) =>
+      toggleTask: (id) => {
         set({
           tasks: get().tasks.map((task) =>
-            task.id === id ? { ...task, status: task.status === "active" ? "inactive" : "active", updatedAt: new Date().toISOString() } : task,
+            task.id === id
+              ? { ...task, status: task.status === "active" ? "inactive" : "active", updatedAt: new Date().toISOString() }
+              : task,
           ),
-        }),
-      assign: (userId, rows) => set({ assignments: { ...get().assignments, [userId]: rows } }),
+        });
+        queueAdminSync(get);
+      },
+      assign: (userId, rows) => {
+        set({ assignments: { ...get().assignments, [userId]: rows } });
+        note(set, get, {
+          userId,
+          type: "Admin action",
+          amountCents: null,
+          status: "Completed",
+          note: `Assigned ${rows.length} task(s).`,
+        });
+        queueAdminSync(get);
+      },
       setWithdrawalStatus: (id, status) => {
         const row = get().withdrawals.find((item) => item.id === id);
-        set({ withdrawals: get().withdrawals.map((item) => (item.id === id ? { ...item, status } : item)) });
-        if (row && status === "Completed" && row.status !== "Completed") {
-          set({
-            users: get().users.map((user) =>
-              user.id === row.userId ? { ...user, withdrawableCents: Math.max(0, user.withdrawableCents - row.amountCents) } : user,
-            ),
-          });
-          note(set, get, { userId: row.userId, type: "Withdrawal", amountCents: row.amountCents, status: "Completed", note: `${row.id} recorded in the simulation. No payout was sent.` });
-        }
-        if (row && status === "Rejected") {
-          note(set, get, { userId: row.userId, type: "Withdrawal", amountCents: row.amountCents, status: "Rejected", note: `${row.id} rejected in the preview.` });
-        }
+        if (!row) return;
+        const wasRejected = row.status === "Rejected";
+        const willReject = status === "Rejected";
+        set({
+          withdrawals: get().withdrawals.map((item) => (item.id === id ? { ...item, status } : item)),
+          users:
+            !wasRejected && willReject
+              ? get().users.map((user) =>
+                  user.id === row.userId
+                    ? { ...user, withdrawableCents: user.withdrawableCents + row.amountCents }
+                    : user,
+                )
+              : wasRejected && !willReject
+                ? get().users.map((user) =>
+                    user.id === row.userId
+                      ? { ...user, withdrawableCents: Math.max(0, user.withdrawableCents - row.amountCents) }
+                      : user,
+                  )
+                : get().users,
+        });
+        note(set, get, {
+          userId: row.userId,
+          type: "Withdrawal",
+          amountCents: row.amountCents,
+          status: status === "Rejected" ? "Rejected" : status === "Completed" ? "Completed" : "Pending",
+          note: `${row.id} marked ${status}.`,
+        });
+        queueAdminSync(get);
+        void adminUpdateUserDeskFn({
+          data: {
+            email: row.userEmail,
+            action: "setWithdrawalStatus",
+            ledgerId: row.id,
+            status,
+          },
+        }).then(() => get().hydrateFromServer());
       },
       setDepositStatus: (id, status) => {
         const deposit = get().deposits.find((row) => row.id === id);
+        if (!deposit) return;
+        const wasVerified = deposit.status === "Verified";
+        const willVerify = status === "Verified";
         set({
           deposits: get().deposits.map((row) => (row.id === id ? { ...row, status } : row)),
           users:
-            status === "Verified" && deposit && deposit.status !== "Verified"
-              ? get().users.map((user) => (user.id === deposit.userId ? { ...user, tradingCents: user.tradingCents + deposit.amountCents } : user))
-              : get().users,
+            !wasVerified && willVerify
+              ? get().users.map((user) =>
+                  user.id === deposit.userId
+                    ? { ...user, tradingCents: user.tradingCents + deposit.amountCents }
+                    : user,
+                )
+              : wasVerified && !willVerify
+                ? get().users.map((user) =>
+                    user.id === deposit.userId
+                      ? { ...user, tradingCents: Math.max(0, user.tradingCents - deposit.amountCents) }
+                      : user,
+                  )
+                : get().users,
         });
-        if (deposit && status === "Verified" && deposit.status !== "Verified") {
-          note(set, get, { userId: deposit.userId, type: "Deposit", amountCents: deposit.amountCents, status: "Completed", note: `${deposit.id} play funds added.` });
-        }
+        note(set, get, {
+          userId: deposit.userId,
+          type: "Deposit",
+          amountCents: deposit.amountCents,
+          status: status === "Verified" ? "Completed" : status === "Rejected" ? "Rejected" : "Pending",
+          note: `${deposit.id} marked ${status}.`,
+        });
+        queueAdminSync(get);
+        void adminUpdateUserDeskFn({
+          data: {
+            email: deposit.userEmail,
+            action: "setDepositStatus",
+            ledgerId: deposit.id,
+            status,
+          },
+        }).then(() => get().hydrateFromServer());
       },
       adjustBalance: (userId, field, deltaCents) => {
+        const target = get().users.find((u) => u.id === userId);
+        if (!target) return;
         set({
           users: get().users.map((user) =>
             user.id === userId ? { ...user, [field]: Math.max(0, user[field] + deltaCents) } : user,
@@ -262,26 +374,112 @@ export const useAdmin = create<AdminState>()(
           type: deltaCents >= 0 ? "Deposit" : "Withdrawal",
           amountCents: Math.abs(deltaCents),
           status: "Completed",
-          note: `${field === "tradingCents" ? "Trading" : "Withdrawable"} balance adjusted in the preview.`,
+          note: `${field === "tradingCents" ? "Trading" : "Withdrawable"} balance adjusted by admin.`,
         });
+        queueAdminSync(get);
+        void adminUpdateUserDeskFn({
+          data: {
+            email: target.email,
+            action: "adjustBalance",
+            field,
+            deltaCents,
+          },
+        }).then(() => get().hydrateFromServer());
       },
       setUserStatus: (userId, status) => {
+        const target = get().users.find((u) => u.id === userId);
+        if (!target) return;
         set({ users: get().users.map((user) => (user.id === userId ? { ...user, status } : user)) });
-        note(set, get, { userId, type: "Admin action", amountCents: null, status: "Completed", note: `Status set to ${status}.` });
+        note(set, get, {
+          userId,
+          type: "Admin action",
+          amountCents: null,
+          status: "Completed",
+          note: `Status set to ${status}.`,
+        });
+        queueAdminSync(get);
+        void adminUpdateUserDeskFn({
+          data: {
+            email: target.email,
+            action: "setStatus",
+            status,
+          },
+        });
       },
       setUserVip: (userId, vip) => {
+        const target = get().users.find((u) => u.id === userId);
+        if (!target) return;
         set({ users: get().users.map((user) => (user.id === userId ? { ...user, vip } : user)) });
-        note(set, get, { userId, type: "Admin action", amountCents: null, status: "Completed", note: `VIP set to ${vip}.` });
+        note(set, get, {
+          userId,
+          type: "Admin action",
+          amountCents: null,
+          status: "Completed",
+          note: `VIP tier set to ${vip}.`,
+        });
+        queueAdminSync(get);
+        void adminUpdateUserDeskFn({
+          data: {
+            email: target.email,
+            action: "setVip",
+            vip,
+          },
+        });
       },
       saveLevel: (level) => {
         set({ levels: get().levels.map((item) => (item.id === level.id ? level : item)) });
-        note(set, get, { userId: "USR-7842", type: "Admin action", amountCents: null, status: "Completed", note: `Updated ${level.name} level settings.` });
+        note(set, get, {
+          userId: "SYSTEM",
+          type: "Admin action",
+          amountCents: null,
+          status: "Completed",
+          note: `Updated ${level.name} level settings.`,
+        });
+        queueAdminSync(get);
       },
-      updateSettings: (patch) => set({ settings: { ...get().settings, ...patch } }),
-      saveSettings: () => set({ savedSettings: get().settings }),
-      resetSettings: () => set({ settings: get().savedSettings }),
+      updateSettings: (patch) => {
+        set({ settings: { ...get().settings, ...patch } });
+        queueAdminSync(get);
+      },
+      saveSettings: () => {
+        set({ savedSettings: get().settings });
+        queueAdminSync(get);
+      },
+      resetSettings: () => {
+        set({ settings: get().savedSettings });
+        queueAdminSync(get);
+      },
+      hydrateFromServer: async () => {
+        if (typeof localStorage !== "undefined") {
+          localStorage.removeItem("tradebot-admin-v2");
+        }
+        set({ loading: true });
+        try {
+          const res = await loadAdminSnapshotFn();
+          if (res.json) {
+            const parsed = JSON.parse(res.json) as Partial<AdminState>;
+            set({
+              users: Array.isArray(parsed.users) ? parsed.users : [],
+              deposits: Array.isArray(parsed.deposits) ? parsed.deposits : [],
+              withdrawals: Array.isArray(parsed.withdrawals) ? parsed.withdrawals : [],
+              audit: Array.isArray(parsed.audit) ? parsed.audit : [],
+              tasks: Array.isArray(parsed.tasks) && parsed.tasks.length > 0 ? parsed.tasks : get().tasks,
+              levels: Array.isArray(parsed.levels) && parsed.levels.length > 0 ? parsed.levels : get().levels,
+              assignments: parsed.assignments ?? get().assignments,
+              settings: parsed.settings ?? get().settings,
+              savedSettings: parsed.savedSettings ?? get().savedSettings,
+              selectedUserId:
+                parsed.selectedUserId || (Array.isArray(parsed.users) && parsed.users[0]?.id) || "",
+            });
+          }
+        } catch {
+          /* fallback to current state */
+        } finally {
+          set({ loading: false });
+        }
+      },
     }),
-    { name: "tradebot-admin-v2" },
+    { name: "tradebot-admin-v3" },
   ),
 );
 

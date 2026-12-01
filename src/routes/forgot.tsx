@@ -15,22 +15,30 @@ function ForgotPage() {
 
   const [error, setError] = useState("");
 
-  function submit(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!findAccount(email)) {
-      setError("No TradeBot account uses that email.");
-      setSent("");
-      return;
+    try {
+      if (!(await findAccount(email))) {
+        setError("No TradeBot account uses that email.");
+        setSent("");
+        return;
+      }
+      setError("");
+      sessionStorage.setItem("tradebot-reset", email.trim());
+      setSent(email.trim());
+    } catch {
+      setError("Could not verify account right now.");
     }
-    setError("");
-    sessionStorage.setItem("tradebot-reset", email.trim());
-    setSent(email.trim());
   }
 
   return (
     <main className="min-h-screen bg-brand-mist text-ink">
-      <div className="mx-auto grid max-w-6xl items-start gap-8 px-5 py-8 lg:grid-cols-[1fr_1.1fr]">
-        <section>
+      <div className="mx-auto flex min-h-screen max-w-6xl flex-col justify-center gap-6 px-4 py-6 sm:px-5 sm:py-8 lg:grid lg:grid-cols-[1fr_1.1fr] lg:items-center lg:gap-8">
+        <div className="flex items-center justify-between lg:hidden">
+          <Mark />
+          <Link to="/login" className="text-xs font-semibold text-brand">Back to Log In</Link>
+        </div>
+        <section className="hidden lg:block">
           <Mark />
           <div className="mt-10">
             <Pill>
@@ -54,41 +62,40 @@ function ForgotPage() {
             ]}
           />
         </section>
-        <div className="space-y-4">
+        <div className="w-full space-y-4">
           {!sent ? (
-            <form onSubmit={submit} className="rounded-3xl border border-line bg-surface p-6 shadow-sm md:p-8">
-              <h2 className="font-display text-4xl font-semibold">Forgot Password?</h2>
-              <p className="mt-2 text-slate">
-                Enter the email address linked to your TradeBot account. We’ll send you a secure link to reset your password.
+            <form onSubmit={submit} className="rounded-3xl border border-line bg-surface p-5 shadow-sm sm:p-6 md:p-8">
+              <h2 className="font-display text-2xl font-semibold sm:text-4xl">Forgot Password?</h2>
+              <p className="mt-2 text-sm text-slate sm:text-base">
+                Enter the email address linked to your TradeBot account to reset your password.
               </p>
-              <div className="mt-6">
+              <div className="mt-5">
                 <Field label="Email Address" icon="mail" type="email" required placeholder="Enter your email address" value={email} onChange={(event) => setEmail(event.target.value)} />
               </div>
               <p className="mt-3 min-h-5 text-sm text-danger">{error}</p>
               <BrandButton type="submit" className="mt-2">
-                Send Reset Link <ArrowRight className="size-4" />
+                Continue <ArrowRight className="size-4" />
               </BrandButton>
-              <p className="mt-6 border-t border-line pt-4 text-center">
+              <p className="mt-5 border-t border-line pt-4 text-center">
                 <Link to="/login" className="text-sm font-semibold text-brand">Back to Log In</Link>
               </p>
             </form>
           ) : (
             <div className="grid gap-4">
-              <section className="rounded-3xl border border-line bg-surface p-6 text-center shadow-sm">
+              <section className="rounded-3xl border border-line bg-surface p-5 text-center shadow-sm sm:p-6">
                 <div className="mx-auto flex size-16 items-center justify-center rounded-2xl bg-success/10 text-success">
                   <MailCheck className="size-8" />
                 </div>
-                <h2 className="mt-4 text-2xl font-semibold">Reset Link Sent!</h2>
+                <h2 className="mt-4 text-2xl font-semibold">Reset Link Ready</h2>
                 <p className="mt-2 text-sm text-slate">
-                  We’ve sent a password reset link to <span className="font-semibold text-ink">{sent}</span>. Please check your inbox (and spam folder) and follow the instructions to set a new password.
+                  Account verified for <span className="font-semibold text-ink">{sent}</span>. Continue below to set your new password.
                 </p>
-                <p className="mt-3 text-xs text-slate">This preview has no inbox, so you can continue here.</p>
                 <button
                   type="button"
-                  className="mt-5 h-11 w-full rounded-xl bg-brand-soft text-sm font-semibold text-brand"
+                  className="mt-5 h-12 w-full rounded-xl bg-brand text-sm font-semibold text-surface"
                   onClick={() => navigate({ to: "/reset" })}
                 >
-                  Set a new password
+                  Set a New Password
                 </button>
                 <Link to="/login" className="mt-3 inline-flex h-11 w-full items-center justify-center rounded-xl bg-brand-soft text-sm font-semibold text-brand">
                   Back to Log In

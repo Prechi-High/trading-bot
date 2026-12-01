@@ -7,8 +7,10 @@ export type DbSource = "neon" | "pglite";
 // "unset" — otherwise production would silently run on the PGLite fallback.
 const rawDatabaseUrl =
   typeof process !== "undefined" ? process.env.DATABASE_URL : undefined;
-const databaseUrl =
-  rawDatabaseUrl && rawDatabaseUrl.trim() ? rawDatabaseUrl : undefined;
+const trimmedDatabaseUrl = rawDatabaseUrl?.trim() ?? "";
+const databaseUrl = /^postgres(?:ql)?:\/\//i.test(trimmedDatabaseUrl)
+  ? trimmedDatabaseUrl
+  : undefined;
 
 /**
  * Active backend: real **Neon** when `DATABASE_URL` is set (deployed / configured
@@ -93,7 +95,11 @@ function createNeonSql(): Promise<Sql> {
     types.setTypeParser(OID_INT8, Number);
     types.setTypeParser(OID_DATE, identity);
     types.setTypeParser(OID_INTERVAL, identity);
-    const pool = new Pool({ connectionString: databaseUrl });
+    const isLocal = /localhost|127\.0\.0\.1/.test(databaseUrl!) || /sslmode=disable/i.test(databaseUrl!);
+    const pool = new Pool({
+      connectionString: databaseUrl,
+      ...(isLocal ? {} : { ssl: { rejectUnauthorized: false } }),
+    });
     return toSql(async <T>(text: string, params: unknown[]) => {
       const res = await pool.query(text, params);
       return res.rows as T[];

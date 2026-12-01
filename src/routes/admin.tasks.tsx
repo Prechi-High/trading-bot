@@ -42,52 +42,54 @@ function TasksAdmin() {
 
   return (
     <div>
-      <p className="text-sm text-slate">Tasks & Bonuses / Tasks</p>
-      <h1 className="font-display text-4xl font-semibold tracking-tight">Tasks</h1>
+      <p className="text-xs text-slate sm:text-sm">Tasks & Bonuses / Tasks</p>
+      <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-4xl">Tasks</h1>
       <p className="mt-1 text-sm text-slate">Manage task definitions in this preview. Rewards are play money.</p>
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
         {(["tasks", "templates", "rules"] as const).map((item) => (
-          <button key={item} type="button" onClick={() => setTab(item)} className={cn("h-10 rounded-xl px-4 text-sm font-semibold capitalize", tab === item ? "bg-brand text-surface" : "border border-line bg-surface")}>{item === "rules" ? "Bonus rules" : item === "templates" ? "Task templates" : "Tasks"}</button>
+          <button key={item} type="button" onClick={() => setTab(item)} className={cn("h-11 shrink-0 whitespace-nowrap rounded-xl px-4 text-sm font-semibold capitalize", tab === item ? "bg-brand text-surface" : "border border-line bg-surface")}>{item === "rules" ? "Bonus rules" : item === "templates" ? "Task templates" : "Tasks"}</button>
         ))}
       </div>
       {tab === "rules" ? (
-        <article className="mt-4 rounded-3xl border border-line bg-surface p-5 text-sm text-slate">
+        <article className="mt-4 rounded-3xl border border-line bg-surface p-4 text-sm text-slate sm:p-5">
           Bonuses credited from these tasks stay inside the simulation. There is no cash prize, no deposit address, and no fee to unlock a reward.
         </article>
       ) : null}
       {tab !== "rules" ? (
         <>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
             <Mini label="Total tasks" value={String(tasks.length)} />
             <Mini label="Active tasks" value={String(active)} />
             <Mini label="Inactive tasks" value={String(tasks.length - active)} />
             <Mini label="Templates" value={String(tasks.length)} />
           </div>
-          <div className="mt-4 flex flex-col gap-2 lg:flex-row">
-            <input value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Search tasks by name" className={inputClass} />
+          <div className="mt-4 grid grid-cols-2 gap-2 lg:flex">
+            <input value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Search tasks by name" className={cn(inputClass, "col-span-2")} />
             <select value={type} onChange={(event) => setType(event.target.value)} className={inputClass}><option value="all">All types</option><option value="fixed">Fixed amount</option><option value="percentage">Percentage</option></select>
             <select value={status} onChange={(event) => setStatus(event.target.value)} className={inputClass}><option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select>
-            <button type="button" onClick={() => { const id = createTask(); const created = useAdmin.getState().tasks.find((task) => task.id === id); if (created) open(created); toast.success("Task created"); }} className="h-11 shrink-0 rounded-xl bg-brand px-4 text-sm font-semibold text-surface">Create task</button>
+            <button type="button" onClick={() => { const id = createTask(); const created = useAdmin.getState().tasks.find((task) => task.id === id); if (created) open(created); toast.success("Task created"); }} className="col-span-2 h-11 shrink-0 whitespace-nowrap rounded-xl bg-brand px-4 text-sm font-semibold text-surface lg:col-span-1">Create task</button>
           </div>
           <div className="mt-4 grid gap-4 xl:grid-cols-[1fr_20rem]">
             <div className="min-w-0 space-y-2">
               {slice.map((task) => (
-                <button key={task.id} type="button" onClick={() => open(task)} className={cn("grid w-full gap-2 rounded-2xl border bg-surface p-4 text-left sm:grid-cols-[1.4fr_0.7fr_0.6fr_0.7fr_auto]", editingId === task.id ? "border-brand" : "border-line")}>
+                <button key={task.id} type="button" onClick={() => open(task)} className={cn("flex w-full flex-col gap-2 rounded-2xl border bg-surface p-3.5 text-left sm:grid sm:grid-cols-[1.4fr_0.7fr_0.6fr_0.7fr_auto] sm:items-center sm:p-4", editingId === task.id ? "border-brand" : "border-line")}>
                   <span><span className="block font-semibold">{task.name}</span><span className="block text-xs text-slate">{task.description}</span></span>
-                  <span className="text-sm">{task.rewardType === "fixed" ? "Fixed amount" : "Percentage"}</span>
-                  <span className="font-semibold">{task.rewardType === "fixed" ? `$${task.value.toFixed(2)}` : `${task.value}%`}</span>
-                  <Pill tone={task.status === "active" ? "green" : "amber"}>{task.status === "active" ? "Active" : "Inactive"}</Pill>
-                  <span className="text-xs text-slate">{new Date(task.updatedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 sm:contents">
+                    <span className="text-xs text-slate sm:text-sm sm:text-ink">{task.rewardType === "fixed" ? "Fixed" : "Percent"}</span>
+                    <span className="font-semibold tabular-nums">{task.rewardType === "fixed" ? `$${task.value.toFixed(2)}` : `${task.value}%`}</span>
+                    <Pill tone={task.status === "active" ? "green" : "amber"}>{task.status === "active" ? "Active" : "Inactive"}</Pill>
+                    <span className="hidden text-xs text-slate sm:inline">{new Date(task.updatedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
+                  </div>
                 </button>
               ))}
               <div className="flex justify-end gap-2">
-                <button type="button" disabled={page === 0} onClick={() => setPage(page - 1)} className="size-9 rounded-full border border-line disabled:opacity-40">‹</button>
-                <button type="button" disabled={(page + 1) * 6 >= filtered.length} onClick={() => setPage(page + 1)} className="size-9 rounded-full border border-line disabled:opacity-40">›</button>
+                <button type="button" disabled={page === 0} onClick={() => setPage(page - 1)} className="size-11 rounded-full border border-line disabled:opacity-40">‹</button>
+                <button type="button" disabled={(page + 1) * 6 >= filtered.length} onClick={() => setPage(page + 1)} className="size-11 rounded-full border border-line disabled:opacity-40">›</button>
               </div>
             </div>
             {draft ? (
               <form
-                className="rounded-3xl border border-line bg-surface p-4"
+                className="order-first rounded-3xl border border-line bg-surface p-4 xl:order-last"
                 onSubmit={(event) => {
                   event.preventDefault();
                   saveTask(draft);
@@ -96,14 +98,14 @@ function TasksAdmin() {
               >
                 <div className="flex items-center justify-between">
                   <h2 className="font-semibold">Edit task</h2>
-                  <button type="button" onClick={() => setDraft(null)} aria-label="Close">×</button>
+                  <button type="button" onClick={() => setDraft(null)} className="flex size-10 items-center justify-center rounded-xl text-lg text-slate hover:bg-brand-mist" aria-label="Close">×</button>
                 </div>
                 <div className="mt-3 space-y-3">
                   <Field label="Task name"><input className={inputClass} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></Field>
-                  <Field label="Description"><textarea className="min-h-24 w-full rounded-xl border border-line p-3 text-sm outline-none" value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} /></Field>
+                  <Field label="Description"><textarea className="min-h-24 w-full rounded-xl border border-line p-3 text-base outline-none sm:text-sm" value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} /></Field>
                   <div className="grid grid-cols-2 gap-2">
-                    <button type="button" onClick={() => setDraft({ ...draft, rewardType: "fixed" })} className={cn("rounded-xl border p-3 text-left text-sm", draft.rewardType === "fixed" ? "border-brand text-brand" : "border-line")}>Fixed amount</button>
-                    <button type="button" onClick={() => setDraft({ ...draft, rewardType: "percentage" })} className={cn("rounded-xl border p-3 text-left text-sm", draft.rewardType === "percentage" ? "border-brand text-brand" : "border-line")}>Percentage</button>
+                    <button type="button" onClick={() => setDraft({ ...draft, rewardType: "fixed" })} className={cn("min-h-11 rounded-xl border p-3 text-left text-sm", draft.rewardType === "fixed" ? "border-brand text-brand" : "border-line")}>Fixed amount</button>
+                    <button type="button" onClick={() => setDraft({ ...draft, rewardType: "percentage" })} className={cn("min-h-11 rounded-xl border p-3 text-left text-sm", draft.rewardType === "percentage" ? "border-brand text-brand" : "border-line")}>Percentage</button>
                   </div>
                   <Field label={draft.rewardType === "fixed" ? "Amount (USD)" : "Percentage"}><input className={inputClass} inputMode="decimal" value={String(draft.value)} onChange={(event) => setDraft({ ...draft, value: Number(event.target.value) || 0 })} /></Field>
                   <Field label="Status">
@@ -113,8 +115,8 @@ function TasksAdmin() {
                     </select>
                   </Field>
                   <div className="flex gap-2">
-                    <button type="button" className="h-11 flex-1 rounded-xl border border-line text-sm font-semibold" onClick={() => { toggleTask(draft.id); toast.message("Status toggled"); }}>Toggle status</button>
-                    <button type="submit" className="h-11 flex-1 rounded-xl bg-brand text-sm font-semibold text-surface">Save changes</button>
+                    <button type="button" className="h-11 flex-1 whitespace-nowrap rounded-xl border border-line text-sm font-semibold" onClick={() => { toggleTask(draft.id); toast.message("Status toggled"); }}>Toggle status</button>
+                    <button type="submit" className="h-11 flex-1 whitespace-nowrap rounded-xl bg-brand text-sm font-semibold text-surface">Save changes</button>
                   </div>
                 </div>
               </form>
@@ -127,5 +129,5 @@ function TasksAdmin() {
 }
 
 function Mini({ label, value }: { label: string; value: string }) {
-  return <article className="rounded-3xl border border-line bg-surface p-4"><p className="text-sm text-slate">{label}</p><p className="text-2xl font-semibold">{value}</p></article>;
+  return <article className="rounded-2xl border border-line bg-surface p-3.5 sm:rounded-3xl sm:p-4"><p className="text-xs text-slate sm:text-sm">{label}</p><p className="mt-1 text-xl font-semibold tabular-nums sm:text-2xl">{value}</p></article>;
 }

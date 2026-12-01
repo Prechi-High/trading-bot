@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import {
+  DEFAULT_LEVELS,
   LEVELS,
   MIN_WITHDRAW_CENTS,
   REFERRAL_GOAL,
@@ -12,9 +13,12 @@ import {
   type Cycle,
   type LedgerEntry,
   type LedgerKind,
+  type Level,
   type LevelId,
   type Referral,
 } from "./model";
+import { clearAccountSession } from "@/lib/tradebot/accounts";
+import { loadDeskStateFn, loadPublicLevelsFn, saveDeskStateFn } from "@/lib/tradebot/storage";
 
 export type Profile = {
   name: string;
@@ -22,7 +26,7 @@ export type Profile = {
   code: string;
 };
 
-type DeskData = {
+export type DeskData = {
   profile: Profile;
   withdrawableCents: number;
   tradingCents: number;
@@ -31,100 +35,154 @@ type DeskData = {
   ledger: LedgerEntry[];
   referrals: Referral[];
   milestoneClaimed: boolean;
+  bonusTradeClaimed?: boolean;
   accrualCents: number;
   depositTaskCents: number;
+  completedTaskIds: string[];
+  checkedInDate: string | null;
+  joinedAt: string;
+  status: "Active" | "Inactive" | "Blocked";
+  vipOverride?: string;
 };
 
 type DeskState = DeskData & {
   hydrated: boolean;
   accrualAt: number;
+  levels: Level[];
+  setLevels: (levels: Level[]) => void;
+  loadLevels: () => Promise<void>;
   setHydrated: (value: boolean) => void;
+  applyServerDesk: (deskJson: string) => void;
+  hydrateFromServer: (ownerKey?: string | null) => Promise<void>;
+  switchAccount: (account: { name: string; email: string; deskJson?: string }) => Promise<void>;
+  logout: () => void;
   tickAccrual: () => void;
+  claimBonusTrade: () => { ok: true; amountCents: number } | { ok: false; error: string };
   activate: (level: LevelId, amountCents: number) => { ok: true } | { ok: false; error: string };
   creditDay: () => { ok: true; income: number; expired: boolean } | { ok: false; error: string };
   endCycle: () => { ok: true } | { ok: false; error: string };
-  addFunds: (amountCents: number) => { ok: true } | { ok: false; error: string };
+  addFunds: (amountCents: number, source?: string) => { ok: true } | { ok: false; error: string };
   withdraw: (amountCents: number) => { ok: true } | { ok: false; error: string };
-  addReferral: () => void;
   claimMilestone: () => { ok: true } | { ok: false; error: string };
-  resetDemo: () => void;
+  claimTask: (taskId: string, rewardCents: number, source: string) => { ok: true } | { ok: false; error: string };
+  checkIn: () => { ok: true } | { ok: false; error: string };
 };
 
-const GUEST_NAMES = ["Noah Adeyemi", "Elena Voss", "Chris Dalton", "Amira Hassan", "Leo Park"];
-
-function row(
-  kind: LedgerKind,
-  amountCents: number,
-  source: string,
-  daysAgo: number,
-  hour: number,
-  minute: number,
-): LedgerEntry {
-  const created = new Date();
-  created.setDate(created.getDate() - daysAgo);
-  created.setHours(hour, minute, 0, 0);
+export function emptyDeskData(name = "", email = ""): DeskData {
+  const cleanEmail = email.trim().toLowerCase();
+  const cleanName = name.trim();
+  const base = (cleanName.split(" ")[0] || "TRD").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4) || "TRD";
   return {
-    id: `led_${kind}_${daysAgo}_${hour}`,
-    kind,
-    amountCents,
-    status: "completed",
-    source,
-    createdAt: created.toISOString(),
+    profile: {
+      name: cleanName,
+      email: cleanEmail,
+      code: cleanEmail ? `${base}${Math.floor(1000 + Math.random() * 9000)}` : "",
+    },
+    withdrawableCents: 0,
+    tradingCents: 0,
+    unlockedThrough: 0,
+    cycle: null,
+    ledger: [],
+    referrals: [],
+    milestoneClaimed: false,
+    bonusTradeClaimed: false,
+    accrualCents: 0,
+    depositTaskCents: 0,
+    completedTaskIds: [],
+    checkedInDate: null,
+    joinedAt: new Date().toISOString(),
+    status: "Active",
   };
 }
 
-function seed(): DeskData {
-  const started = new Date();
-  started.setDate(started.getDate() - 1);
-  const cycle: Cycle = {
-    id: "cyc_seed",
-    level: 0,
-    amountCents: 45000,
-    rateBps: 248,
-    startedAt: started.toISOString(),
-    endsAt: addDays(started, 7).toISOString(),
-    daysLeft: 7,
-    status: "active",
-  };
+function normalizeDeskData(parsed: Partial<DeskData>, fallbackName = "", fallbackEmail = ""): DeskData {
+  const base = emptyDeskData(
+    parsed.profile?.name ?? fallbackName,
+    parsed.profile?.email ?? fallbackEmail,
+  );
   return {
-    profile: { name: "Alex Johnson", email: "alex.johnson@email.com", code: "ALEX784" },
-    withdrawableCents: 35280,
-    tradingCents: 124000,
-    unlockedThrough: 2,
-    cycle,
-    accrualCents: 96,
-    depositTaskCents: 32000,
-    ledger: [
-      row("income", 2480, "Auto trade earnings (daily)", 0, 10, 24),
-      row("referral", 1000, "Referral activity", 0, 9, 17),
-      row("deposit", 50000, "Play funds added", 1, 16, 36),
-      row("withdrawal", -20000, "Simulated withdrawal", 1, 12, 40),
-      row("income", 2480, "Auto trade earnings (daily)", 1, 8, 15),
-      row("withdrawal", -15000, "Simulated withdrawal", 2, 19, 22),
-      row("income", 2480, "Auto trade earnings (daily)", 2, 9, 3),
-    ],
-    referrals: [
-      { id: "ref_a", name: "Mina Okafor", status: "active" },
-      { id: "ref_b", name: "Jonas Hale", status: "active" },
-      { id: "ref_c", name: "Priya Shah", status: "active" },
-    ],
-    milestoneClaimed: false,
+    ...base,
+    ...parsed,
+    profile: {
+      name: parsed.profile?.name ?? base.profile.name,
+      email: (parsed.profile?.email ?? base.profile.email).toLowerCase(),
+      code: parsed.profile?.code || base.profile.code,
+    },
+    withdrawableCents: typeof parsed.withdrawableCents === "number" ? parsed.withdrawableCents : 0,
+    tradingCents: typeof parsed.tradingCents === "number" ? parsed.tradingCents : 0,
+    unlockedThrough: (typeof parsed.unlockedThrough === "number" ? parsed.unlockedThrough : 0) as LevelId,
+    cycle: parsed.cycle ?? null,
+    ledger: Array.isArray(parsed.ledger) ? parsed.ledger : [],
+    referrals: Array.isArray(parsed.referrals) ? parsed.referrals : [],
+    milestoneClaimed: Boolean(parsed.milestoneClaimed),
+    bonusTradeClaimed: Boolean(parsed.bonusTradeClaimed),
+    accrualCents: typeof parsed.accrualCents === "number" ? parsed.accrualCents : 0,
+    depositTaskCents: typeof parsed.depositTaskCents === "number" ? parsed.depositTaskCents : 0,
+    completedTaskIds: Array.isArray(parsed.completedTaskIds) ? parsed.completedTaskIds : [],
+    checkedInDate: parsed.checkedInDate ?? null,
+    joinedAt: parsed.joinedAt || base.joinedAt,
+    status: parsed.status ?? "Active",
+    vipOverride: parsed.vipOverride,
   };
 }
 
 function pushLedger(
   ledger: LedgerEntry[],
-  entry: { kind: LedgerKind; amountCents: number; source: string },
+  entry: { kind: LedgerKind; amountCents: number; source: string; status?: LedgerEntry["status"] },
 ): LedgerEntry[] {
   return [
     {
       id: uid("led"),
       createdAt: new Date().toISOString(),
-      status: "completed",
-      ...entry,
+      status: entry.status ?? "completed",
+      kind: entry.kind,
+      amountCents: entry.amountCents,
+      source: entry.source,
     },
     ...ledger,
   ];
+}
+
+function snapshotDeskData(state: DeskData): DeskData {
+  return {
+    profile: state.profile,
+    withdrawableCents: state.withdrawableCents,
+    tradingCents: state.tradingCents,
+    unlockedThrough: state.unlockedThrough,
+    cycle: state.cycle,
+    ledger: state.ledger,
+    referrals: state.referrals,
+    milestoneClaimed: state.milestoneClaimed,
+    bonusTradeClaimed: state.bonusTradeClaimed,
+    accrualCents: state.accrualCents,
+    depositTaskCents: state.depositTaskCents,
+    completedTaskIds: state.completedTaskIds,
+    checkedInDate: state.checkedInDate,
+    joinedAt: state.joinedAt,
+    status: state.status,
+    vipOverride: state.vipOverride,
+  };
+}
+
+let syncChain: Promise<unknown> = Promise.resolve();
+function syncDeskNow(get: () => DeskState, ownerOverride?: string) {
+  if (typeof window === "undefined") return;
+  const state = get();
+  const ownerKey = (ownerOverride || state.profile.email || "").trim().toLowerCase();
+  if (!ownerKey) return;
+  const json = JSON.stringify(snapshotDeskData(state));
+  syncChain = syncChain
+    .then(() =>
+      saveDeskStateFn({
+        data: {
+          ownerKey,
+          json,
+        },
+      }),
+    )
+    .catch(() => {
+      /* keep local state if DB is temporarily unreachable */
+    });
 }
 
 export const useDesk = create<DeskState>()(
@@ -132,8 +190,85 @@ export const useDesk = create<DeskState>()(
     (set, get) => ({
       hydrated: false,
       accrualAt: 0,
-      ...seed(),
+      levels: DEFAULT_LEVELS,
+      ...emptyDeskData(),
+      setLevels: (levels) => set({ levels }),
+      loadLevels: async () => {
+        try {
+          const res = await loadPublicLevelsFn();
+          if (res.levelsJson) {
+            const parsed = JSON.parse(res.levelsJson) as Level[];
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              set({ levels: parsed });
+            }
+          }
+        } catch {
+          /* keep default levels if request fails */
+        }
+      },
       setHydrated: (value) => set({ hydrated: value }),
+      applyServerDesk: (deskJson) => {
+        try {
+          const parsed = JSON.parse(deskJson) as Partial<DeskData>;
+          set({
+            ...normalizeDeskData(parsed),
+            hydrated: true,
+            accrualAt: Date.now(),
+          });
+        } catch {
+          set({ hydrated: true });
+        }
+      },
+      hydrateFromServer: async (ownerKey) => {
+        const key = (ownerKey ?? "").trim().toLowerCase();
+        void get().loadLevels();
+        if (!key) {
+          set({ ...emptyDeskData(), hydrated: true, accrualAt: Date.now() });
+          return;
+        }
+        try {
+          const res = await loadDeskStateFn({ data: { ownerKey: key } });
+          if (res.json) {
+            const parsed = JSON.parse(res.json) as Partial<DeskData>;
+            set({ ...normalizeDeskData(parsed, "", key), hydrated: true });
+          } else {
+            set({ hydrated: true });
+          }
+        } catch {
+          set({ hydrated: true });
+        }
+      },
+      switchAccount: async ({ name, email, deskJson }) => {
+        const cleanEmail = email.trim().toLowerCase();
+        const cleanName = name.trim() || "Trader";
+        void get().loadLevels();
+        if (deskJson) {
+          try {
+            const parsed = JSON.parse(deskJson) as Partial<DeskData>;
+            set({ ...normalizeDeskData(parsed, cleanName, cleanEmail), hydrated: true, accrualAt: Date.now() });
+            return;
+          } catch {
+            /* fall through */
+          }
+        }
+        try {
+          const res = await loadDeskStateFn({ data: { ownerKey: cleanEmail } });
+          if (res.json) {
+            const parsed = JSON.parse(res.json) as Partial<DeskData>;
+            set({ ...normalizeDeskData(parsed, cleanName, cleanEmail), hydrated: true, accrualAt: Date.now() });
+            return;
+          }
+        } catch {
+          /* continue with clean empty desk */
+        }
+        const fresh = emptyDeskData(cleanName, cleanEmail);
+        set({ ...fresh, hydrated: true, accrualAt: Date.now() });
+        syncDeskNow(get, cleanEmail);
+      },
+      logout: () => {
+        clearAccountSession();
+        set({ ...emptyDeskData(), hydrated: true, accrualAt: Date.now() });
+      },
       tickAccrual: () => {
         const now = Date.now();
         const state = get();
@@ -155,11 +290,64 @@ export const useDesk = create<DeskState>()(
           accrualAt: now,
         });
       },
+      claimBonusTrade: () => {
+        const state = get();
+        if (state.status === "Blocked") {
+          return { ok: false, error: "Your account is currently restricted." };
+        }
+        if (state.bonusTradeClaimed) {
+          return { ok: false, error: "Level 0 Welcome Bonus Trade has already been claimed." };
+        }
+        if (state.cycle && state.cycle.status === "active") {
+          return { ok: false, error: "A trading cycle is currently running. Please wait for it to finish." };
+        }
+        const currentLevels = state.levels?.length ? state.levels : DEFAULT_LEVELS;
+        const level0 = currentLevels.find((l) => l.id === 0) ?? DEFAULT_LEVELS[0];
+        const giftCents = level0.bonusGiftCents ?? 1000;
+        const started = new Date();
+        const cycle: Cycle = {
+          id: uid("cyc_starter"),
+          level: 0,
+          amountCents: giftCents,
+          rateBps: level0.rateBps,
+          startedAt: started.toISOString(),
+          endsAt: addDays(started, level0.durationDays).toISOString(),
+          daysLeft: level0.durationDays,
+          status: "active",
+        };
+        set({
+          bonusTradeClaimed: true,
+          tradingCents: state.tradingCents + giftCents,
+          cycle,
+          unlockedThrough: Math.max(state.unlockedThrough, 0) as LevelId,
+          accrualCents: 0,
+          accrualAt: Date.now(),
+          ledger: pushLedger(
+            pushLedger(state.ledger, {
+              kind: "income",
+              amountCents: giftCents,
+              source: `Level 0 Welcome Bonus Gift ($${(giftCents / 100).toFixed(2)})`,
+            }),
+            {
+              kind: "activation",
+              amountCents: giftCents,
+              source: `${level0.name} AI Trade Activated`,
+            },
+          ),
+        });
+        syncDeskNow(get);
+        return { ok: true, amountCents: giftCents };
+      },
       activate: (levelId, amountCents) => {
         const state = get();
-        const level = levelById(levelId);
-        if (level.id > state.unlockedThrough) {
-          return { ok: false, error: "Finish the previous level to unlock this one." };
+        if (state.status === "Blocked") {
+          return { ok: false, error: "Your account is currently restricted." };
+        }
+        const currentLevels = state.levels?.length ? state.levels : DEFAULT_LEVELS;
+        const level = levelById(levelId, currentLevels);
+        const unlocked = level.id === 0 || level.id <= state.unlockedThrough || state.tradingCents >= level.minCents;
+        if (!unlocked) {
+          return { ok: false, error: "Deposit enough funds or complete the previous level to unlock this plan." };
         }
         if (!Number.isFinite(amountCents) || amountCents <= 0) {
           return { ok: false, error: "Enter an amount." };
@@ -183,6 +371,7 @@ export const useDesk = create<DeskState>()(
         };
         set({
           cycle,
+          unlockedThrough: Math.min(5, Math.max(state.unlockedThrough, level.id)) as LevelId,
           accrualCents: 0,
           accrualAt: Date.now(),
           ledger: pushLedger(state.ledger, {
@@ -191,10 +380,14 @@ export const useDesk = create<DeskState>()(
             source: `${level.name} started`,
           }),
         });
+        syncDeskNow(get);
         return { ok: true };
       },
       creditDay: () => {
         const state = get();
+        if (state.status === "Blocked") {
+          return { ok: false, error: "Your account is currently restricted." };
+        }
         const cycle = state.cycle;
         if (!cycle || cycle.status !== "active") return { ok: false, error: "No cycle is running." };
         const income = dailyIncome(cycle.amountCents, cycle.rateBps);
@@ -203,6 +396,8 @@ export const useDesk = create<DeskState>()(
         const unlocked = (
           expired ? Math.min(5, Math.max(state.unlockedThrough, cycle.level + 1)) : state.unlockedThrough
         ) as LevelId;
+        const currentLevels = state.levels?.length ? state.levels : DEFAULT_LEVELS;
+        const currentLevel = levelById(cycle.level, currentLevels);
         set({
           withdrawableCents: state.withdrawableCents + income,
           accrualCents: 0,
@@ -212,9 +407,10 @@ export const useDesk = create<DeskState>()(
           ledger: pushLedger(state.ledger, {
             kind: "income",
             amountCents: income,
-            source: `${levelById(cycle.level).name} cycle`,
+            source: `${currentLevel.name} daily income`,
           }),
         });
+        syncDeskNow(get);
         return { ok: true, income, expired };
       },
       endCycle: () => {
@@ -227,28 +423,42 @@ export const useDesk = create<DeskState>()(
           accrualCents: 0,
           unlockedThrough: unlocked,
         });
+        syncDeskNow(get);
         return { ok: true };
       },
-      addFunds: (amountCents) => {
-        if (!Number.isFinite(amountCents) || amountCents < 1000) {
-          return { ok: false, error: "Minimum top-up is $10.00." };
-        }
-        if (amountCents > 5_000_000) return { ok: false, error: "Maximum demo top-up is $50,000." };
+      addFunds: (amountCents, source = "Account Deposit") => {
         const state = get();
+        if (state.status === "Blocked") {
+          return { ok: false, error: "Your account is currently restricted." };
+        }
+        if (!Number.isFinite(amountCents) || amountCents < 1000) {
+          return { ok: false, error: "Minimum deposit is $10.00." };
+        }
+        if (amountCents > 5_000_000) return { ok: false, error: "Maximum single deposit is $50,000." };
+        const nextTrading = state.tradingCents + amountCents;
         const task = Math.min(50000, state.depositTaskCents + amountCents);
+        const autoUnlocked = LEVELS.reduce<number>(
+          (maxLvl, lvl) => (nextTrading >= lvl.minCents ? Math.max(maxLvl, lvl.id) : maxLvl),
+          state.unlockedThrough,
+        ) as LevelId;
         set({
-          tradingCents: state.tradingCents + amountCents,
+          tradingCents: nextTrading,
           depositTaskCents: task,
+          unlockedThrough: autoUnlocked,
           ledger: pushLedger(state.ledger, {
             kind: "deposit",
             amountCents,
-            source: "Demo funds",
+            source,
           }),
         });
+        syncDeskNow(get);
         return { ok: true };
       },
       withdraw: (amountCents) => {
         const state = get();
+        if (state.status === "Blocked") {
+          return { ok: false, error: "Your account is currently restricted." };
+        }
         if (!state.cycle) return { ok: false, error: "Activate a trading cycle first." };
         if (!Number.isFinite(amountCents) || amountCents < MIN_WITHDRAW_CENTS) {
           return { ok: false, error: "Minimum withdrawal is $10.00." };
@@ -261,36 +471,59 @@ export const useDesk = create<DeskState>()(
           ledger: pushLedger(state.ledger, {
             kind: "withdrawal",
             amountCents: -amountCents,
-            source: "Simulated withdrawal",
+            source: "Withdrawal request",
+            status: "completed",
           }),
         });
+        syncDeskNow(get);
         return { ok: true };
-      },
-      addReferral: () => {
-        const state = get();
-        const name = GUEST_NAMES[state.referrals.length % GUEST_NAMES.length] ?? "Guest";
-        const referral: Referral = { id: uid("ref"), name, status: "active" };
-        set({ referrals: [...state.referrals, referral] });
       },
       claimMilestone: () => {
         const state = get();
         if (state.milestoneClaimed) return { ok: false, error: "Already claimed." };
-        if (state.referrals.length < REFERRAL_GOAL) return { ok: false, error: "Milestone is not reached." };
+        if (state.referrals.length < REFERRAL_GOAL) return { ok: false, error: "Milestone is not reached yet." };
         set({
           milestoneClaimed: true,
           withdrawableCents: state.withdrawableCents + REFERRAL_REWARD_CENTS,
           ledger: pushLedger(state.ledger, {
             kind: "referral",
             amountCents: REFERRAL_REWARD_CENTS,
-            source: "Referral milestone",
+            source: "Referral milestone bonus",
           }),
         });
+        syncDeskNow(get);
         return { ok: true };
       },
-      resetDemo: () => set({ ...seed(), hydrated: true, accrualAt: Date.now() }),
+      claimTask: (taskId, rewardCents, source) => {
+        const state = get();
+        if (state.completedTaskIds.includes(taskId)) {
+          return { ok: false, error: "Task reward already claimed." };
+        }
+        set({
+          completedTaskIds: [...state.completedTaskIds, taskId],
+          tradingCents: state.tradingCents + rewardCents,
+          ledger: pushLedger(state.ledger, {
+            kind: "deposit",
+            amountCents: rewardCents,
+            source,
+          }),
+        });
+        syncDeskNow(get);
+        return { ok: true };
+      },
+      checkIn: () => {
+        const today = new Date().toISOString().slice(0, 10);
+        const state = get();
+        if (state.checkedInDate === today) {
+          return { ok: false, error: "Already checked in today." };
+        }
+        set({ checkedInDate: today });
+        syncDeskNow(get);
+        return { ok: true };
+      },
     }),
     {
-      name: "tradebot-desk-v2",
+      name: "tradebot-desk-v3",
       skipHydration: true,
       partialize: (state) => ({
         profile: state.profile,
@@ -303,15 +536,28 @@ export const useDesk = create<DeskState>()(
         milestoneClaimed: state.milestoneClaimed,
         accrualCents: state.accrualCents,
         depositTaskCents: state.depositTaskCents,
+        completedTaskIds: state.completedTaskIds,
+        checkedInDate: state.checkedInDate,
+        joinedAt: state.joinedAt,
+        status: state.status,
+        vipOverride: state.vipOverride,
       }),
     },
   ),
 );
 
-export function planAvailability(levelId: LevelId, cycle: Cycle | null, unlockedThrough: number) {
+export function planAvailability(
+  levelId: LevelId,
+  cycle: Cycle | null,
+  unlockedThrough: number,
+  tradingCents = 0,
+) {
   if (cycle?.status === "active" && cycle.level === levelId) return "active" as const;
-  if (levelId > unlockedThrough) return "locked" as const;
-  return "available" as const;
+  const level = levelById(levelId);
+  if (levelId === 0 || levelId <= unlockedThrough || tradingCents >= level.minCents) {
+    return "available" as const;
+  }
+  return "locked" as const;
 }
 
 export { LEVELS };

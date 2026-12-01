@@ -29,6 +29,7 @@
     font-family: var(--font-sans);
     background: var(--color-paper);
     color: var(--color-ink);
+    overflow-x: clip;
   }
 
   body {
@@ -36,6 +37,7 @@
     min-height: 100vh;
     background: var(--color-paper);
     color: var(--color-ink);
+    overflow-x: clip;
   }
 
   button:not(:disabled),
@@ -46,6 +48,10 @@
   ::selection {
     background: color-mix(in srgb, var(--color-accent) 22%, white);
   }
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 @media (prefers-reduced-motion: reduce) {

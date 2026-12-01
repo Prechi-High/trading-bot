@@ -3,23 +3,31 @@ export type LevelId = 0 | 1 | 2 | 3 | 4 | 5;
 export type Level = {
   id: LevelId;
   name: string;
+  tier?: string;
   minCents: number;
   maxCents: number | null;
-  /** Daily rate in basis points. 50 = 0.50%. */
+  /** Daily rate in basis points. 50 = 0.50%, 250 = 2.50%. */
   rateBps: number;
   durationDays: number;
+  bonusGiftCents?: number;
+  status?: "Active" | "Inactive";
 };
 
-export const LEVELS: Level[] = [
-  { id: 0, name: "Starter Plan", minCents: 5000, maxCents: 49900, rateBps: 248, durationDays: 30 },
-  { id: 1, name: "Growth Plan", minCents: 50000, maxCents: 199900, rateBps: 320, durationDays: 30 },
-  { id: 2, name: "Pro Plan", minCents: 200000, maxCents: 499900, rateBps: 420, durationDays: 30 },
-  { id: 3, name: "Elite Plan", minCents: 500000, maxCents: null, rateBps: 500, durationDays: 30 },
+export const DEFAULT_LEVELS: Level[] = [
+  { id: 0, name: "Level 0 · Starter Bonus Plan", tier: "Starter", minCents: 0, maxCents: 1000, rateBps: 250, durationDays: 7, bonusGiftCents: 1000, status: "Active" },
+  { id: 1, name: "Level 1 · Growth Plan", tier: "Silver", minCents: 2000, maxCents: 10000, rateBps: 320, durationDays: 30, status: "Active" },
+  { id: 2, name: "Level 2 · Pro Plan", tier: "Gold", minCents: 10000, maxCents: 30000, rateBps: 420, durationDays: 30, status: "Active" },
+  { id: 3, name: "Level 3 · Elite Plan", tier: "VIP", minCents: 30000, maxCents: 100000, rateBps: 550, durationDays: 30, status: "Active" },
+  { id: 4, name: "Level 4 · High-Yield Plan", tier: "Elite", minCents: 100000, maxCents: 400000, rateBps: 680, durationDays: 30, status: "Active" },
+  { id: 5, name: "Level 5 · Diamond Unlimited", tier: "Platinum", minCents: 400000, maxCents: null, rateBps: 850, durationDays: 30, status: "Active" },
 ];
+
+export const LEVELS: Level[] = DEFAULT_LEVELS;
 
 export const MIN_WITHDRAW_CENTS = 1000;
 export const REFERRAL_GOAL = 5;
 export const REFERRAL_REWARD_CENTS = 2500;
+export const REFERRAL_SIGNUP_BONUS_CENTS = 1000;
 
 export type LedgerKind = "deposit" | "income" | "referral" | "withdrawal" | "activation";
 
@@ -27,7 +35,7 @@ export type LedgerEntry = {
   id: string;
   kind: LedgerKind;
   amountCents: number;
-  status: "completed";
+  status: "completed" | "pending" | "rejected";
   source: string;
   createdAt: string;
 };
@@ -46,8 +54,28 @@ export type Cycle = {
 export type Referral = {
   id: string;
   name: string;
-  status: "active";
+  email?: string;
+  joinedAt?: string;
+  rewardCents?: number;
+  status: "active" | "pending_deposit";
+  depositCents?: number;
 };
+
+export type ReferralMilestone = {
+  id: string;
+  count: number;
+  title: string;
+  rewardType: "fixed" | "percentage";
+  value: number;
+  status: "active" | "inactive";
+};
+
+export const DEFAULT_REFERRAL_MILESTONES: ReferralMilestone[] = [
+  { id: "milestone_1", count: 1, title: "Tier 1: 1 Active Referral (First Deposit)", rewardType: "fixed", value: 10, status: "active" },
+  { id: "milestone_3", count: 3, title: "Tier 2: 3 Active Referrals", rewardType: "fixed", value: 25, status: "active" },
+  { id: "milestone_5", count: 5, title: "Tier 3: 5 Active Referrals", rewardType: "fixed", value: 50, status: "active" },
+  { id: "milestone_10", count: 10, title: "Tier 4: 10 Active Referrals (VIP Ambassador)", rewardType: "fixed", value: 120, status: "active" },
+];
 
 export function money(cents: number) {
   const negative = cents < 0;
@@ -71,7 +99,11 @@ export function rateLabel(bps: number) {
 }
 
 export function rangeLabel(level: Level) {
-  if (level.maxCents == null) return `${compactMoney(level.minCents)}+`;
+  if (level.id === 0) {
+    const gift = level.bonusGiftCents != null ? ` ($${(level.bonusGiftCents / 100).toFixed(0)} Gift)` : "";
+    return `$0 – ${compactMoney(level.maxCents ?? 1000)}${gift}`;
+  }
+  if (level.maxCents == null) return `${compactMoney(level.minCents)}+ (Unlimited)`;
   return `${compactMoney(level.minCents)} – ${compactMoney(level.maxCents)}`;
 }
 
@@ -79,8 +111,9 @@ export function dailyIncome(amountCents: number, rateBps: number) {
   return Math.round((amountCents * rateBps) / 10000);
 }
 
-export function levelById(id: number) {
-  return LEVELS.find((level) => level.id === id) ?? LEVELS[0];
+export function levelById(id: number, customLevels?: Level[]) {
+  const list = customLevels && customLevels.length > 0 ? customLevels : LEVELS;
+  return list.find((level) => level.id === id) ?? list[0] ?? DEFAULT_LEVELS[0];
 }
 
 export function uid(prefix: string) {
