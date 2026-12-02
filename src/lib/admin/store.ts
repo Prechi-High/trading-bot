@@ -7,7 +7,7 @@ import {
   saveAdminStateFn,
 } from "@/lib/tradebot/storage";
 
-export type Vip = "Starter" | "Silver" | "Gold" | "VIP" | "Elite" | "Platinum";
+export type Vip = string;
 export type UserStatus = "Active" | "Inactive" | "Blocked";
 export type TaskState = "Completed" | "In Progress" | "Not Started" | "Suspended";
 
@@ -115,7 +115,7 @@ type AdminState = {
   adjustBalance: (userId: string, field: "withdrawableCents" | "tradingCents", deltaCents: number) => void;
   setUserStatus: (userId: string, status: UserStatus) => void;
   setUserVip: (userId: string, vip: Vip) => void;
-  saveLevel: (level: AdminLevel) => void;
+  saveLevel: (level: AdminLevel) => void;\n  createLevel: () => number;
   updateSettings: (patch: Partial<PlatformSettings>) => void;
   saveSettings: () => void;
   resetSettings: () => void;
