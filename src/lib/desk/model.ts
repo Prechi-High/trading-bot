@@ -1,5 +1,13 @@
 export type LevelId = number;
 
+export type GlobalEarningSchedule = {
+  enabled: boolean;
+  frequency: "daily" | "every_n_days" | "weekly";
+  intervalDays?: number;
+  weekday?: number;
+  payoutTimeWAT: string;
+};
+
 export type EarningSchedule = {
   mode: "once_daily" | "times_per_day" | "unlimited";
   payoutTimeWAT?: string;
@@ -18,6 +26,7 @@ export type Level = {
   durationDays: number;
   bonusGiftCents?: number;
   earningSchedule?: EarningSchedule;
+  useGlobalEarningSchedule?: boolean;
   status?: "Active" | "Inactive";
 };
 
