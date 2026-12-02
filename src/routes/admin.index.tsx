@@ -18,7 +18,7 @@ function AdminHome() {
   const activeUsers = users.filter((user) => user.status === "Active").length;
   const balances = users.reduce((sum, user) => sum + user.tradingCents + user.withdrawableCents, 0);
   const cycles = users.filter((user) => user.cycleId);
-  const levels = ["Starter", "Silver", "Gold", "VIP", "Elite", "Platinum"] as const;
+  const levels = useAdmin((s) => s.levels);
   const firstUser = users[0];
 
   return (
@@ -40,7 +40,7 @@ function AdminHome() {
           <ul className="mt-3 space-y-2 text-sm">
             {levels.map((level) => {
               const count = users.filter((user) => user.vip === level).length;
-              return <li key={level} className="flex justify-between"><span>{level}</span><span className="tabular-nums">{count} · {users.length ? Math.round((count / users.length) * 100) : 0}%</span></li>;
+              return <li key={level} className="flex justify-between"><span>{level.name}</span><span className="tabular-nums">{count} · {users.length ? Math.round((count / users.length) * 100) : 0}%</span></li>;
             })}
           </ul>
         </article>
