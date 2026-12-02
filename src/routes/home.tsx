@@ -50,13 +50,13 @@ function HomePage() {
   const claimedMilestoneIds = useDesk((s) => s.claimedMilestoneIds);
   const checkedInDate = useDesk((s) => s.checkedInDate);
   const bonusTradeClaimed = useDesk((s) => s.bonusTradeClaimed);
-  const accrualCents = useDesk((s) => s.accrualCents);
-  const tickAccrual = useDesk((s) => s.tickAccrual);
   const claimScheduledEarning = useDesk((s) => s.claimScheduledEarning);
   const checkIn = useDesk((s) => s.checkIn);
   const claimBonusTrade = useDesk((s) => s.claimBonusTrade);
   const activate = useDesk((s) => s.activate);
   const [bonusOffer, setBonusOffer] = useState<{ amountCents: number } | null>(null);
+  const [collectingEarning, setCollectingEarning] = useState(false);
+  const [justCollected, setJustCollected] = useState(false);
   const [scheduleStatus, setScheduleStatus] = useState<{
     secondsUntil: number;
     label: string;
@@ -78,7 +78,6 @@ function HomePage() {
       setScheduleStatus(null);
       return;
     }
-    tickAccrual();
     let mounted = true;
     const loadSchedule = async () => {
       const result = await getEarningScheduleStatusFn({ data: { ownerKey: profile.email } });
@@ -95,9 +94,8 @@ function HomePage() {
     };
     void loadSchedule();
     const id = window.setInterval(() => {
-      tickAccrual();
       void loadSchedule();
-    }, 5000);
+    }, 2000);
     return () => {
       mounted = false;
       window.clearInterval(id);
@@ -162,15 +160,20 @@ function HomePage() {
     : Math.min(100, Math.round((activeReferralsCount / Math.max(1, refGoalCount)) * 100));
 
   async function handleCollectDaily(debugDays = 0) {
-    if (!scheduleStatus?.ready) {
-      toast.message("Your earning has not been released yet.");
-      return;
-    }
+    if (collectingEarning) return;
+    setCollectingEarning(true);
+    setJustCollected(false);
+
     const res = await claimScheduledEarning(debugDays);
+    setCollectingEarning(false);
+
     if (!res.ok) {
-      toast.error(res.error);
+      toast.message(res.error);
       return;
     }
+
+    setJustCollected(true);
+    window.setTimeout(() => setJustCollected(false), 2200);
     toast.success(
       res.expired
         ? `Credited ${money(res.income)} earning. Cycle completed!`
@@ -279,11 +282,13 @@ function HomePage() {
                 <p className="mt-0.5 text-[11px] text-white/60">{cycleDurationDays}-day cycle duration</p>
               </div>
               <div className="live-metric rounded-2xl p-3.5">
-                <p className="text-xs text-white/70">Accrued Today</p>
-                <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-success">
-                  +{money(accrualCents)}
+                <p className="text-xs text-white/70">Next Earning</p>
+                <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-white">
+                  {scheduleStatus ? formatCountdown(scheduleStatus.secondsUntil) : "--:--:--"}
                 </p>
-                <p className="mt-0.5 text-[11px] text-white/60">Auto-credits on daily collection</p>
+                <p className="mt-0.5 text-[11px] text-white/60">
+                  {scheduleStatus?.ready ? "Released and ready to collect" : scheduleStatus?.label ? `Scheduled for ${timeLabel12(scheduleStatus.payoutTimeWAT)} WAT` : "Waiting for schedule"}
+                </p>
               </div>
             </div>
 
@@ -306,10 +311,40 @@ function HomePage() {
               </div>
               <button
                 type="button"
-                onClick={handleCollectDaily}
-                className="btn-tactile inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-success px-5 text-sm font-semibold text-ink shadow-sm hover:brightness-105"
+                onClick={() => void handleCollectDaily()}
+                disabled={collectingEarning || !scheduleStatus?.ready}
+                className={cn(
+                  "btn-tactile relative inline-flex h-11 min-w-[190px] items-center justify-center gap-2 overflow-hidden rounded-xl px-5 text-sm font-semibold transition-all duration-300",
+                  justCollected
+                    ? "bg-success text-ink shadow-[0_0_28px_rgba(173,255,47,0.45)]"
+                    : scheduleStatus?.ready
+                      ? "bg-success text-ink shadow-[0_0_22px_rgba(173,255,47,0.28)] hover:-translate-y-0.5 hover:brightness-105"
+                      : "cursor-not-allowed bg-white/10 text-white/50",
+                )}
               >
-                <Zap className="size-4" /> Collect Daily Income
+                {justCollected ? (
+                  <>
+                    <span className="absolute inset-0 animate-pulse bg-success/30" />
+                    <span className="relative flex items-center gap-2">
+                      <span className="flex size-5 items-center justify-center rounded-full bg-ink text-success">✓</span>
+                      Credited to Balance
+                    </span>
+                  </>
+                ) : collectingEarning ? (
+                  <>
+                    <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                    Crediting…
+                  </>
+                ) : scheduleStatus?.ready ? (
+                  <>
+                    <Zap className="size-4" /> Collect Earning
+                  </>
+                ) : (
+                  <>
+                    <span className="size-2 rounded-full bg-white/40" />
+                    Available in {formatCountdown(scheduleStatus?.secondsUntil ?? 0)}
+                  </>
+                )}
               </button>
             </div>
           </article>
@@ -720,33 +755,13 @@ function FooterLink({ icon: Icon, title, text, to, onClick }: { icon: typeof Use
   return <button type="button" onClick={onClick} className="group flex w-full items-center gap-3 rounded-2xl p-2 text-left transition-colors hover:bg-surface/70">{body}</button>;
 }
 
-function Clock({ secondsUntil, label, payoutTimeWAT }: { secondsUntil: number; label: string; payoutTimeWAT: string }) {
-  const [seconds, setSeconds] = useState(Math.max(0, secondsUntil));
-  useEffect(() => setSeconds(Math.max(0, secondsUntil)), [secondsUntil]);
-  useEffect(() => {
-    const id = window.setInterval(() => setSeconds((value) => Math.max(0, value - 1)), 1000);
-    return () => window.clearInterval(id);
-  }, []);
-  const hrs = Math.floor(seconds / 3600);
-  const min = Math.floor((seconds % 3600) / 60);
-  const sec = seconds % 60;
-  const parts = [String(hrs).padStart(2, "0"), String(min).padStart(2, "0"), String(sec).padStart(2, "0")];
-  const labels = ["Hrs", "Min", "Sec"];
-  return (
-    <div className="mt-4">
-      <div className="flex gap-6" suppressHydrationWarning>
-        {parts.map((part, index) => (
-          <div key={labels[index]}>
-            <p className="font-mono text-3xl font-semibold tabular-nums sm:text-4xl">{part}</p>
-            <p className="text-xs text-slate">{labels[index]}</p>
-          </div>
-        ))}
-      </div>
-      {label ? <p className="mt-2 text-xs text-slate">Next earning: {label} at {timeLabel12(payoutTimeWAT)} WAT · server synchronized</p> : null}
-    </div>
-  );
+function formatCountdown(totalSeconds: number) {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const hrs = Math.floor(safe / 3600);
+  const min = Math.floor((safe % 3600) / 60);
+  const sec = safe % 60;
+  return String(hrs).padStart(2, "0") + ":" + String(min).padStart(2, "0") + ":" + String(sec).padStart(2, "0");
 }
-
 function timeLabel12(value: string) {
   const [h, m] = value.split(":").map(Number);
   if (!Number.isFinite(h) || !Number.isFinite(m)) return value;
