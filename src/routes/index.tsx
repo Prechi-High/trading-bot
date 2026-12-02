@@ -59,7 +59,8 @@ const DEMO_SERIES: Record<"24H" | "7D" | "30D", { gain: string; balance: string;
 
 function Landing() {
   const levels = useDesk((s) => (s.levels?.length ? s.levels : DEFAULT_LEVELS));
-  const loadLevels = useDesk((s) => s.loadLevels);\n  const level0 = levels.find((level) => level.id === 0);
+  const loadLevels = useDesk((s) => s.loadLevels);
+  const level0 = levels.find((level) => level.id === 0);
   useEffect(() => { void loadLevels(); }, [loadLevels]);
   return (
     <div className="min-h-screen bg-surface text-ink">
