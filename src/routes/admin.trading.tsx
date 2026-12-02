@@ -67,8 +67,6 @@ function TradingAdmin() {
           <button key={id} type="button" onClick={() => setTab(id)} className={tab === id ? "h-11 shrink-0 whitespace-nowrap rounded-xl bg-brand px-4 text-sm font-semibold text-surface" : "h-11 shrink-0 whitespace-nowrap rounded-xl border border-line bg-surface px-4 text-sm font-semibold"}>{label}</button>
         ))}
       </div>
-        </div>
-      </div>
       {tab === "audit" ? (
         <ul className="mt-4 space-y-2 text-sm">
           {audit.length === 0 ? <li className="rounded-2xl border border-line bg-surface p-4 text-slate">No audit events recorded yet.</li> : audit.slice(0, 8).map((row) => (
