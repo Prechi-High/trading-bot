@@ -15,7 +15,8 @@ function UserDetail() {
   const withdrawals = useAdmin((s) => s.withdrawals);
   const adjustBalance = useAdmin((s) => s.adjustBalance);
   const setUserStatus = useAdmin((s) => s.setUserStatus);
-  const setUserVip = useAdmin((s) => s.setUserVip);\n  const levels = useAdmin((s) => s.levels);
+  const setUserVip = useAdmin((s) => s.setUserVip);
+  const levels = useAdmin((s) => s.levels);
   const user = users.find((item) => item.id === id);
   const [amount, setAmount] = useState("100");
   const [open, setOpen] = useState(false);
