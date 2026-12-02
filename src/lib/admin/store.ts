@@ -188,11 +188,11 @@ function seedTasks(): AdminTask[] {
 function seedLevels(): AdminLevel[] {
   return [
     { id: 0, name: "Level 0 · Starter Bonus Plan", tier: "Starter", minCents: 0, maxCents: 1000, rateBps: 250, durationDays: 7, bonusGiftCents: 1000, status: "Active", expiry: "Keep balance", useGlobalEarningSchedule: true },
-    { id: 1, name: "Level 1 · Growth Plan", tier: "Silver", minCents: 2000, maxCents: 10000, rateBps: 320, durationDays: 30, status: "Active", expiry: "Keep balance" },
-    { id: 2, name: "Level 2 · Pro Plan", tier: "Gold", minCents: 10000, maxCents: 30000, rateBps: 420, durationDays: 30, status: "Active", expiry: "Keep balance" },
-    { id: 3, name: "Level 3 · Elite Plan", tier: "VIP", minCents: 30000, maxCents: 100000, rateBps: 550, durationDays: 30, status: "Active", expiry: "Keep balance" },
-    { id: 4, name: "Level 4 · High-Yield Plan", tier: "Elite", minCents: 100000, maxCents: 400000, rateBps: 680, durationDays: 30, status: "Active", expiry: "Keep balance" },
-    { id: 5, name: "Level 5 · Diamond Unlimited", tier: "Platinum", minCents: 400000, maxCents: null, rateBps: 850, durationDays: 30, status: "Active", expiry: "Keep balance" },
+    { id: 1, name: "Level 1 · Growth Plan", tier: "Silver", minCents: 2000, maxCents: 10000, rateBps: 320, durationDays: 30, status: "Active", expiry: "Keep balance", useGlobalEarningSchedule: true },
+    { id: 2, name: "Level 2 · Pro Plan", tier: "Gold", minCents: 10000, maxCents: 30000, rateBps: 420, durationDays: 30, status: "Active", expiry: "Keep balance", useGlobalEarningSchedule: true },
+    { id: 3, name: "Level 3 · Elite Plan", tier: "VIP", minCents: 30000, maxCents: 100000, rateBps: 550, durationDays: 30, status: "Active", expiry: "Keep balance", useGlobalEarningSchedule: true },
+    { id: 4, name: "Level 4 · High-Yield Plan", tier: "Elite", minCents: 100000, maxCents: 400000, rateBps: 680, durationDays: 30, status: "Active", expiry: "Keep balance", useGlobalEarningSchedule: true },
+    { id: 5, name: "Level 5 · Diamond Unlimited", tier: "Platinum", minCents: 400000, maxCents: null, rateBps: 850, durationDays: 30, status: "Active", expiry: "Keep balance", useGlobalEarningSchedule: true },
   ];
 }
 
@@ -524,10 +524,24 @@ export const useAdmin = create<AdminState>()(
               withdrawals: Array.isArray(parsed.withdrawals) ? parsed.withdrawals : [],
               audit: Array.isArray(parsed.audit) ? parsed.audit : [],
               tasks: Array.isArray(parsed.tasks) && parsed.tasks.length > 0 ? parsed.tasks : get().tasks,
-              levels: Array.isArray(parsed.levels) && parsed.levels.length > 0 ? parsed.levels : get().levels,
+              levels: Array.isArray(parsed.levels) && parsed.levels.length > 0 ? parsed.levels.map((level) => ({ ...level, useGlobalEarningSchedule: level.useGlobalEarningSchedule !== false })) : get().levels,
               assignments: parsed.assignments ?? get().assignments,
-              settings: parsed.settings ?? get().settings,
-              savedSettings: parsed.savedSettings ?? get().savedSettings,
+              settings: {
+                ...get().settings,
+                ...(parsed.settings ?? {}),
+                globalEarningSchedule: {
+                  ...get().settings.globalEarningSchedule,
+                  ...((parsed.settings as Partial<PlatformSettings> | undefined)?.globalEarningSchedule ?? {}),
+                },
+              },
+              savedSettings: {
+                ...get().savedSettings,
+                ...(parsed.savedSettings ?? {}),
+                globalEarningSchedule: {
+                  ...get().savedSettings.globalEarningSchedule,
+                  ...((parsed.savedSettings as Partial<PlatformSettings> | undefined)?.globalEarningSchedule ?? {}),
+                },
+              },
               referralConfig:
                 parsed.referralConfig && Array.isArray(parsed.referralConfig.milestones)
                   ? parsed.referralConfig
