@@ -59,7 +59,7 @@ const DEMO_SERIES: Record<"24H" | "7D" | "30D", { gain: string; balance: string;
 
 function Landing() {
   const levels = useDesk((s) => (s.levels?.length ? s.levels : DEFAULT_LEVELS));
-  const loadLevels = useDesk((s) => s.loadLevels);
+  const loadLevels = useDesk((s) => s.loadLevels);\n  const level0 = levels.find((level) => level.id === 0);
   useEffect(() => { void loadLevels(); }, [loadLevels]);
   return (
     <div className="min-h-screen bg-surface text-ink">
@@ -118,7 +118,7 @@ function Landing() {
             Automated Trading Built for Clarity and Scale
           </h1>
           <p className="mt-4 max-w-md text-sm leading-relaxed text-slate sm:text-base">
-            Start with our Level 0 Welcome Bonus or unlock higher yield tiers. Activate a plan, let the bot operate, and track every return in real time.
+            Start with our configured welcome level or unlock higher yield tiers. Activate a plan, let the bot operate, and track every return in real time.
           </p>
           <div className="mt-7 flex flex-col gap-2.5 sm:mt-8 sm:flex-row sm:flex-wrap sm:gap-3">
             <Link
