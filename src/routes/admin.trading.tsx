@@ -9,6 +9,22 @@ export const Route = createFileRoute("/admin/trading")({
   component: TradingAdmin,
 });
 
+
+const TIME_OPTIONS = Array.from({ length: 48 }, (_, index) => {
+  const hour = Math.floor(index / 2);
+  const minute = index % 2 === 0 ? "00" : "30";
+  const value = `${String(hour).padStart(2, "0")}:${minute}`;
+  const hour12 = hour % 12 || 12;
+  const suffix = hour < 12 ? "AM" : "PM";
+  return { value, label: `${hour12}:${minute} ${suffix}` };
+});
+
+function timeLabel(value: string) {
+  const [h, m] = value.split(":").map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return value;
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+}
+
 function TradingAdmin() {
   const levels = useAdmin((s) => s.levels);
   const audit = useAdmin((s) => s.audit);
@@ -20,7 +36,7 @@ function TradingAdmin() {
   const current = levels.find((level) => level.id === selected) ?? levels[0];
   const [draft, setDraft] = useState<AdminLevel>(current);
   const [debugUser, setDebugUser] = useState("");
-  const [tab, setTab] = useState<"levels" | "cycle" | "expiry" | "audit">("levels");
+  const [tab, setTab] = useState<"levels" | "general" | "cycle" | "expiry" | "audit">("levels");
   const settings = useAdmin((state) => state.settings);
   const updateSettings = useAdmin((state) => state.updateSettings);
   const saveSettings = useAdmin((state) => state.saveSettings);
@@ -67,6 +83,7 @@ function TradingAdmin() {
 
         {([
           ["levels", `Levels (${levels.length})`],
+          ["general", "General Settings"],
           ["cycle", "Cycle Settings"],
           ["expiry", "Expiry Rules"],
           ["audit", "Audit History"],
@@ -82,6 +99,7 @@ function TradingAdmin() {
           ))}
         </ul>
       ) : null}
+      {tab === "general" ? <GeneralEarningSettings /> : null}
       {tab === "cycle" ? <div className="mt-4 space-y-4"><p className="rounded-3xl border border-line bg-surface p-4 text-sm text-slate sm:p-5">Trading cycles settle earnings using server time. The configured WAT schedule is authoritative.</p><div className="rounded-3xl border border-amber-300/40 bg-amber-50 p-4"><label className="flex items-center gap-3 text-sm font-semibold"><input type="checkbox" checked={settings.debugMode} onChange={(event) => updateSettings({ debugMode: event.target.checked })} /> Enable Debug Mode</label><p className="mt-1 text-xs text-slate">Testing only. Enable this before using the debug settlement path.</p><button type="button" onClick={() => { saveSettings(); toast.success("Debug mode saved"); }} className="mt-3 h-10 rounded-xl bg-brand px-4 text-sm font-semibold text-surface">Save Debug Setting</button><div className="mt-4 border-t border-amber-300/40 pt-4"><p className="text-sm font-semibold">Debug settlement</p><p className="mt-1 text-xs text-slate">Select a user with an active cycle, then simulate elapsed days without changing the real server clock.</p><select value={debugUser || users[0]?.email || ""} onChange={(event) => setDebugUser(event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm"><option value="">Select user</option>{users.map((user) => <option key={user.email} value={user.email}>{user.name} · {user.email}</option>)}</select><div className="mt-2 flex flex-wrap gap-2">{[1,2,7].map((days) => <button key={days} type="button" disabled={!settings.debugMode || !(debugUser || users[0]?.email)} onClick={async () => { const email = debugUser || users[0]?.email; if (!email) return; let totalIncome = 0; for (let index = 0; index < days; index += 1) { const result = await claimCyclePayoutFn({ data: { ownerKey: email, debugDays: 1 } }); if (!result.ok) { toast.error(result.error); return; } totalIncome += Number(result.income || 0); if (result.expired) break; } await hydrateFromServer(); toast.success(`Simulated ${days} day${days === 1 ? "" : "s"} for ${email}. ${totalIncome / 100} earned.`); }} className="h-10 rounded-xl border border-brand px-3 text-sm font-semibold disabled:opacity-50">+{days} day{days === 1 ? "" : "s"}</button>)}</div></div></div></div> : null}
       {tab === "expiry" ? <p className="mt-4 rounded-3xl border border-line bg-surface p-4 text-sm text-slate sm:p-5">Expiry behavior determines what happens when a plan completes its cycle duration.</p> : null}
       {tab === "levels" ? (
@@ -117,7 +135,8 @@ function TradingAdmin() {
               </label>
               <div className="sm:col-span-2 rounded-2xl border border-line bg-surface p-3.5">
                 <p className="text-xs font-semibold uppercase tracking-wider text-brand">Earning Schedule</p>
-                <p className="mt-0.5 text-xs text-slate">Server time is authoritative. Schedule times use West African Time (WAT), so changing a device clock cannot unlock an earning.</p>
+                <p className="mt-0.5 text-xs text-slate">Choose whether this level follows General Settings or uses its own schedule. All settlement timing is enforced on the server in WAT.</p>
+                <label className="mt-3 flex items-center gap-3 text-sm font-semibold"><input type="checkbox" checked={draft.useGlobalEarningSchedule !== false} onChange={(event) => setDraft({ ...draft, useGlobalEarningSchedule: event.target.checked })} /> Use General Settings for this level</label>
                 <label className="mt-2 block text-sm font-medium">Settlement Mode
                   <select value={draft.earningSchedule?.mode ?? "once_daily"} onChange={(event) => setDraft({ ...draft, earningSchedule: { ...(draft.earningSchedule ?? {}), mode: event.target.value as "once_daily" | "times_per_day" | "unlimited" } })} className="mt-1 h-11 w-full rounded-xl border border-line px-3 text-base sm:text-sm">
                     <option value="once_daily">Once per day</option>
@@ -125,7 +144,7 @@ function TradingAdmin() {
                     <option value="unlimited">Unlimited / interval</option>
                   </select>
                 </label>
-                {(draft.earningSchedule?.mode ?? "once_daily") === "once_daily" ? <label className="mt-2 block text-sm font-medium">Daily settlement time (WAT)<input type="time" value={draft.earningSchedule?.payoutTimeWAT ?? "13:00"} onChange={(event) => setDraft({ ...draft, earningSchedule: { ...(draft.earningSchedule ?? {}), mode: "once_daily", payoutTimeWAT: event.target.value } })} className="mt-1 h-11 w-full rounded-xl border border-line px-3 text-base sm:text-sm" /></label> : null}
+                {(draft.earningSchedule?.mode ?? "once_daily") === "once_daily" ? <label className="mt-2 block text-sm font-medium">Daily settlement time (WAT)<select type="time" value={draft.earningSchedule?.payoutTimeWAT ?? "13:00"} onChange={(event) => setDraft({ ...draft, earningSchedule: { ...(draft.earningSchedule ?? {}), mode: "once_daily", payoutTimeWAT: event.target.value } })} className="mt-1 h-11 w-full rounded-xl border border-line px-3 text-base sm:text-sm">{TIME_OPTIONS.map((time) => <option key={time.value} value={time.value}>{time.label}</option>)}</select></label> : null}
                 {(draft.earningSchedule?.mode ?? "once_daily") === "times_per_day" ? <label className="mt-2 block text-sm font-medium">Settlement times (WAT, comma separated)<input value={(draft.earningSchedule?.payoutTimesWAT ?? ["09:00", "13:00", "18:00"]).join(", ")} onChange={(event) => setDraft({ ...draft, earningSchedule: { ...(draft.earningSchedule ?? {}), mode: "times_per_day", payoutTimesWAT: event.target.value.split(",").map((value) => value.trim()).filter(Boolean) } })} className="mt-1 h-11 w-full rounded-xl border border-line px-3 text-base sm:text-sm" placeholder="09:00, 13:00, 18:00" /></label> : null}
                 {(draft.earningSchedule?.mode ?? "once_daily") === "unlimited" ? <label className="mt-2 block text-sm font-medium">Minimum interval (minutes)<input type="number" min="1" value={draft.earningSchedule?.intervalMinutes ?? 60} onChange={(event) => setDraft({ ...draft, earningSchedule: { ...(draft.earningSchedule ?? {}), mode: "unlimited", intervalMinutes: Math.max(1, Number(event.target.value || 60)) } })} className="mt-1 h-11 w-full rounded-xl border border-line px-3 text-base sm:text-sm" /></label> : null}
               </div>
@@ -164,6 +183,52 @@ function TradingAdmin() {
           </article>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+function GeneralEarningSettings() {
+  const settings = useAdmin((state) => state.settings);
+  const updateSettings = useAdmin((state) => state.updateSettings);
+  const saveSettings = useAdmin((state) => state.saveSettings);
+  const schedule = settings.globalEarningSchedule;
+  const update = (patch: Partial<typeof schedule>) => updateSettings({ globalEarningSchedule: { ...schedule, ...patch } });
+  return (
+    <div className="mt-4 rounded-3xl border border-line bg-surface p-4 sm:p-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div><h2 className="text-lg font-semibold sm:text-xl">General Earning Schedule</h2><p className="mt-1 text-sm text-slate">One server-enforced schedule for all active levels. Levels can opt out and use their own schedule.</p></div>
+        <label className="flex items-center gap-3 text-sm font-semibold"><input type="checkbox" checked={schedule.enabled} onChange={(event) => update({ enabled: event.target.checked })} /> Enable General Schedule</label>
+      </div>
+      {schedule.enabled ? (
+        <div className="mt-5 grid gap-3 sm:grid-cols-2">
+          <label className="text-sm font-medium">Earning Frequency
+            <select value={schedule.frequency} onChange={(event) => update({ frequency: event.target.value as typeof schedule.frequency })} className="mt-1 h-11 w-full rounded-xl border border-line px-3 text-base sm:text-sm">
+              <option value="daily">Every day</option><option value="every_n_days">Every N days</option><option value="weekly">Every week</option>
+            </select>
+          </label>
+          {schedule.frequency === "every_n_days" ? <label className="text-sm font-medium">Every how many days
+            <select value={schedule.intervalDays ?? 2} onChange={(event) => update({ intervalDays: Number(event.target.value) })} className="mt-1 h-11 w-full rounded-xl border border-line px-3 text-base sm:text-sm">
+              {Array.from({ length: 30 }, (_, i) => i + 2).map((day) => <option key={day} value={day}>Every {day} days</option>)}<option value={31}>Custom number...</option>
+            </select>
+          </label> : null}
+          {schedule.frequency === "weekly" ? <label className="text-sm font-medium">Weekday
+            <select value={schedule.weekday ?? 1} onChange={(event) => update({ weekday: Number(event.target.value) })} className="mt-1 h-11 w-full rounded-xl border border-line px-3 text-base sm:text-sm">
+              {["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"].map((day,index) => <option key={day} value={index}>{day}</option>)}
+            </select>
+          </label> : null}
+          <label className="text-sm font-medium">Earning Time (WAT)
+            <select value={schedule.payoutTimeWAT || "13:00"} onChange={(event) => update({ payoutTimeWAT: event.target.value })} className="mt-1 h-11 w-full rounded-xl border border-line px-3 text-base sm:text-sm">
+              {TIME_OPTIONS.map((time) => <option key={time.value} value={time.value}>{time.label}</option>)}
+            </select>
+            <span className="mt-1 block text-xs text-slate">12-hour format: {timeLabel(schedule.payoutTimeWAT || "13:00")} WAT.</span>
+          </label>
+          {schedule.frequency === "every_n_days" && (schedule.intervalDays ?? 2) >= 31 ? <label className="text-sm font-medium">Custom number of days
+            <input type="number" min="1" max="365" value={schedule.intervalDays ?? 31} onChange={(event) => update({ intervalDays: Math.max(1, Math.min(365, Number(event.target.value || 1))) })} className="mt-1 h-11 w-full rounded-xl border border-line px-3 text-base sm:text-sm" />
+          </label> : null}
+          <div className="sm:col-span-2 rounded-2xl border border-brand/20 bg-brand-soft/40 p-3 text-sm"><strong>Applies to:</strong> Every active level whose “Use General Settings” switch is enabled. Any level switched off remains level-based.</div>
+          <div className="sm:col-span-2 flex items-center justify-between gap-3 rounded-2xl border border-line p-3"><span className="text-sm text-slate">Server time: <strong className="text-ink">{timeLabel(schedule.payoutTimeWAT || "13:00")} WAT</strong></span><button type="button" onClick={() => { saveSettings(); toast.success("General earning schedule saved"); }} className="h-10 rounded-xl bg-brand px-4 text-sm font-semibold text-surface">Save General Setting</button></div>
+        </div>
+      ) : <div className="mt-4 rounded-2xl border border-line bg-muted p-4 text-sm text-slate">General schedule is disabled. Every level will use its own level-based earning schedule.</div>}
     </div>
   );
 }
