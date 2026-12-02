@@ -238,7 +238,7 @@ function HomePage() {
       {/* 2. REAL-TIME LIVE ACTIVE TRADE VIEW (OR PAUSED / WELCOME BONUS) */}
       <div className="mt-4">
         {active && activeLevelMeta && cycle ? (
-          <article className="card-surface rounded-3xl border border-success/30 bg-gradient-to-br from-[#5b46f0] to-[#2d1bb8] p-5 text-surface shadow-lg sm:p-6">
+          <article className="card-surface rounded-3xl border border-success/30 bg-gradient-to-br from-ink to-[#0d4050] p-5 text-surface shadow-lg sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/15 pb-4">
               <div className="flex items-center gap-3">
                 <span className="flex size-11 items-center justify-center rounded-2xl bg-white/20 text-surface backdrop-blur-xs">
