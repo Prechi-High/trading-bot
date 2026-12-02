@@ -31,6 +31,7 @@ import {
   type LedgerEntry,
 } from "@/lib/desk/model";
 import { useDesk } from "@/lib/desk/store";
+import { getEarningScheduleStatusFn } from "@/lib/tradebot/storage";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/home")({
@@ -56,6 +57,7 @@ function HomePage() {
   const claimBonusTrade = useDesk((s) => s.claimBonusTrade);
   const activate = useDesk((s) => s.activate);
   const [bonusOffer, setBonusOffer] = useState<{ amountCents: number } | null>(null);
+  const [scheduleStatus, setScheduleStatus] = useState<{ secondsUntil: number; label: string; payoutTimeWAT: string; usingGlobal: boolean } | null>(null);
 
   const first = profile.name.split(" ")[0] || "Trader";
   const active = cycle?.status === "active";
@@ -65,11 +67,33 @@ function HomePage() {
   const level0GiftCents = level0?.bonusGiftCents ?? 1000;
 
   useEffect(() => {
-    if (!active) return;
+    if (!active) {
+      setScheduleStatus(null);
+      return;
+    }
     tickAccrual();
-    const id = window.setInterval(() => tickAccrual(), 2000);
-    return () => window.clearInterval(id);
-  }, [active, tickAccrual]);
+    let mounted = true;
+    const loadSchedule = async () => {
+      const result = await getEarningScheduleStatusFn({ data: { ownerKey: profile.email } });
+      if (mounted && result.ok && result.active) {
+        setScheduleStatus({
+          secondsUntil: result.secondsUntil,
+          label: result.label,
+          payoutTimeWAT: result.payoutTimeWAT,
+          usingGlobal: result.usingGlobal,
+        });
+      }
+    };
+    void loadSchedule();
+    const id = window.setInterval(() => {
+      tickAccrual();
+      void loadSchedule();
+    }, 5000);
+    return () => {
+      mounted = false;
+      window.clearInterval(id);
+    };
+  }, [active, profile.email, tickAccrual]);
 
   const { totalDepositedCents, income24h, income7d, incomeTotal, chartData } = useMemo(() => {
     const now = Date.now();
@@ -507,9 +531,9 @@ function HomePage() {
         <article className="card-surface rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <h2 className="font-semibold">Next Income / Reset</h2>
           <p className="text-xs text-slate sm:text-sm">
-            {active ? "Server-time earning settlement" : "Start a plan to begin daily settlements"}
+            {active ? (scheduleStatus?.usingGlobal ? "General schedule · server time" : "Level schedule · server time") : "Start a plan to begin daily settlements"}
           </p>
-          <Clock />
+          {active && scheduleStatus ? <Clock secondsUntil={scheduleStatus.secondsUntil} label={scheduleStatus.label} payoutTimeWAT={scheduleStatus.payoutTimeWAT} /> : null}
           {active ? (
             <button
               type="button"
@@ -653,23 +677,35 @@ function FooterLink({ icon: Icon, title, text, to, onClick }: { icon: typeof Use
   return <button type="button" onClick={onClick} className="group flex w-full items-center gap-3 rounded-2xl p-2 text-left transition-colors hover:bg-surface/70">{body}</button>;
 }
 
-function Clock() {
-  const [parts, setParts] = useState(["00", "00", "00"]);
+function Clock({ secondsUntil, label, payoutTimeWAT }: { secondsUntil: number; label: string; payoutTimeWAT: string }) {
+  const [seconds, setSeconds] = useState(Math.max(0, secondsUntil));
+  useEffect(() => setSeconds(Math.max(0, secondsUntil)), [secondsUntil]);
   useEffect(() => {
-    const tick = () => setParts(utcCountdown().split(":"));
-    tick();
-    const id = window.setInterval(tick, 1000);
+    const id = window.setInterval(() => setSeconds((value) => Math.max(0, value - 1)), 1000);
     return () => window.clearInterval(id);
   }, []);
+  const hrs = Math.floor(seconds / 3600);
+  const min = Math.floor((seconds % 3600) / 60);
+  const sec = seconds % 60;
+  const parts = [String(hrs).padStart(2, "0"), String(min).padStart(2, "0"), String(sec).padStart(2, "0")];
   const labels = ["Hrs", "Min", "Sec"];
   return (
-    <div className="mt-4 flex gap-6" suppressHydrationWarning>
-      {parts.map((part, index) => (
-        <div key={labels[index]}>
-          <p className="font-mono text-3xl font-semibold tabular-nums sm:text-4xl">{part}</p>
-          <p className="text-xs text-slate">{labels[index]}</p>
-        </div>
-      ))}
+    <div className="mt-4">
+      <div className="flex gap-6" suppressHydrationWarning>
+        {parts.map((part, index) => (
+          <div key={labels[index]}>
+            <p className="font-mono text-3xl font-semibold tabular-nums sm:text-4xl">{part}</p>
+            <p className="text-xs text-slate">{labels[index]}</p>
+          </div>
+        ))}
+      </div>
+      {label ? <p className="mt-2 text-xs text-slate">Next earning: {label} at {timeLabel12(payoutTimeWAT)} WAT · server synchronized</p> : null}
     </div>
   );
+}
+
+function timeLabel12(value: string) {
+  const [h, m] = value.split(":").map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return value;
+  return String(h % 12 || 12) + ":" + String(m).padStart(2, "0") + " " + (h < 12 ? "AM" : "PM");
 }
