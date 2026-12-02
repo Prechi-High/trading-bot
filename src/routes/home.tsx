@@ -65,6 +65,7 @@ function HomePage() {
     ready: boolean;
     releasedAmountCents: number;
   } | null>(null);
+  const [countdownSeconds, setCountdownSeconds] = useState<number | null>(null);
 
   const first = profile.name.split(" ")[0] || "Trader";
   const active = cycle?.status === "active";
@@ -76,29 +77,60 @@ function HomePage() {
   useEffect(() => {
     if (!active) {
       setScheduleStatus(null);
+      setCountdownSeconds(null);
       return;
     }
     let mounted = true;
+    let requestInFlight = false;
+
     const loadSchedule = async () => {
-      const result = await getEarningScheduleStatusFn({ data: { ownerKey: profile.email } });
-      if (mounted && result.ok && result.active) {
-        setScheduleStatus({
-          secondsUntil: result.secondsUntil,
-          label: result.label,
-          payoutTimeWAT: result.payoutTimeWAT,
-          usingGlobal: result.usingGlobal,
-          ready: result.ready,
-          releasedAmountCents: result.releasedAmountCents,
-        });
+      if (requestInFlight) return;
+      requestInFlight = true;
+      try {
+        const result = await getEarningScheduleStatusFn({ data: { ownerKey: profile.email } });
+        if (!mounted) return;
+
+        if (result.ok && result.active) {
+          setScheduleStatus({
+            secondsUntil: result.secondsUntil,
+            label: result.label,
+            payoutTimeWAT: result.payoutTimeWAT,
+            usingGlobal: result.usingGlobal,
+            ready: result.ready,
+            releasedAmountCents: result.releasedAmountCents,
+          });
+          // The server is authoritative for the schedule. The browser only
+          // animates the displayed countdown between background syncs.
+          setCountdownSeconds(result.ready ? 0 : Math.max(0, result.secondsUntil));
+        } else {
+          setScheduleStatus(null);
+          setCountdownSeconds(null);
+        }
+      } finally {
+        requestInFlight = false;
       }
     };
+
     void loadSchedule();
-    const id = window.setInterval(() => {
+
+    // Re-read Supabase frequently so an admin schedule change propagates
+    // without a page refresh.
+    const syncId = window.setInterval(() => {
       void loadSchedule();
     }, 2000);
+
+    // Tick the visible countdown every second independently of the network.
+    const countdownId = window.setInterval(() => {
+      setCountdownSeconds((value) => {
+        if (value === null || value <= 0) return value;
+        return value - 1;
+      });
+    }, 1000);
+
     return () => {
       mounted = false;
-      window.clearInterval(id);
+      window.clearInterval(syncId);
+      window.clearInterval(countdownId);
     };
   }, [active, profile.email]);
 
@@ -284,7 +316,7 @@ function HomePage() {
               <div className="live-metric rounded-2xl p-3.5">
                 <p className="text-xs text-white/70">Next Earning</p>
                 <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-white">
-                  {scheduleStatus ? formatCountdown(scheduleStatus.secondsUntil) : "--:--:--"}
+                  {scheduleStatus ? formatCountdown(countdownSeconds ?? scheduleStatus.secondsUntil) : "--:--:--"}
                 </p>
                 <p className="mt-0.5 text-[11px] text-white/60">
                   {scheduleStatus?.ready ? "Released and ready to collect" : scheduleStatus?.label ? `Scheduled for ${timeLabel12(scheduleStatus.payoutTimeWAT)} WAT` : "Waiting for schedule"}
@@ -342,7 +374,7 @@ function HomePage() {
                 ) : (
                   <>
                     <span className="size-2 rounded-full bg-white/40" />
-                    Available in {formatCountdown(scheduleStatus?.secondsUntil ?? 0)}
+                    Available in {formatCountdown(countdownSeconds ?? scheduleStatus?.secondsUntil ?? 0)}
                   </>
                 )}
               </button>
