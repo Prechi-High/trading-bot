@@ -446,8 +446,6 @@ function formatRelativeTime(iso: string): string {
   });
 }
 
-const VIP_BY_LEVEL = ["Starter", "Silver", "Gold", "VIP", "Elite", "Platinum"] as const;
-
 export const registerAccountFn = createServerFn({ method: "POST" })
   .validator(
     (input: { first: string; last: string; email: string; password: string; referralCode?: string }) =>
@@ -1382,11 +1380,9 @@ export const saveDeskStateFn = createServerFn({ method: "POST" })
         )
       : undefined;
     const paidCycleCents = parsed.cycle && parsed.cycle.level > 0 ? parsed.cycle.amountCents : 0;
-    const activatedLevelCents = paidCycleCents > 0 ? paidCycleCents : (latestPaidActivation?.amountCents ?? 0);
-    const activatedLevelName =
-      parsed.cycle && parsed.cycle.level > 0
-        ? `Level ${parsed.cycle.level}`
-        : latestPaidActivation?.source?.replace(/ started$/i, "");
+    const activatedLevelCents = paidCycleCents > 0 ? paidCycleCents : Math.abs(latestPaidActivation?.amountCents ?? 0);
+    const activatedLevelName = latestPaidActivation?.source?.replace(/ started$/i, "") ||
+      (parsed.cycle && parsed.cycle.level > 0 ? `Level ${parsed.cycle.level}` : undefined);
 
     if ((latestDeposit?.amountCents ?? 0) > 0 || activatedLevelCents > 0) {
       await checkAndRewardReferrerOnDeposit(ownerKey, {
@@ -1620,7 +1616,7 @@ export const loadAdminSnapshotFn = createServerFn({ method: "POST" }).handler(
           ? (adminConfig.levels as Array<{ id?: number; tier?: string }>)
           : [];
         const configuredLevel = configuredLevels.find((level) => level.id === levelIdx);
-        const vip = desk.vipOverride || configuredLevel?.tier || VIP_BY_LEVEL[levelIdx] || "Starter";
+        const vip = desk.vipOverride || configuredLevel?.tier || configuredLevel?.name || "Unassigned";
         const completedTasks = desk.completedTaskIds?.length ?? 0;
         const taskState =
           desk.status === "Blocked"
@@ -1812,10 +1808,6 @@ function applyAdminDeskMutation(
     }
   } else if (data.action === "setVip" && data.vip) {
     desk.vipOverride = data.vip;
-    const vipIdx = VIP_BY_LEVEL.indexOf(data.vip as (typeof VIP_BY_LEVEL)[number]);
-    if (vipIdx >= 0) {
-      desk.unlockedThrough = Math.max(desk.unlockedThrough ?? 0, Math.min(3, vipIdx)) as LevelId;
-    }
   } else if (data.action === "setDepositStatus" && data.ledgerId && data.status) {
     const targetStatus: LedgerEntry["status"] =
       data.status === "Rejected"
