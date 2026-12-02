@@ -68,7 +68,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen bg-paper text-ink">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[228px] flex-col border-r border-line bg-surface px-4 py-5 lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[228px] flex-col border-r border-line bg-white/90 px-4 py-5 backdrop-blur-xl lg:flex">
         <Link to="/home" className="group flex items-center px-1">
           <img
             src="/assets/aistudio/Ally_Invest_Ribbon_Logo__1__6c4a3d16.png"
@@ -121,6 +121,10 @@ export function Shell({ children }: { children: ReactNode }) {
               className="h-9 w-auto object-contain"
             />
           </Link>
+          <div className="status-chip hidden lg:inline-flex">
+            <span className="live-dot" /> AI ENGINE LIVE
+            <span className="font-mono text-[10px] text-slate">WAT</span>
+          </div>
           <div className="relative ml-auto hidden md:block">
             <label className="flex h-11 w-72 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm text-slate transition-all focus-within:border-brand focus-within:ring-3 focus-within:ring-brand/12">
               <Search className="size-4 shrink-0" />
@@ -197,7 +201,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <LogOut className="size-4" />
           </button>
         </header>
-        <main className="overflow-x-hidden px-4 py-4 pb-24 md:px-6 md:py-6 lg:pb-10">{children}</main>
+        <main className="app-main overflow-x-hidden px-4 py-5 pb-24 md:px-6 md:py-7 lg:pb-10">{children}</main>
       </div>
 
       <nav className="pb-safe fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-white/95 backdrop-blur-md lg:hidden">
