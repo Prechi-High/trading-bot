@@ -41,11 +41,11 @@ function AccountPage() {
   return (
     <Shell>
       <p className="text-xs font-semibold tracking-wider text-brand uppercase sm:text-sm">Account</p>
-      <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-4xl">Your Account</h1>
+      <h1 className="page-title font-display font-semibold tracking-tight sm:text-4xl">Your Account</h1>
       <p className="mt-0.5 text-xs text-slate sm:mt-1 sm:text-sm">Manage your profile, wallet, and account settings.</p>
 
       <div className="mt-4 grid gap-3 sm:mt-5 sm:gap-4 xl:grid-cols-[1.2fr_1fr]">
-        <article className="card-surface rounded-3xl border border-line bg-surface p-4 sm:p-5">
+        <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3 sm:gap-4">
               <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-brand-soft text-base font-semibold text-brand sm:size-16 sm:text-lg">{initials}</span>
@@ -73,7 +73,8 @@ function AccountPage() {
             </div>
           </div>
         </article>
-        <article className="card-surface hidden rounded-3xl bg-gradient-to-br from-ink to-[#0d4050] p-6 text-surface lg:block">
+        <article className="card-surface live-panel rounded-[1.65rem] p-6 text-surface lg:block">
+            <span className="live-orb" aria-hidden="true" />
           <h2 className="text-2xl font-semibold">Your Account is Synced</h2>
           <p className="mt-2 max-w-xs text-sm text-white/80">Your profile, balances, active plans, and ledger history are stored directly in your database.</p>
           <Link to="/support" className="btn-tactile mt-5 inline-flex h-10 items-center rounded-full border border-white/30 px-4 text-sm font-semibold hover:bg-white/10">
@@ -83,7 +84,7 @@ function AccountPage() {
       </div>
 
       <div className="mt-3 grid grid-cols-2 gap-2.5 sm:mt-4 sm:gap-4 xl:grid-cols-3">
-        <article className="card-surface rounded-3xl border border-line bg-surface p-3.5 sm:p-5">
+        <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-3.5 sm:p-5">
           <p className="flex items-center gap-1.5 text-xs text-slate sm:text-sm"><Wallet className="size-4 shrink-0 text-brand" /> <span className="truncate">Withdrawable</span></p>
           <p className="mt-1.5 font-mono text-xl font-semibold tabular-nums sm:mt-2 sm:text-3xl">{money(withdrawable)}</p>
           <p className="hidden text-sm text-slate sm:block">Available to withdraw</p>
@@ -91,7 +92,7 @@ function AccountPage() {
             <ArrowUpFromLine className="size-4" /> Withdraw
           </Link>
         </article>
-        <article className="card-surface rounded-3xl border border-line bg-surface p-3.5 sm:p-5">
+        <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-3.5 sm:p-5">
           <p className="flex items-center gap-1.5 text-xs text-slate sm:text-sm"><LayersIcon /> <span className="truncate">Trading Balance</span></p>
           <p className="mt-1.5 font-mono text-xl font-semibold tabular-nums sm:mt-2 sm:text-3xl">{money(trading)}</p>
           <p className="hidden text-sm text-slate sm:block">For trading and plans</p>
@@ -171,7 +172,7 @@ function AccountPage() {
             </>
           )}
         </article>
-        <article className="card-surface rounded-3xl border border-line bg-surface p-4 sm:p-5">
+        <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <h2 className="flex items-center gap-2 font-semibold"><Settings className="size-4 text-brand" /> Wallet & Security</h2>
           <ul className="mt-4 space-y-3 text-sm">
             <li className="flex items-center justify-between gap-3">
@@ -212,7 +213,7 @@ function Meta({ icon: Icon, label, value, good }: { icon: typeof Shield; label: 
 function Action({ to, icon: Icon, title, text }: { to: "/transactions" | "/withdrawal" | "/forgot" | "/support" | "/tasks" | "/admin"; icon: typeof List; title: string; text: string }) {
   return (
     <Link to={to} className="group flex items-center gap-3 rounded-xl px-1 py-3 transition-colors hover:bg-brand-mist/40">
-      <span className="flex size-9 items-center justify-center rounded-xl bg-brand-soft text-brand"><Icon className="size-4" /></span>
+      <span className="flex size-9 items-center justify-center rounded-xl icon-tile"><Icon className="size-4" /></span>
       <span className="min-w-0 flex-1">
         <span className="block font-medium">{title}</span>
         <span className="block text-xs text-slate">{text}</span>
