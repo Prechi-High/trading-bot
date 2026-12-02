@@ -999,6 +999,10 @@ export const getEarningScheduleStatusFn = createServerFn({ method: "POST" })
     const supabase = getSupabaseAdmin();
     if (!supabase) return { ok: false as const, error: "Authoritative schedule service is unavailable." };
 
+    // Keep the read state synchronized with the authoritative Supabase release scheduler.
+    const { error: releaseCheckError } = await supabase.rpc("tradebot_release_due_earnings");
+    if (releaseCheckError) return { ok: false as const, error: releaseCheckError.message };
+
     const [deskRes, adminRes, releaseRes] = await Promise.all([
       supabase.from("tradebot_desk_states").select("data").eq("owner_key", ownerKey).maybeSingle<{ data: unknown }>(),
       supabase.from("tradebot_admin_states").select("data").eq("id", "default").maybeSingle<{ data: unknown }>(),
