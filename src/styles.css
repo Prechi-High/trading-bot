@@ -5,23 +5,23 @@
   --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
-  --color-paper: #f7f7f5;
-  --color-ink: #111111;
+  --color-paper: #ffffff;
+  --color-ink: #001b2e;
   --color-surface: #ffffff;
-  --color-muted: #6f7378;
-  --color-line: #e5e7eb;
-  --color-success: #16803a;
-  --color-warning: #b76e00;
+  --color-muted: #6f7d86;
+  --color-line: #e3eaed;
+  --color-success: #18794e;
+  --color-warning: #a96700;
   --color-danger: #c62828;
-  --color-accent: #5b5ce2;
-  --color-brand: #5646f6;
-  --color-brand-deep: #4636ea;
-  --color-brand-soft: #efeaff;
-  --color-brand-mist: #f4f1ff;
-  --color-slate: #64708a;
+  --color-accent: #0e5965;
+  --color-brand: #c0f779;
+  --color-brand-deep: #9ed34e;
+  --color-brand-soft: #ecfbd1;
+  --color-brand-mist: #f6fbe9;
+  --color-slate: #5d7280;
 
-  --radius-card: 1rem;
-  --radius-control: 0.75rem;
+  --radius-card: 1.125rem;
+  --radius-control: 0.875rem;
 
   --ease-spring: cubic-bezier(0.22, 1.15, 0.36, 1);
   --ease-smooth: cubic-bezier(0.16, 1, 0.3, 1);
@@ -169,4 +169,11 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+
+/* Lemon + navy product language */
+@layer utilities {
+  .bg-brand.text-surface { color: var(--color-ink) !important; }
+  .bg-brand.text-white { color: var(--color-ink) !important; }
 }
