@@ -1,4 +1,4 @@
-export type LevelId = 0 | 1 | 2 | 3 | 4 | 5;
+export type LevelId = number;
 
 export type Level = {
   id: LevelId;
