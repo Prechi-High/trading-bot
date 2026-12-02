@@ -1,9 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, Bot, ChartColumn, Layers, Lock, Shield, Sparkles, UserRound, Zap } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AiSignalEqualizer, InteractiveAreaChart, type ChartDatum } from "@/components/desk/ai-visuals";
 import { FeatureRow, Mark } from "@/components/tradebot/chrome";
 import { cn } from "@/lib/utils";
+import { DEFAULT_LEVELS, rangeLabel, rateLabel } from "@/lib/desk/model";
+import { useDesk } from "@/lib/desk/store";
 
 export const Route = createFileRoute("/")({
   component: Landing,
@@ -11,7 +13,7 @@ export const Route = createFileRoute("/")({
 
 const STEPS = [
   { num: "01", icon: UserRound, title: "Create an Account", text: "Sign up and configure your automated trading desk in seconds." },
-  { num: "02", icon: Layers, title: "Claim or Fund a Level", text: "Start free with Level 0 Welcome Bonus or unlock Levels 1–5." },
+  { num: "02", icon: Layers, title: "Claim or Fund a Level", text: "Start with the welcome bonus or unlock higher trading levels." },
   { num: "03", icon: Bot, title: "Let the Bot Execute", text: "AI-driven cycle automation runs 24/7 with transparent daily yield." },
   { num: "04", icon: Zap, title: "Track & Withdraw", text: "Inspect live returns in your ledger and withdraw effortlessly." },
 ];
@@ -56,6 +58,9 @@ const DEMO_SERIES: Record<"24H" | "7D" | "30D", { gain: string; balance: string;
 };
 
 function Landing() {
+  const levels = useDesk((s) => (s.levels?.length ? s.levels : DEFAULT_LEVELS));
+  const loadLevels = useDesk((s) => s.loadLevels);
+  useEffect(() => { void loadLevels(); }, [loadLevels]);
   return (
     <div className="min-h-screen bg-surface text-ink">
       <header className="sticky top-0 z-30 border-b border-line/70 bg-surface/85 backdrop-blur-md">
@@ -184,7 +189,7 @@ function Landing() {
         <div className="mt-7 grid gap-4 md:grid-cols-3">
           {[
             { icon: Shield, title: "Protected Ledger", text: "Account balances, cycle terms, and payout history are saved per user session." },
-            { icon: ChartColumn, title: "Dynamic Plan Tiers", text: "Levels 0 through 5 scale daily return rates and deposit capacity seamlessly." },
+            { icon: ChartColumn, title: "Dynamic Plan Tiers", text: "Admin-configured levels scale daily return rates and deposit capacity seamlessly." },
             { icon: Sparkles, title: "Milestone Rewards", text: "Invite friends and unlock tiered referral bonuses once they fund an account." },
           ].map((feat) => (
             <article key={feat.title} className="card-surface card-interactive rounded-2xl border border-line bg-surface p-5 sm:p-6">
@@ -204,14 +209,12 @@ function Landing() {
             <p className="text-xs font-semibold tracking-wider text-brand uppercase">Trading Levels</p>
             <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight sm:text-3xl">Plans Inside the Desk</h2>
             <p className="mx-auto mt-2 max-w-lg text-sm text-slate sm:text-base">
-              Begin with the Level 0 starter gift and scale all the way to Diamond Unlimited.
+              Begin with the configured starter level and scale through every level available in the desk.
             </p>
           </div>
           <div className="mt-8 grid gap-4 md:grid-cols-3">
             {[
-              { tier: "Level 0", name: "Starter Bonus", rate: "2.50%", range: "$0 – $10 Gift", note: "Instant AI activation" },
-              { tier: "Level 1", name: "Growth Plan", rate: "3.20%", range: "$20 – $100", note: "Entry tier · 30 days", featured: true },
-              { tier: "Level 5", name: "Diamond Unlimited", rate: "8.50%", range: "$4,000+", note: "Maximum yield tier" },
+              ...levels.map((level, index) => ({ tier: level.name, name: level.tier || level.name, rate: rateLabel(level.rateBps), range: rangeLabel(level), note: `${level.durationDays} day${level.durationDays === 1 ? "" : "s"}`, featured: index === 0 })),
             ].map((plan) => (
               <article
                 key={plan.tier}
@@ -269,6 +272,8 @@ function HeadphonesIcon() {
 }
 
 function PreviewCard() {
+  const levels = useDesk((s) => (s.levels?.length ? s.levels : DEFAULT_LEVELS));
+  const previewLevel = levels.find((level) => level.id === 1) ?? levels[0];
   const [tf, setTf] = useState<"24H" | "7D" | "30D">("7D");
   const current = DEMO_SERIES[tf];
 
@@ -343,7 +348,7 @@ function PreviewCard() {
             </div>
 
             <div className="mt-3 flex items-center justify-between text-xs text-slate">
-              <span>Level 1 · Growth Plan</span>
+              <span>{previewLevel?.name ?? "Configured Trading Level"}</span>
               <span className="font-mono font-medium text-ink tabular-nums">Next reset · 12:34:56</span>
             </div>
           </div>
