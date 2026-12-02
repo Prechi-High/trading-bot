@@ -194,10 +194,13 @@ function HomePage() {
 
   return (
     <Shell>
-      <p className="text-xs font-medium text-slate sm:text-sm" suppressHydrationWarning>
-        {greeting()}, {first}
-      </p>
-      <h1 className="mt-0.5 font-display text-2xl font-semibold tracking-tight sm:mt-1 sm:text-4xl">Your Trading Dashboard</h1>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-xs font-medium text-slate sm:text-sm" suppressHydrationWarning>{greeting()}, {first}</p>
+          <h1 className="page-title mt-2 font-display font-semibold">Your Trading Dashboard</h1>
+        </div>
+        <span className="status-chip"><span className="live-dot" /> LIVE AI MONITOR</span>
+      </div>
       <p className="mt-1 text-xs text-slate sm:text-sm">
         {active && activeLevelMeta
           ? `Your ${activeLevelMeta.name} cycle is running with ${cycle.daysLeft} day${cycle.daysLeft === 1 ? "" : "s"} remaining.`
@@ -205,7 +208,7 @@ function HomePage() {
       </p>
 
       {/* 1. THREE MAIN BALANCES ON TOP */}
-      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+      <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
         <BalanceCard
           to="/withdrawal"
           icon={Wallet}
@@ -238,15 +241,16 @@ function HomePage() {
       {/* 2. REAL-TIME LIVE ACTIVE TRADE VIEW (OR PAUSED / WELCOME BONUS) */}
       <div className="mt-4">
         {active && activeLevelMeta && cycle ? (
-          <article className="card-surface rounded-3xl border border-success/30 bg-gradient-to-br from-ink to-[#0d4050] p-5 text-surface shadow-lg sm:p-6">
+          <article className="card-surface live-panel rounded-[1.65rem] border border-white/10 p-5 text-surface sm:p-6">
+            <span className="live-orb" aria-hidden="true" />
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/15 pb-4">
               <div className="flex items-center gap-3">
                 <span className="flex size-11 items-center justify-center rounded-2xl bg-white/20 text-surface backdrop-blur-xs">
                   <Bot className="size-6 text-white" />
                 </span>
                 <div>
-                  <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold tracking-wider text-white uppercase backdrop-blur-xs">
-                    <AiSignalEqualizer active tone="light" className="h-3" /> Live Execution Active
+                  <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-2.5 py-1 text-[11px] font-semibold tracking-wider text-white uppercase backdrop-blur-xs">
+                    <span className="live-dot" /> <AiSignalEqualizer active tone="light" className="h-3" /> Live Execution Active
                   </span>
                   <h2 className="mt-1 font-display text-xl font-semibold sm:text-2xl">{activeLevelMeta.name}</h2>
                 </div>
@@ -259,22 +263,22 @@ function HomePage() {
             </div>
 
             <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-2xl bg-white/10 p-3.5 backdrop-blur-xs">
+              <div className="live-metric rounded-2xl p-3.5">
                 <p className="text-xs text-white/70">Trade Entry Amount</p>
                 <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-white">{money(cycle.amountCents)}</p>
                 <p className="mt-0.5 text-[11px] text-white/60">Deducted from trading balance</p>
               </div>
-              <div className="rounded-2xl bg-white/10 p-3.5 backdrop-blur-xs">
+              <div className="live-metric rounded-2xl p-3.5">
                 <p className="text-xs text-white/70">Expected Daily Return</p>
                 <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-success">+{money(cycleExpectedDaily)}/day</p>
                 <p className="mt-0.5 text-[11px] text-white/60">Rate: {rateLabel(cycle.rateBps)} daily</p>
               </div>
-              <div className="rounded-2xl bg-white/10 p-3.5 backdrop-blur-xs">
+              <div className="live-metric rounded-2xl p-3.5">
                 <p className="text-xs text-white/70">Total Expected Payout</p>
                 <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-white">{money(cycleTotalExpected)}</p>
                 <p className="mt-0.5 text-[11px] text-white/60">{cycleDurationDays}-day cycle duration</p>
               </div>
-              <div className="rounded-2xl bg-white/10 p-3.5 backdrop-blur-xs">
+              <div className="live-metric rounded-2xl p-3.5">
                 <p className="text-xs text-white/70">Accrued Today</p>
                 <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-success">
                   +{money(accrualCents)}
@@ -312,7 +316,7 @@ function HomePage() {
         ) : !bonusTradeClaimed ? (
           <div className="card-surface animate-fade-up flex flex-col items-start justify-between gap-4 rounded-3xl border border-brand/30 bg-gradient-to-r from-brand-soft via-brand-mist to-brand-soft p-4 sm:flex-row sm:items-center sm:p-5">
             <div className="flex items-center gap-3.5">
-              <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-brand text-surface shadow-sm">
+              <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-brand text-ink shadow-sm">
                 <Gift className="size-6" />
               </div>
               <div>
@@ -339,8 +343,8 @@ function HomePage() {
             </button>
           </div>
         ) : (
-          <article className="card-surface rounded-3xl border border-line bg-surface p-6 text-center shadow-sm">
-            <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-brand-soft text-brand">
+          <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-6 text-center shadow-sm">
+            <span className="mx-auto flex size-12 items-center justify-center rounded-2xl icon-tile">
               <Layers className="size-6" />
             </span>
             <h2 className="mt-3 text-lg font-semibold">No Active Trading Cycle</h2>
@@ -368,14 +372,14 @@ function HomePage() {
       {bonusOffer ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
           <article className="w-full max-w-md rounded-3xl border border-line bg-surface p-5 shadow-2xl sm:p-6">
-            <div className="flex size-12 items-center justify-center rounded-2xl bg-brand-soft text-brand"><Bot className="size-6" /></div>
+            <div className="flex size-12 items-center justify-center rounded-2xl icon-tile"><Bot className="size-6" /></div>
             <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-brand">{level0?.name ?? "Auto Trade"}</p>
             <h2 className="mt-1 text-2xl font-semibold">Use your welcome bonus for automatic trading?</h2>
             <p className="mt-2 text-sm leading-relaxed text-slate">
               You have <span className="font-mono font-semibold text-ink">{money(bonusOffer.amountCents)}</span> in your Trading Balance from the welcome reward for {level0?.name ?? "the starter level"}.
               We can use that amount to start your {level0?.name ?? "starter"} automated trading cycle.
             </p>
-            <div className="mt-4 rounded-2xl bg-brand-mist p-4">
+            <div className="mt-4 rounded-2xl surface-soft p-4">
               <div className="flex justify-between text-sm"><span className="text-slate">Level</span><span className="font-semibold">{level0?.name ?? "Welcome Bonus"}</span></div>
               <div className="mt-2 flex justify-between text-sm"><span className="text-slate">Amount to use</span><span className="font-mono font-semibold">{money(bonusOffer.amountCents)}</span></div>
               <div className="mt-2 flex justify-between text-sm"><span className="text-slate">Daily rate</span><span className="font-mono font-semibold text-success">{rateLabel(levels.find((l) => l.id === 0)?.rateBps ?? 0)}</span></div>
@@ -423,7 +427,7 @@ function HomePage() {
             </div>
           </div>
 
-          <div className="rounded-2xl bg-brand-mist p-3.5 text-ink shadow-xs sm:p-4">
+          <div className="rounded-2xl surface-soft p-3.5 text-ink shadow-xs sm:p-4">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-semibold sm:text-base">Trading Chart</p>
@@ -516,32 +520,32 @@ function HomePage() {
 
       {/* 4. QUICK ACTIONS, SETTLEMENT CLOCK & RECENT ACTIVITY */}
       <div className="mt-3 grid gap-3 sm:mt-4 sm:gap-4 xl:grid-cols-[1fr_1fr_0.9fr]">
-        <article className="card-surface rounded-3xl border border-line bg-surface p-4 sm:p-5">
+        <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <h2 className="font-semibold">Quick Actions</h2>
           <p className="text-xs text-slate sm:text-sm">Manage deposits, withdrawals, and plans.</p>
           <div className="mt-3 grid grid-cols-3 gap-2 sm:mt-4">
             <Link
               to="/deposit"
-              className="btn-tactile flex min-h-18 flex-col items-center justify-center gap-1.5 rounded-2xl bg-brand px-1 text-xs font-semibold whitespace-nowrap text-surface shadow-xs hover:bg-brand-deep sm:h-20 sm:text-sm"
+              className="action-tile btn-tactile flex min-h-18 flex-col items-center justify-center gap-1.5 rounded-2xl bg-brand px-1 text-xs font-semibold whitespace-nowrap text-surface shadow-xs hover:bg-brand-deep sm:h-20 sm:text-sm"
             >
               <ArrowDownToLine className="size-5" /> Deposit
             </Link>
             <Link
               to="/withdrawal"
-              className="btn-tactile flex min-h-18 flex-col items-center justify-center gap-1.5 rounded-2xl border border-line bg-surface px-1 text-xs font-semibold whitespace-nowrap hover:border-brand/40 hover:bg-brand-mist/40 sm:h-20 sm:text-sm"
+              className="action-tile btn-tactile flex min-h-18 flex-col items-center justify-center gap-1.5 rounded-2xl border border-line bg-surface px-1 text-xs font-semibold whitespace-nowrap hover:border-brand/40 hover:bg-brand-mist/40 sm:h-20 sm:text-sm"
             >
               <ArrowUpFromLine className="size-5 text-brand" /> Withdraw
             </Link>
             <Link
               to="/auto-trade"
-              className="btn-tactile flex min-h-18 flex-col items-center justify-center gap-1.5 rounded-2xl border border-line bg-surface px-1 text-xs font-semibold whitespace-nowrap hover:border-brand/40 hover:bg-brand-mist/40 sm:h-20 sm:text-sm"
+              className="action-tile btn-tactile flex min-h-18 flex-col items-center justify-center gap-1.5 rounded-2xl border border-line bg-surface px-1 text-xs font-semibold whitespace-nowrap hover:border-brand/40 hover:bg-brand-mist/40 sm:h-20 sm:text-sm"
             >
               <Layers className="size-5 text-brand" /> Auto Trade
             </Link>
           </div>
         </article>
 
-        <article className="card-surface rounded-3xl border border-line bg-surface p-4 sm:p-5">
+        <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <h2 className="font-semibold">Next Income / Reset</h2>
           <p className="text-xs text-slate sm:text-sm">
             {active ? (scheduleStatus?.usingGlobal ? "General schedule · server time" : "Level schedule · server time") : "Start a plan to begin daily settlements"}
@@ -570,7 +574,7 @@ function HomePage() {
               className={cn(
                 "btn-tactile mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold whitespace-nowrap shadow-xs sm:w-auto",
                 scheduleStatus?.ready
-                  ? "bg-brand text-surface hover:bg-brand-deep"
+                  ? "bg-brand text-ink hover:bg-brand-deep"
                   : "cursor-not-allowed border border-line bg-surface text-slate opacity-70",
               )}
             >
@@ -586,7 +590,7 @@ function HomePage() {
           )}
         </article>
 
-        <article className="card-surface min-w-0 rounded-3xl border border-line bg-surface p-4 sm:p-5">
+        <article className="card-surface surface-panel min-w-0 rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-semibold">Recent Activity</h2>
             <Link to="/transactions" className="shrink-0 text-sm font-semibold whitespace-nowrap text-brand hover:underline">
@@ -605,7 +609,7 @@ function HomePage() {
         </article>
       </div>
 
-      <div className="mt-3 grid gap-2 rounded-3xl bg-brand-mist p-3 sm:mt-4 sm:gap-3 sm:p-4 md:grid-cols-3">
+      <div className="mt-3 grid gap-2 rounded-3xl surface-soft p-3 sm:mt-4 sm:gap-3 sm:p-4 md:grid-cols-3">
         <FooterLink
           icon={CalendarCheck}
           title={checkedInToday ? "Checked In Today" : "Daily Check-In"}
@@ -644,8 +648,8 @@ function BalanceCard({
       className={cn(
       "card-surface card-interactive group flex items-center justify-between gap-3 rounded-[1.5rem] border p-4 sm:p-5",
       label === "Withdrawable Balance"
-        ? "border-brand bg-brand text-ink shadow-[0_12px_32px_rgba(192,247,121,0.22)] sm:p-6"
-        : "border-line bg-surface",
+        ? "metric-highlight sm:p-6"
+        : "border-line bg-white/90",
     )}
     >
       <div className="min-w-0">
@@ -689,7 +693,7 @@ function ActivityRow({ entry }: { entry: LedgerEntry }) {
 
   return (
     <li className="flex min-w-0 items-center gap-3 rounded-xl px-1 py-0.5 transition-colors hover:bg-brand-mist/50">
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand"><Icon className="size-4" /></span>
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-xl icon-tile"><Icon className="size-4" /></span>
       <span className="min-w-0 flex-1">
         <span className="block font-medium">{title}</span>
         <span className="block truncate text-xs text-slate">{entry.source} · {when}</span>
