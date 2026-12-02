@@ -999,12 +999,24 @@ export const getEarningScheduleStatusFn = createServerFn({ method: "POST" })
     const supabase = getSupabaseAdmin();
     if (!supabase) return { ok: false as const, error: "Authoritative schedule service is unavailable." };
 
-    const [deskRes, adminRes] = await Promise.all([
+    const [deskRes, adminRes, releaseRes] = await Promise.all([
       supabase.from("tradebot_desk_states").select("data").eq("owner_key", ownerKey).maybeSingle<{ data: unknown }>(),
-      supabase.from("tradebot_admin_states").select("data, updated_at").eq("id", "default").maybeSingle<{ data: unknown; updated_at: string }>(),
+      supabase.from("tradebot_admin_states").select("data").eq("id", "default").maybeSingle<{ data: unknown }>(),
+      supabase.from("tradebot_earning_releases")
+        .select("id, amount_cents, scheduled_for, released_at")
+        .eq("owner_key", ownerKey)
+        .eq("status", "released")
+        .is("claimed_at", null)
+        .order("scheduled_for", { ascending: true })
+        .limit(1)
+        .maybeSingle<{ id: string; amount_cents: number; scheduled_for: string; released_at: string }>(),
     ]);
+
     if (deskRes.error) return { ok: false as const, error: deskRes.error.message };
     if (adminRes.error) return { ok: false as const, error: adminRes.error.message };
+    if (releaseRes.error && !isMissingTableError(releaseRes.error.code, releaseRes.error.message)) {
+      return { ok: false as const, error: releaseRes.error.message };
+    }
 
     const desk = parseJsonData<StoredDeskData>(deskRes.data?.data);
     const admin = parseJsonData<{
@@ -1029,67 +1041,102 @@ export const getEarningScheduleStatusFn = createServerFn({ method: "POST" })
     const level = (admin?.levels ?? []).find((item) => Number(item.id) === Number(cycle.level));
     const global = admin?.settings?.globalEarningSchedule;
     const useGlobal = global?.enabled === true && level?.useGlobalEarningSchedule !== false;
+    const serverNow = new Date();
+    const watNow = new Date(serverNow.toLocaleString("en-US", { timeZone: "Africa/Lagos" }));
 
-    const watNow = new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Lagos" }));
-    const [hours, minutes] = String(useGlobal ? (global?.payoutTimeWAT ?? "13:00") : (level?.earningSchedule?.payoutTimeWAT ?? "13:00")).split(":").map(Number);
-    const safeHours = Number.isFinite(hours) ? hours : 13;
-    const safeMinutes = Number.isFinite(minutes) ? minutes : 0;
+    if (releaseRes.data) {
+      const payoutTimeWAT = releaseRes.data.scheduled_for
+        ? new Date(releaseRes.data.scheduled_for).toLocaleTimeString("en-US", {
+            timeZone: "Africa/Lagos",
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: false,
+          })
+        : (global?.payoutTimeWAT ?? level?.earningSchedule?.payoutTimeWAT ?? "18:00");
+
+      return {
+        ok: true as const,
+        active: true as const,
+        ready: true as const,
+        releasedAmountCents: Number(releaseRes.data.amount_cents),
+        releaseId: releaseRes.data.id,
+        releasedAt: releaseRes.data.released_at,
+        serverNow: serverNow.toISOString(),
+        watNow: watNow.toISOString(),
+        nextAtWAT: releaseRes.data.scheduled_for,
+        label: "Ready to collect",
+        usingGlobal: useGlobal,
+        payoutTimeWAT,
+        secondsUntil: 0,
+      };
+    }
+
+    const payoutTimeWAT = String(
+      useGlobal ? (global?.payoutTimeWAT ?? "18:00") : (level?.earningSchedule?.payoutTimeWAT ?? "18:00"),
+    );
+    const [hoursRaw, minutesRaw] = payoutTimeWAT.split(":").map(Number);
+    const safeHours = Number.isFinite(hoursRaw) ? Math.max(0, Math.min(23, hoursRaw)) : 18;
+    const safeMinutes = Number.isFinite(minutesRaw) ? Math.max(0, Math.min(59, minutesRaw)) : 0;
 
     const next = new Date(watNow);
     next.setSeconds(0, 0);
     next.setHours(safeHours, safeMinutes, 0, 0);
 
     let label = "Daily";
-    if (useGlobal && global?.frequency === "weekly") {
-      const weekday = Math.max(0, Math.min(6, Number(global.weekday ?? 1)));
-      const delta = (weekday - next.getDay() + 7) % 7;
-      next.setDate(next.getDate() + delta);
-      if (delta === 0 && next.getTime() <= watNow.getTime()) next.setDate(next.getDate() + 7);
-      label = "Weekly";
-    } else if (useGlobal && global?.frequency === "every_n_days") {
+
+    if (useGlobal && global?.frequency === "every_n_days") {
       const interval = Math.max(1, Math.floor(Number(global.intervalDays ?? 2)));
-      const anchor = new Date(adminRes.data?.updated_at ?? watNow.toISOString());
-      const anchorWat = new Date(anchor.toLocaleString("en-US", { timeZone: "Africa/Lagos" }));
-      const daysSince = Math.max(0, Math.floor((watNow.getTime() - anchorWat.getTime()) / 86400000));
+      const anchor = new Date(new Date(cycle.startedAt).toLocaleString("en-US", { timeZone: "Africa/Lagos" }));
+      const anchorDate = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate());
+      const currentDate = new Date(watNow.getFullYear(), watNow.getMonth(), watNow.getDate());
+      const daysSince = Math.max(0, Math.floor((currentDate.getTime() - anchorDate.getTime()) / 86400000));
       const remainder = daysSince % interval;
-      const addDays = remainder === 0 && next.getTime() > watNow.getTime() ? 0 : interval - remainder;
-      next.setDate(next.getDate() + (addDays === 0 ? 0 : addDays));
-      if (next.getTime() <= watNow.getTime()) next.setDate(next.getDate() + interval);
+      if (remainder !== 0 || next.getTime() <= watNow.getTime()) {
+        next.setDate(next.getDate() + (remainder === 0 ? interval : interval - remainder));
+      }
       label = `Every ${interval} days`;
+    } else if (useGlobal && global?.frequency === "weekly") {
+      const configuredIso = Math.max(1, Math.min(7, Number(global.weekday ?? 1)));
+      const currentIso = watNow.getDay() === 0 ? 7 : watNow.getDay();
+      let delta = (configuredIso - currentIso + 7) % 7;
+      if (delta === 0 && next.getTime() <= watNow.getTime()) delta = 7;
+      next.setDate(next.getDate() + delta);
+      label = "Weekly";
     } else if (!useGlobal && level?.earningSchedule?.mode === "times_per_day") {
+      const times = (level.earningSchedule?.payoutTimesWAT ?? [])
+        .map((value) => value.split(":").map(Number))
+        .filter(([h, m]) => Number.isFinite(h) && Number.isFinite(m))
+        .map(([h, m]) => ({ h, m }))
+        .sort((a, b) => a.h * 60 + a.m - (b.h * 60 + b.m));
+      const future = times.find((time) => {
+        const candidate = new Date(watNow);
+        candidate.setSeconds(0, 0);
+        candidate.setHours(time.h, time.m, 0, 0);
+        return candidate.getTime() > watNow.getTime();
+      });
+      if (future) {
+        next.setHours(future.h, future.m, 0, 0);
+      } else if (times[0]) {
+        next.setDate(next.getDate() + 1);
+        next.setHours(times[0].h, times[0].m, 0, 0);
+      }
       label = "Multiple times per day";
     } else if (!useGlobal && level?.earningSchedule?.mode === "unlimited") {
-      label = `Every ${Math.max(1, Number(level.earningSchedule?.intervalMinutes ?? 60))} minutes`;
+      const interval = Math.max(1, Number(level.earningSchedule?.intervalMinutes ?? 60));
+      next.setTime(watNow.getTime() + interval * 60000);
+      label = `Every ${interval} minutes`;
+    } else if (next.getTime() <= watNow.getTime()) {
+      next.setDate(next.getDate() + 1);
     }
 
-    const { data: releaseRow, error: releaseError } = await supabase
-      .from("tradebot_earning_releases")
-      .select("id, amount_cents, scheduled_for, released_at")
-      .eq("owner_key", ownerKey)
-      .eq("status", "released")
-      .is("claimed_at", null)
-      .order("scheduled_for", { ascending: true })
-      .limit(1)
-      .maybeSingle<{
-        id: string;
-        amount_cents: number;
-        scheduled_for: string;
-        released_at: string;
-      }>();
-
-    if (releaseError && !isMissingTableError(releaseError.code, releaseError.message)) {
-      return { ok: false as const, error: releaseError.message };
-    }
-
-    const serverNow = new Date().toISOString();
     return {
       ok: true as const,
       active: true as const,
-      ready: Boolean(releaseRow),
-      releasedAmountCents: releaseRow ? Number(releaseRow.amount_cents) : 0,
-      releaseId: releaseRow?.id ?? null,
-      releasedAt: releaseRow?.released_at ?? null,
-      serverNow,
+      ready: false as const,
+      releasedAmountCents: 0,
+      releaseId: null,
+      releasedAt: null,
+      serverNow: serverNow.toISOString(),
       watNow: watNow.toISOString(),
       nextAtWAT: next.toISOString(),
       label,
