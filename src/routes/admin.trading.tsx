@@ -11,7 +11,8 @@ export const Route = createFileRoute("/admin/trading")({
 function TradingAdmin() {
   const levels = useAdmin((s) => s.levels);
   const audit = useAdmin((s) => s.audit);
-  const saveLevel = useAdmin((s) => s.saveLevel);\n  const createLevel = useAdmin((s) => s.createLevel);
+  const saveLevel = useAdmin((s) => s.saveLevel);
+  const createLevel = useAdmin((s) => s.createLevel);
   const [selected, setSelected] = useState(() => levels[0]?.id ?? 0);
   const current = levels.find((level) => level.id === selected) ?? levels[0];
   const [draft, setDraft] = useState<AdminLevel>(current);
