@@ -144,7 +144,10 @@ function TradingAdmin() {
                     <option value="unlimited">Unlimited / interval</option>
                   </select>
                 </label>
-                {(draft.earningSchedule?.mode ?? "once_daily") === "once_daily" ? <label className="mt-2 block text-sm font-medium">Daily settlement time (WAT)<select value={draft.earningSchedule?.payoutTimeWAT ?? "13:00"} onChange={(event) => setDraft({ ...draft, earningSchedule: { ...(draft.earningSchedule ?? {}), mode: "once_daily", payoutTimeWAT: event.target.value } })} className="mt-1 h-11 w-full rounded-xl border border-line px-3 text-base sm:text-sm">{TIME_OPTIONS.map((time) => <option key={time.value} value={time.value}>{time.label}</option>)}</select></label> : null}
+                {(draft.earningSchedule?.mode ?? "once_daily") === "once_daily" ? <label className="mt-2 block text-sm font-medium">Daily settlement time (WAT)
+  <input type="time" step="60" value={draft.earningSchedule?.payoutTimeWAT ?? "13:00"} onChange={(event) => setDraft({ ...draft, earningSchedule: { ...(draft.earningSchedule ?? {}), mode: "once_daily", payoutTimeWAT: event.target.value } })} className="mt-1 h-11 w-full rounded-xl border border-line px-3 text-base sm:text-sm" />
+  <span className="mt-1 block text-xs text-slate">Enter any minute, for example 07:13 or 19:48 WAT.</span>
+</label> : null}
                 {(draft.earningSchedule?.mode ?? "once_daily") === "times_per_day" ? <label className="mt-2 block text-sm font-medium">Settlement times (WAT, comma separated)<input value={(draft.earningSchedule?.payoutTimesWAT ?? ["09:00", "13:00", "18:00"]).join(", ")} onChange={(event) => setDraft({ ...draft, earningSchedule: { ...(draft.earningSchedule ?? {}), mode: "times_per_day", payoutTimesWAT: event.target.value.split(",").map((value) => value.trim()).filter(Boolean) } })} className="mt-1 h-11 w-full rounded-xl border border-line px-3 text-base sm:text-sm" placeholder="09:00, 13:00, 18:00" /></label> : null}
                 {(draft.earningSchedule?.mode ?? "once_daily") === "unlimited" ? <label className="mt-2 block text-sm font-medium">Minimum interval (minutes)<input type="number" min="1" value={draft.earningSchedule?.intervalMinutes ?? 60} onChange={(event) => setDraft({ ...draft, earningSchedule: { ...(draft.earningSchedule ?? {}), mode: "unlimited", intervalMinutes: Math.max(1, Number(event.target.value || 60)) } })} className="mt-1 h-11 w-full rounded-xl border border-line px-3 text-base sm:text-sm" /></label> : null}
               </div>
@@ -232,10 +235,8 @@ function GeneralEarningSettings() {
             </select>
           </label> : null}
           <label className="text-sm font-medium">Earning Time (WAT)
-            <select value={schedule.payoutTimeWAT || "13:00"} onChange={(event) => update({ payoutTimeWAT: event.target.value })} className="mt-1 h-11 w-full rounded-xl border border-line px-3 text-base sm:text-sm">
-              {TIME_OPTIONS.map((time) => <option key={time.value} value={time.value}>{time.label}</option>)}
-            </select>
-            <span className="mt-1 block text-xs text-slate">12-hour format: {timeLabel(schedule.payoutTimeWAT || "13:00")} WAT.</span>
+            <input type="time" step="60" value={schedule.payoutTimeWAT || "13:00"} onChange={(event) => update({ payoutTimeWAT: event.target.value })} className="mt-1 h-11 w-full rounded-xl border border-line px-3 text-base sm:text-sm" />
+            <span className="mt-1 block text-xs text-slate">Set any exact minute, for example 07:13, 07:18 or 19:42 WAT.</span>
           </label>
           {schedule.frequency === "every_n_days" && (schedule.intervalDays ?? 2) >= 31 ? <label className="text-sm font-medium">Custom number of days
             <input type="number" min="1" max="365" value={schedule.intervalDays ?? 31} onChange={(event) => update({ intervalDays: Math.max(1, Math.min(365, Number(event.target.value || 1))) })} className="mt-1 h-11 w-full rounded-xl border border-line px-3 text-base sm:text-sm" />
