@@ -1,5 +1,12 @@
 export type LevelId = number;
 
+export type EarningSchedule = {
+  mode: "once_daily" | "times_per_day" | "unlimited";
+  payoutTimeWAT?: string;
+  payoutTimesWAT?: string[];
+  intervalMinutes?: number;
+};
+
 export type Level = {
   id: LevelId;
   name: string;
@@ -10,6 +17,7 @@ export type Level = {
   rateBps: number;
   durationDays: number;
   bonusGiftCents?: number;
+  earningSchedule?: EarningSchedule;
   status?: "Active" | "Inactive";
 };
 
