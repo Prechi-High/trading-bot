@@ -15,7 +15,7 @@ function UserDetail() {
   const withdrawals = useAdmin((s) => s.withdrawals);
   const adjustBalance = useAdmin((s) => s.adjustBalance);
   const setUserStatus = useAdmin((s) => s.setUserStatus);
-  const setUserVip = useAdmin((s) => s.setUserVip);
+  const setUserVip = useAdmin((s) => s.setUserVip);\n  const levels = useAdmin((s) => s.levels);
   const user = users.find((item) => item.id === id);
   const [amount, setAmount] = useState("100");
   const [open, setOpen] = useState(false);
@@ -57,7 +57,7 @@ function UserDetail() {
         </div>
         <div className="flex flex-wrap items-center gap-2.5 text-sm sm:gap-3">
           <span className="inline-flex items-center gap-1.5">Status <Pill tone={targetUser.status === "Active" ? "green" : targetUser.status === "Blocked" ? "red" : "slate"}>{targetUser.status}</Pill></span>
-          <span className="inline-flex items-center gap-1.5">VIP <Pill tone="amber">{targetUser.vip}</Pill></span>
+          <span className="inline-flex items-center gap-1.5">Level <Pill tone="amber">{targetUser.vip}</Pill></span>
           <span className="text-xs text-slate sm:text-sm">Joined {targetUser.joined}</span>
           <div className="relative ml-auto sm:ml-0">
             <button type="button" onClick={() => setOpen((value) => !value)} className="h-11 rounded-xl bg-brand px-4 font-semibold text-surface whitespace-nowrap">Actions</button>
@@ -88,7 +88,7 @@ function UserDetail() {
           <p className="mt-0.5 text-2xl font-semibold tabular-nums sm:text-3xl">{money(targetUser.tradingCents)}</p>
           <div className="mt-3 flex flex-col gap-2 sm:flex-row">
             <select value={targetUser.vip} onChange={(event) => setUserVip(targetUser.id, event.target.value as Vip)} className="h-11 rounded-xl border border-line px-3 text-base sm:text-sm">
-              {["Starter", "Silver", "Gold", "VIP", "Elite", "Platinum"].map((item) => <option key={item}>{item}</option>)}
+              {levels.map((level) => <option key={level.id} value={level.tier || level.name}>{level.tier || level.name}</option>)}
             </select>
             <div className="grid grid-cols-2 gap-2 sm:flex">
               <button type="button" onClick={() => move("tradingCents", 1)} className="h-11 rounded-xl bg-brand px-4 text-sm font-semibold text-surface whitespace-nowrap">Add deposit</button>
