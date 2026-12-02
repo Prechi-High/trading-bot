@@ -292,7 +292,7 @@ function HomePage() {
                   toast.error(res.error);
                 } else {
                   setBonusOffer({ amountCents: res.amountCents });
-                  toast.success(`Level 0 Welcome Bonus (${money(res.amountCents)}) added to your Trading Balance.`);
+                  toast.success(`${level0?.name ?? "Welcome Bonus"} (${money(res.amountCents)}) added to your Trading Balance.`);
                 }
               }}
               className="btn-tactile inline-flex h-12 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-brand px-6 text-sm font-semibold text-surface shadow-sm hover:bg-brand-deep sm:w-auto"
@@ -334,8 +334,8 @@ function HomePage() {
             <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-brand">{level0?.name ?? "Auto Trade"}</p>
             <h2 className="mt-1 text-2xl font-semibold">Use your welcome bonus for automatic trading?</h2>
             <p className="mt-2 text-sm leading-relaxed text-slate">
-              You have <span className="font-mono font-semibold text-ink">{money(bonusOffer.amountCents)}</span> in your Trading Balance from the Level 0 welcome reward.
-              We can use that amount to start your Level 0 automated trading cycle.
+              You have <span className="font-mono font-semibold text-ink">{money(bonusOffer.amountCents)}</span> in your Trading Balance from the welcome reward for {level0?.name ?? "the starter level"}.
+              We can use that amount to start your {level0?.name ?? "starter"} automated trading cycle.
             </p>
             <div className="mt-4 rounded-2xl bg-brand-mist p-4">
               <div className="flex justify-between text-sm"><span className="text-slate">Level</span><span className="font-semibold">{level0?.name ?? "Welcome Bonus"}</span></div>
