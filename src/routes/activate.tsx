@@ -66,7 +66,7 @@ function ActivatePage() {
       </div>
 
       <div className="mt-3 grid gap-4 sm:mt-5 xl:grid-cols-[0.7fr_1.2fr_0.8fr]">
-        <article className="card-surface hidden rounded-3xl bg-gradient-to-br from-[#6d5efc] to-[#3b27c8] p-6 text-surface xl:block">
+        <article className="card-surface hidden rounded-3xl bg-gradient-to-br from-ink to-[#0d4050] p-6 text-surface xl:block">
           <Bot className="size-10" />
           <h2 className="mt-8 text-3xl font-semibold">Activate Your Trading Plan</h2>
           <p className="mt-3 text-sm text-white/80">Fund the plan from your trading balance to start your cycle.</p>
