@@ -39,8 +39,8 @@ function TradingAdmin() {
 
   return (
     <div>
-      <p className="text-xs text-slate sm:text-sm">Trading / Trading Levels / VIP</p>
-      <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-4xl">Trading Levels / VIP</h1>
+      <p className="text-xs text-slate sm:text-sm">Trading / Trading Levels</p>
+      <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-4xl">Trading Levels</h1>
       <p className="mt-1 text-sm text-slate">Configure plan deposit ranges, daily rates, and cycle durations.</p>
       <div className="mt-4 flex flex-wrap gap-2">
         <button
@@ -83,7 +83,7 @@ function TradingAdmin() {
             {levels.map((level) => (
               <button key={level.id} type="button" onClick={() => pick(level)} className={level.id === draft.id ? "flex w-full flex-col justify-between gap-1 rounded-2xl border border-brand bg-brand-soft p-3.5 text-left sm:flex-row sm:items-center sm:p-4" : "flex w-full flex-col justify-between gap-1 rounded-2xl border border-line bg-surface p-3.5 text-left sm:flex-row sm:items-center sm:p-4"}>
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-semibold sm:text-base">Level {level.id} · {level.tier}</span>
+                  <span className="block truncate text-sm font-semibold sm:text-base">{level.name}</span>
                   <span className="block truncate text-xs text-slate tabular-nums">{level.minCents == null ? "No min" : `Min $${(level.minCents / 100).toLocaleString()}`} · {level.maxCents == null ? "No max" : `Max $${(level.maxCents / 100).toLocaleString()}`}</span>
                 </span>
                 <span className={level.status === "Active" ? "text-xs font-semibold text-success" : "text-xs font-semibold text-slate"}>{level.status}</span>
@@ -91,8 +91,8 @@ function TradingAdmin() {
             ))}
           </div>
           <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5">
-            <h2 className="text-lg font-semibold sm:text-xl">Level {draft.id} Configuration</h2>
-            <p className="text-sm text-slate">{draft.tier} Tier Plan</p>
+            <h2 className="text-lg font-semibold sm:text-xl">{draft.name} Configuration</h2>
+            <p className="text-sm text-slate">{draft.tier || draft.name}</p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <label className="text-sm font-medium">Plan Name
                 <input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} className="mt-1 h-11 w-full rounded-xl border border-line px-3 text-base sm:text-sm" />
