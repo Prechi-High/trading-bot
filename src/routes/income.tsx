@@ -126,7 +126,7 @@ function IncomePage() {
       </div>
 
       <div className="grid gap-3 sm:gap-4 xl:grid-cols-[1.3fr_1fr_1fr]">
-        <article className="card-surface relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#6d5efc] to-[#3d2ed4] p-4 text-surface sm:p-5">
+        <article className="card-surface relative overflow-hidden rounded-3xl bg-gradient-to-br from-ink to-[#0d4050] p-4 text-surface sm:p-5">
           <div className="flex items-start gap-3 sm:gap-4">
             <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-white/15 sm:size-12">
               <ChartColumn className="size-5 sm:size-6" />
