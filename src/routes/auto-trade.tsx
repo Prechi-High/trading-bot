@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Bot, ChartColumn, Check, ChevronRight, Crown, Gem, Layers, Lock, RefreshCw, Shield, TrendingUp, Wallet, Zap } from "lucide-react";
 import { AiSignalEqualizer } from "@/components/desk/ai-visuals";
 import { Shell } from "@/components/desk/shell";
-import { LEVELS, dailyIncome, money, rangeLabel, rateLabel, type Level } from "@/lib/desk/model";
+import { DEFAULT_LEVELS, dailyIncome, money, rangeLabel, rateLabel, type Level } from "@/lib/desk/model";
 import { useDesk } from "@/lib/desk/store";
 import { cn } from "@/lib/utils";
 
@@ -38,7 +38,7 @@ function AutoTradePage() {
   const unlocked = useDesk((s) => s.unlockedThrough);
   const available = useDesk((s) => s.withdrawableCents);
   const trading = useDesk((s) => s.tradingCents);
-  const levels = useDesk((s) => (s.levels?.length ? s.levels : LEVELS));
+  const levels = useDesk((s) => (s.levels?.length ? s.levels : DEFAULT_LEVELS));
 
   return (
     <Shell>
