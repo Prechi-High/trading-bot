@@ -362,36 +362,15 @@ export const useDesk = create<DeskState>()(
         const currentLevels = state.levels?.length ? state.levels : DEFAULT_LEVELS;
         const level0 = currentLevels.find((l) => l.id === 0) ?? DEFAULT_LEVELS[0];
         const giftCents = level0.bonusGiftCents ?? 1000;
-        const started = new Date();
-        const cycle: Cycle = {
-          id: uid("cyc_starter"),
-          level: 0,
-          amountCents: giftCents,
-          rateBps: level0.rateBps,
-          startedAt: started.toISOString(),
-          endsAt: addDays(started, level0.durationDays).toISOString(),
-          daysLeft: level0.durationDays,
-          status: "active",
-        };
         set({
           bonusTradeClaimed: true,
           tradingCents: state.tradingCents + giftCents,
-          cycle,
           unlockedThrough: Math.max(state.unlockedThrough, 0) as LevelId,
-          accrualCents: 0,
-          accrualAt: Date.now(),
-          ledger: pushLedger(
-            pushLedger(state.ledger, {
-              kind: "income",
-              amountCents: giftCents,
-              source: `Level 0 Welcome Bonus Gift ($${(giftCents / 100).toFixed(2)})`,
-            }),
-            {
-              kind: "activation",
-              amountCents: giftCents,
-              source: `${level0.name} AI Trade Activated`,
-            },
-          ),
+          ledger: pushLedger(state.ledger, {
+            kind: "deposit",
+            amountCents: giftCents,
+            source: `Level 0 Welcome Bonus Gift (${(giftCents / 100).toFixed(2)}) — ready for Auto Trade`,
+          }),
         });
         syncDeskNow(get);
         return { ok: true, amountCents: giftCents };
@@ -428,13 +407,14 @@ export const useDesk = create<DeskState>()(
           status: "active",
         };
         set({
+          tradingCents: state.tradingCents - amountCents,
           cycle,
-          unlockedThrough: Math.min(5, Math.max(state.unlockedThrough, level.id)) as LevelId,
+          unlockedThrough: Math.max(state.unlockedThrough, level.id) as LevelId,
           accrualCents: 0,
           accrualAt: Date.now(),
           ledger: pushLedger(state.ledger, {
             kind: "activation",
-            amountCents,
+            amountCents: -amountCents,
             source: `${level.name} started`,
           }),
         });
@@ -452,7 +432,7 @@ export const useDesk = create<DeskState>()(
         const daysLeft = cycle.daysLeft - 1;
         const expired = daysLeft <= 0;
         const unlocked = (
-          expired ? Math.min(5, Math.max(state.unlockedThrough, cycle.level + 1)) : state.unlockedThrough
+          expired ? Math.max(state.unlockedThrough, cycle.level + 1) : state.unlockedThrough
         ) as LevelId;
         const currentLevels = state.levels?.length ? state.levels : DEFAULT_LEVELS;
         const currentLevel = levelById(cycle.level, currentLevels);
@@ -495,7 +475,7 @@ export const useDesk = create<DeskState>()(
         if (amountCents > 5_000_000) return { ok: false, error: "Maximum single deposit is $50,000." };
         const nextTrading = state.tradingCents + amountCents;
         const task = Math.min(50000, state.depositTaskCents + amountCents);
-        const autoUnlocked = LEVELS.reduce<number>(
+        const currentLevels = get().levels?.length ? get().levels : DEFAULT_LEVELS;\n        const autoUnlocked = currentLevels.reduce<number>(
           (maxLvl, lvl) => (nextTrading >= lvl.minCents ? Math.max(maxLvl, lvl.id) : maxLvl),
           state.unlockedThrough,
         ) as LevelId;
