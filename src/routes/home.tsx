@@ -100,7 +100,7 @@ function HomePage() {
       mounted = false;
       window.clearInterval(id);
     };
-  }, [active, profile.email, tickAccrual]);
+  }, [active, profile.email]);
 
   const { totalDepositedCents, income24h, income7d, incomeTotal, chartData } = useMemo(() => {
     const now = Date.now();
