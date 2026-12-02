@@ -51,7 +51,7 @@ function ActivatePage() {
   return (
     <Shell>
       <Link to="/auto-trade" className="inline-flex items-center py-1 text-sm font-semibold text-brand hover:underline">← Auto Trade Plans</Link>
-      <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight sm:mt-2 sm:text-4xl">Plan Activation</h1>
+      <h1 className="mt-1 page-title font-display font-semibold tracking-tight sm:mt-2 sm:text-4xl">Plan Activation</h1>
       <p className="mt-0.5 text-xs text-slate sm:mt-1 sm:text-sm">Fund your chosen plan and activate automated trading.</p>
 
       <div className="mt-3 grid grid-cols-2 gap-2.5 xl:hidden">
@@ -66,7 +66,8 @@ function ActivatePage() {
       </div>
 
       <div className="mt-3 grid gap-4 sm:mt-5 xl:grid-cols-[0.7fr_1.2fr_0.8fr]">
-        <article className="card-surface hidden rounded-3xl bg-gradient-to-br from-ink to-[#0d4050] p-6 text-surface xl:block">
+        <article className="card-surface live-panel rounded-[1.65rem] p-6 text-surface xl:block">
+            <span className="live-orb" aria-hidden="true" />
           <Bot className="size-10" />
           <h2 className="mt-8 text-3xl font-semibold">Activate Your Trading Plan</h2>
           <p className="mt-3 text-sm text-white/80">Fund the plan from your trading balance to start your cycle.</p>
@@ -77,12 +78,12 @@ function ActivatePage() {
           </ul>
         </article>
 
-        <article className="card-surface rounded-3xl border border-line bg-surface p-4 sm:p-5">
+        <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <h2 className="text-lg font-semibold sm:text-xl">Activate Trading Plan</h2>
           <p className="text-xs text-slate sm:text-sm">Review your plan, enter a funding amount, and confirm.</p>
           <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-line p-3.5 sm:mt-4 sm:p-4">
             <div className="flex min-w-0 items-center gap-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand"><Layers className="size-5" /></span>
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl icon-tile"><Layers className="size-5" /></span>
               <div className="min-w-0">
                 <p className="font-semibold">{level.name}</p>
                 <p className="truncate text-xs text-slate sm:text-sm">{BLURB[level.id] ?? BLURB[0]}</p>
@@ -90,7 +91,7 @@ function ActivatePage() {
             </div>
             <span className="shrink-0 text-xs font-semibold text-brand">Eligible</span>
           </div>
-          <div className="mt-3 grid grid-cols-3 gap-2 rounded-2xl bg-brand-mist p-3 text-center text-xs sm:mt-4 sm:text-sm">
+          <div className="mt-3 grid grid-cols-3 gap-2 rounded-2xl surface-soft p-3 text-center text-xs sm:mt-4 sm:text-sm">
             <p><span className="block font-mono text-base font-semibold tabular-nums text-success sm:text-lg">{rateLabel(level.rateBps)}</span><span className="text-[11px] text-slate sm:text-xs">Daily Rate</span></p>
             <p><span className="block font-mono text-base font-semibold tabular-nums sm:text-lg">{level.durationDays} Days</span><span className="text-[11px] text-slate sm:text-xs">Duration</span></p>
             <p><span className="block font-mono text-base font-semibold tabular-nums sm:text-lg">{rangeLabel(level)}</span><span className="text-[11px] text-slate sm:text-xs">Range</span></p>
@@ -112,7 +113,7 @@ function ActivatePage() {
                 onClick={() => setDollars(String(chip))}
                 className={cn(
                   "btn-tactile min-h-11 rounded-xl border px-3.5 font-mono text-sm font-medium tabular-nums sm:px-4",
-                  dollars === String(chip) ? "border-brand bg-brand-soft text-brand" : "border-line hover:border-brand/40",
+                  dollars === String(chip) ? "border-brand icon-tile" : "border-line hover:border-brand/40",
                 )}
               >
                 ${chip.toLocaleString("en-US")}
@@ -143,7 +144,7 @@ function ActivatePage() {
             <p className="flex items-center gap-2 text-sm text-slate"><Layers className="size-4 text-brand" /> Trading Balance</p>
             <p className="font-mono text-2xl font-semibold tabular-nums">{money(trading)}</p>
           </article>
-          <article className="card-surface rounded-3xl border border-line bg-surface p-4 sm:p-5">
+          <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-4 sm:p-5">
             <h2 className="flex items-center gap-2 font-semibold"><Shield className="size-4 text-brand" /> Plan Activation Rules</h2>
             <ul className="mt-3 space-y-2 text-xs text-slate sm:text-sm">
               {["Amount must be within the plan’s deposit range.", "The cycle starts immediately when you confirm.", "Daily income credits directly to your withdrawable balance."].map((rule) => (
