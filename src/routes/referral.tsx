@@ -126,7 +126,7 @@ function ReferralPage() {
       </p>
 
       <div className="mt-4 grid min-w-0 gap-3 sm:mt-5 sm:gap-4 xl:grid-cols-[1.3fr_1fr_0.8fr]">
-        <article className="card-surface flex min-w-0 flex-col justify-between rounded-3xl bg-gradient-to-br from-[#6a4ff5] to-[#3a22c4] p-4 text-surface sm:p-6">
+        <article className="card-surface flex min-w-0 flex-col justify-between rounded-3xl bg-gradient-to-br from-ink to-[#0d4050] p-4 text-surface sm:p-6">
           <div>
             <span className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider text-white/85 uppercase">
               <Users className="size-3.5" /> Refer & Earn
