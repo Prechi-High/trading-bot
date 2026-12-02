@@ -108,7 +108,7 @@ function TransactionsPage() {
       <p className="mt-0.5 text-xs text-slate sm:mt-1 sm:text-sm">History of your deposits, withdrawals, trading income, and referral rewards.</p>
 
       <div className="mt-4 grid grid-cols-3 gap-2 sm:mt-5 sm:gap-3 lg:grid-cols-[1.2fr_repeat(3,0.7fr)]">
-        <article className="card-surface hidden rounded-3xl bg-gradient-to-br from-[#6d5efc] to-[#3b27c8] p-5 text-surface lg:block">
+        <article className="card-surface hidden rounded-3xl bg-gradient-to-br from-ink to-[#0d4050] p-5 text-surface lg:block">
           <h2 className="text-2xl font-semibold">Your Transaction History</h2>
           <p className="mt-2 text-sm text-white/80">Track all account activity in one place.</p>
         </article>
