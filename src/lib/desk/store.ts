@@ -389,7 +389,8 @@ export const useDesk = create<DeskState>()(
         if (!Number.isFinite(amountCents) || amountCents <= 0) {
           return { ok: false, error: "Enter an amount." };
         }
-        const effectiveMaxCents = level.id === 0 ? Math.max(level.maxCents ?? 0, level.bonusGiftCents ?? 0) : level.maxCents;\n        if (amountCents < level.minCents || (effectiveMaxCents != null && amountCents > effectiveMaxCents)) {
+        const effectiveMaxCents = level.id === 0 ? Math.max(level.maxCents ?? 0, level.bonusGiftCents ?? 0) : level.maxCents;
+        if (amountCents < level.minCents || (effectiveMaxCents != null && amountCents > effectiveMaxCents)) {
           return { ok: false, error: "Amount is outside this plan range." };
         }
         if (amountCents > state.tradingCents) {
@@ -475,7 +476,8 @@ export const useDesk = create<DeskState>()(
         if (amountCents > 5_000_000) return { ok: false, error: "Maximum single deposit is $50,000." };
         const nextTrading = state.tradingCents + amountCents;
         const task = Math.min(50000, state.depositTaskCents + amountCents);
-        const currentLevels = get().levels?.length ? get().levels : DEFAULT_LEVELS;\n        const autoUnlocked = currentLevels.reduce<number>(
+        const currentLevels = get().levels?.length ? get().levels : DEFAULT_LEVELS;
+        const autoUnlocked = currentLevels.reduce<number>(
           (maxLvl, lvl) => (nextTrading >= lvl.minCents ? Math.max(maxLvl, lvl.id) : maxLvl),
           state.unlockedThrough,
         ) as LevelId;
