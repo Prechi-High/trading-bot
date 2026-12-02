@@ -38,7 +38,7 @@ function DepositPage() {
   return (
     <Shell>
       <Link to="/account" className="inline-flex items-center py-1 text-sm font-semibold text-brand hover:underline">← Back to Account</Link>
-      <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight sm:mt-2 sm:text-4xl">Deposit</h1>
+      <h1 className="mt-1 page-title font-display font-semibold tracking-tight sm:mt-2 sm:text-4xl">Deposit</h1>
       <p className="mt-0.5 text-xs text-slate sm:mt-1 sm:text-sm">Fund your trading balance to activate a plan.</p>
 
       <div className="mt-3 grid grid-cols-2 gap-2.5 xl:hidden">
@@ -48,11 +48,12 @@ function DepositPage() {
 
       <div className="mt-3 grid gap-4 sm:mt-5 xl:grid-cols-[1.15fr_0.85fr]">
         <div className="space-y-4">
-          <article className="card-surface hidden rounded-3xl bg-gradient-to-br from-ink to-[#0d4050] p-6 text-surface lg:block">
+          <article className="card-surface live-panel rounded-[1.65rem] p-6 text-surface lg:block">
+            <span className="live-orb" aria-hidden="true" />
             <h2 className="text-3xl font-semibold">Add Funds Securely</h2>
             <p className="mt-2 max-w-sm text-sm text-white/80">Enter an amount to credit your trading balance and unlock higher trading plans.</p>
           </article>
-          <article className="card-surface rounded-3xl border border-line bg-surface p-4 sm:p-5">
+          <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-4 sm:p-5">
             <h2 className="flex items-center gap-2 font-semibold"><Layers className="size-4 text-brand" /> Deposit Details</h2>
             <p className="text-xs text-slate sm:text-sm">Choose a deposit method and enter the amount.</p>
             <p className="mt-4 text-sm font-semibold">Method</p>
@@ -64,14 +65,14 @@ function DepositPage() {
                   onClick={() => setMethod(item)}
                   className={cn(
                     "btn-tactile min-h-11 rounded-2xl border px-2 py-2.5 text-xs font-medium sm:text-sm",
-                    method === item ? "border-brand bg-brand-soft text-brand" : "border-line hover:border-brand/40",
+                    method === item ? "border-brand icon-tile" : "border-line hover:border-brand/40",
                   )}
                 >
                   {item}
                 </button>
               ))}
             </div>
-            <div className="mt-3 rounded-2xl bg-brand-mist p-3.5 sm:mt-4 sm:p-4">
+            <div className="mt-3 rounded-2xl surface-soft p-3.5 sm:mt-4 sm:p-4">
               <p className="text-xs text-slate">Selected Method</p>
               <p className="text-sm font-semibold sm:text-base">{method}</p>
               <p className="text-xs text-success sm:text-sm">Instant balance update · Recorded to ledger</p>
@@ -93,7 +94,7 @@ function DepositPage() {
                   onClick={() => setDollars(String(chip))}
                   className={cn(
                     "btn-tactile min-h-11 rounded-xl border px-4 font-mono text-sm font-medium tabular-nums",
-                    dollars === String(chip) ? "border-brand bg-brand-soft text-brand" : "border-line hover:border-brand/40",
+                    dollars === String(chip) ? "border-brand icon-tile" : "border-line hover:border-brand/40",
                   )}
                 >
                   ${chip}
@@ -118,7 +119,7 @@ function DepositPage() {
             <Stat icon={Wallet} label="Trading Balance" value={money(trading)} note="Current balance" />
             <Stat icon={Layers} label="Total Deposits" value={money(total)} note={`${deposited.length} recorded`} />
           </div>
-          <article className="card-surface rounded-3xl border border-line bg-surface p-4 sm:p-5">
+          <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-4 sm:p-5">
             <div className="flex items-center justify-between">
               <h2 className="flex items-center gap-2 font-semibold"><Clock className="size-4 text-brand" /> Deposit Status</h2>
               <span className={cn("text-xs font-semibold", done ? "text-success" : "text-brand")}>{done ? "Credited" : "Ready"}</span>
@@ -156,7 +157,7 @@ function DepositPage() {
 
 function Stat({ icon: Icon, label, value, note }: { icon: typeof Wallet; label: string; value: string; note: string }) {
   return (
-    <article className="card-surface rounded-3xl border border-line bg-surface p-3.5 sm:p-4">
+    <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-3.5 sm:p-4">
       <p className="flex items-center gap-1.5 text-xs text-slate"><Icon className="size-4 shrink-0 text-brand" /> <span className="truncate">{label}</span></p>
       <p className="mt-1 font-mono text-lg font-semibold tabular-nums sm:text-xl">{value}</p>
       <p className="text-xs text-slate">{note}</p>
