@@ -42,14 +42,15 @@ function WithdrawalPage() {
     return (
       <Shell>
         <button type="button" onClick={() => setStep("form")} className="inline-flex items-center py-1 text-sm font-semibold text-brand hover:underline">← Back to Withdrawal</button>
-        <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight sm:mt-2 sm:text-4xl">Withdrawal Confirmation</h1>
+        <h1 className="mt-1 page-title font-display font-semibold tracking-tight sm:mt-2 sm:text-4xl">Withdrawal Confirmation</h1>
         <p className="mt-0.5 text-xs text-slate sm:mt-1 sm:text-sm">Review your withdrawal request before confirming.</p>
         <div className="mt-4 grid gap-4 sm:mt-5 lg:grid-cols-[0.9fr_1.1fr]">
-          <article className="card-surface hidden rounded-3xl bg-gradient-to-br from-ink to-[#0d4050] p-6 text-surface lg:block">
+          <article className="card-surface live-panel rounded-[1.65rem] p-6 text-surface lg:block">
+            <span className="live-orb" aria-hidden="true" />
             <h2 className="text-3xl font-semibold">Confirm Your Withdrawal</h2>
             <p className="mt-3 text-sm text-white/80">Your withdrawable balance will be updated immediately upon confirmation.</p>
           </article>
-          <article className="card-surface rounded-3xl border border-line bg-surface p-4 sm:p-5">
+          <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-4 sm:p-5">
             <h2 className="font-semibold">Withdrawal Summary</h2>
             <dl className="mt-4 space-y-3 text-sm">
               <div className="flex justify-between"><dt>Withdrawal Amount</dt><dd className="font-mono font-semibold tabular-nums">{money(cents)}</dd></div>
@@ -73,11 +74,12 @@ function WithdrawalPage() {
         <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight sm:mt-2 sm:text-4xl">Withdrawal Detail</h1>
         <p className="mt-0.5 text-xs text-slate sm:mt-1 sm:text-sm">Your withdrawal has been recorded in your ledger.</p>
         <div className="mt-4 grid gap-4 sm:mt-5 lg:grid-cols-[1fr_1fr]">
-          <article className="card-surface rounded-3xl bg-gradient-to-br from-ink to-[#0d4050] p-5 text-surface sm:p-6">
+          <article className="card-surface live-panel rounded-[1.65rem] p-5 text-surface sm:p-6">
+            <span className="live-orb" aria-hidden="true" />
             <h2 className="text-2xl font-semibold sm:text-3xl">Recorded</h2>
             <p className="mt-1.5 text-sm text-white/80">{money(last)} deducted from your withdrawable balance.</p>
           </article>
-          <article className="card-surface rounded-3xl border border-line bg-surface p-4 sm:p-5">
+          <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-4 sm:p-5">
             <p className="text-sm text-slate">Amount</p>
             <p className="font-mono text-3xl font-semibold tabular-nums">{money(last)}</p>
             <dl className="mt-4 space-y-2 text-sm">
@@ -102,11 +104,11 @@ function WithdrawalPage() {
       <p className="mt-0.5 text-xs text-slate sm:mt-1 sm:text-sm">Withdraw available earnings from your withdrawable balance.</p>
 
       <div className="mt-3 grid grid-cols-2 gap-2.5 xl:hidden">
-        <article className="card-surface rounded-3xl border border-line bg-surface p-3.5">
+        <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-3.5">
           <p className="flex items-center gap-1.5 text-xs text-slate"><Wallet className="size-4 shrink-0 text-success" /> Withdrawable</p>
           <p className="mt-1 font-mono text-lg font-semibold tabular-nums">{money(withdrawable)}</p>
         </article>
-        <article className="card-surface rounded-3xl border border-line bg-surface p-3.5">
+        <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-3.5">
           <p className="text-xs text-slate">Total Withdrawn</p>
           <p className="mt-1 font-mono text-lg font-semibold tabular-nums">{money(totalOut)}</p>
           <p className="text-[11px] text-slate">{withdrawn.length} recorded</p>
@@ -115,11 +117,12 @@ function WithdrawalPage() {
 
       <div className="mt-3 grid gap-4 sm:mt-5 xl:grid-cols-[1.15fr_0.85fr]">
         <div className="space-y-4">
-          <article className="card-surface hidden rounded-3xl bg-gradient-to-br from-ink to-[#0d4050] p-6 text-surface lg:block">
+          <article className="card-surface live-panel rounded-[1.65rem] p-6 text-surface lg:block">
+            <span className="live-orb" aria-hidden="true" />
             <h2 className="text-3xl font-semibold">Withdraw Your Earnings</h2>
             <p className="mt-2 max-w-sm text-sm text-white/80">Enter an amount from your withdrawable balance with zero withdrawal fees.</p>
           </article>
-          <article className="card-surface rounded-3xl border border-line bg-surface p-4 sm:p-5">
+          <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-4 sm:p-5">
             <h2 className="font-semibold">Make a Withdrawal</h2>
             <p className="text-xs text-slate sm:text-sm">Enter an amount and confirm.</p>
             <label className="mt-4 block text-sm font-semibold">
@@ -140,7 +143,7 @@ function WithdrawalPage() {
                   onClick={() => setDollars(String(chip))}
                   className={cn(
                     "btn-tactile min-h-11 rounded-xl border px-3.5 font-mono text-sm font-medium tabular-nums sm:px-4",
-                    dollars === String(chip) ? "border-brand bg-brand-soft text-brand" : "border-line hover:border-brand/40",
+                    dollars === String(chip) ? "border-brand icon-tile" : "border-line hover:border-brand/40",
                   )}
                 >
                   ${chip}
@@ -170,11 +173,11 @@ function WithdrawalPage() {
         </div>
         <div className="space-y-4">
           <div className="hidden grid-cols-2 gap-3 xl:grid">
-            <article className="card-surface rounded-3xl border border-line bg-surface p-4">
+            <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-4">
               <p className="flex items-center gap-2 text-xs text-slate"><Wallet className="size-4 text-success" /> Withdrawable Balance</p>
               <p className="mt-1 font-mono text-xl font-semibold tabular-nums">{money(withdrawable)}</p>
             </article>
-            <article className="card-surface rounded-3xl border border-line bg-surface p-4">
+            <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-4">
               <p className="text-xs text-slate">Total Withdrawn</p>
               <p className="mt-1 font-mono text-xl font-semibold tabular-nums">{money(totalOut)}</p>
               <p className="text-xs text-slate">{withdrawn.length} recorded</p>
@@ -189,11 +192,11 @@ function WithdrawalPage() {
             </div>
             <p className="mt-1 text-xs text-slate sm:text-sm">{eligible ? "Your account meets all requirements for withdrawal." : "Activate a trading plan and have at least the minimum withdrawable balance."}</p>
             <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:text-sm">
-              <p className="rounded-2xl bg-brand-mist p-3 font-medium">Minimum <span className="font-mono">{money(MIN_WITHDRAW_CENTS)}</span></p>
-              <p className="rounded-2xl bg-brand-mist p-3 font-medium">{cycle ? "Trading plan active" : "Active plan required"}</p>
+              <p className="rounded-2xl surface-soft p-3 font-medium">Minimum <span className="font-mono">{money(MIN_WITHDRAW_CENTS)}</span></p>
+              <p className="rounded-2xl surface-soft p-3 font-medium">{cycle ? "Trading plan active" : "Active plan required"}</p>
             </div>
           </article>
-          <article className="card-surface rounded-3xl border border-line bg-surface p-4 sm:p-5">
+          <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-4 sm:p-5">
             <h2 className="flex items-center gap-2 font-semibold"><Clock className="size-4 text-brand" /> Latest withdrawal</h2>
             <p className="mt-2 text-xs text-slate sm:text-sm">
               {latestEntry
