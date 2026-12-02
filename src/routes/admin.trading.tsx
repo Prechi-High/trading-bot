@@ -202,15 +202,30 @@ function GeneralEarningSettings() {
       {schedule.enabled ? (
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
           <label className="text-sm font-medium">Earning Frequency
-            <select value={schedule.frequency} onChange={(event) => update({ frequency: event.target.value as typeof schedule.frequency })} className="mt-1 h-11 w-full rounded-xl border border-line px-3 text-base sm:text-sm">
-              <option value="daily">Every day</option><option value="every_n_days">Every N days</option><option value="weekly">Every week</option>
+            <select
+              value={schedule.frequency}
+              onChange={(event) => update({ frequency: event.target.value as typeof schedule.frequency })}
+              className="mt-1 h-11 w-full rounded-xl border border-line px-3 text-base sm:text-sm"
+            >
+              <option value="daily">Every day</option>
+              <option value="every_n_days">Custom term (every N days)</option>
+              <option value="weekly">Every week</option>
             </select>
           </label>
-          {schedule.frequency === "every_n_days" ? <label className="text-sm font-medium">Every how many days
-            <select value={schedule.intervalDays ?? 2} onChange={(event) => update({ intervalDays: Number(event.target.value) })} className="mt-1 h-11 w-full rounded-xl border border-line px-3 text-base sm:text-sm">
-              {Array.from({ length: 30 }, (_, i) => i + 2).map((day) => <option key={day} value={day}>Every {day} days</option>)}<option value={31}>Custom number...</option>
-            </select>
-          </label> : null}
+          {schedule.frequency === "every_n_days" ? (
+            <label className="text-sm font-medium">Custom earning term (days)
+              <input
+                type="number"
+                min="1"
+                max="3650"
+                value={schedule.intervalDays ?? 2}
+                onChange={(event) => update({ intervalDays: Math.max(1, Math.min(3650, Number(event.target.value || 1))) })}
+                className="mt-1 h-11 w-full rounded-xl border border-line bg-surface px-3 text-base sm:text-sm"
+                placeholder="e.g. 2, 5, 10, 30"
+              />
+              <span className="mt-1 block text-xs text-slate">The earning is released once after each custom number of days.</span>
+            </label>
+          ) : null}
           {schedule.frequency === "weekly" ? <label className="text-sm font-medium">Weekday
             <select value={schedule.weekday ?? 1} onChange={(event) => update({ weekday: Number(event.target.value) })} className="mt-1 h-11 w-full rounded-xl border border-line px-3 text-base sm:text-sm">
               {["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"].map((day,index) => <option key={day} value={index}>{day}</option>)}
