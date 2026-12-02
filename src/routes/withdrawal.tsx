@@ -45,7 +45,7 @@ function WithdrawalPage() {
         <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight sm:mt-2 sm:text-4xl">Withdrawal Confirmation</h1>
         <p className="mt-0.5 text-xs text-slate sm:mt-1 sm:text-sm">Review your withdrawal request before confirming.</p>
         <div className="mt-4 grid gap-4 sm:mt-5 lg:grid-cols-[0.9fr_1.1fr]">
-          <article className="card-surface hidden rounded-3xl bg-gradient-to-br from-[#6d5efc] to-[#3b27c8] p-6 text-surface lg:block">
+          <article className="card-surface hidden rounded-3xl bg-gradient-to-br from-ink to-[#0d4050] p-6 text-surface lg:block">
             <h2 className="text-3xl font-semibold">Confirm Your Withdrawal</h2>
             <p className="mt-3 text-sm text-white/80">Your withdrawable balance will be updated immediately upon confirmation.</p>
           </article>
@@ -73,7 +73,7 @@ function WithdrawalPage() {
         <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight sm:mt-2 sm:text-4xl">Withdrawal Detail</h1>
         <p className="mt-0.5 text-xs text-slate sm:mt-1 sm:text-sm">Your withdrawal has been recorded in your ledger.</p>
         <div className="mt-4 grid gap-4 sm:mt-5 lg:grid-cols-[1fr_1fr]">
-          <article className="card-surface rounded-3xl bg-gradient-to-br from-[#6d5efc] to-[#3b27c8] p-5 text-surface sm:p-6">
+          <article className="card-surface rounded-3xl bg-gradient-to-br from-ink to-[#0d4050] p-5 text-surface sm:p-6">
             <h2 className="text-2xl font-semibold sm:text-3xl">Recorded</h2>
             <p className="mt-1.5 text-sm text-white/80">{money(last)} deducted from your withdrawable balance.</p>
           </article>
@@ -115,7 +115,7 @@ function WithdrawalPage() {
 
       <div className="mt-3 grid gap-4 sm:mt-5 xl:grid-cols-[1.15fr_0.85fr]">
         <div className="space-y-4">
-          <article className="card-surface hidden rounded-3xl bg-gradient-to-br from-[#6d5efc] to-[#3b27c8] p-6 text-surface lg:block">
+          <article className="card-surface hidden rounded-3xl bg-gradient-to-br from-ink to-[#0d4050] p-6 text-surface lg:block">
             <h2 className="text-3xl font-semibold">Withdraw Your Earnings</h2>
             <p className="mt-2 max-w-sm text-sm text-white/80">Enter an amount from your withdrawable balance with zero withdrawal fees.</p>
           </article>
