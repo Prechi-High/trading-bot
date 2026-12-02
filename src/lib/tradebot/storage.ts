@@ -1071,7 +1071,7 @@ export const getEarningScheduleStatusFn = createServerFn({ method: "POST" })
       nextAtWAT: next.toISOString(),
       label,
       usingGlobal: useGlobal,
-      payoutTimeWAT: `${String(safeHours).padStart(2, "0")}:${String(safeMinutes).padStart(2, "0")}`,
+      payoutTimeWAT: `${String(safeHours).padStart(2, "0")}:${String(safeMinutes).padStart(2, "0")}`,\n      secondsUntil: Math.max(0, Math.ceil((next.getTime() - watNow.getTime()) / 1000)),
     };
   });
 
