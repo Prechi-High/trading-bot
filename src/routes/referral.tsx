@@ -120,13 +120,14 @@ function ReferralPage() {
 
   return (
     <Shell>
-      <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-4xl">Referral Hub</h1>
+      <h1 className="page-title font-display font-semibold tracking-tight sm:text-4xl">Referral Hub</h1>
       <p className="mt-0.5 text-xs text-slate sm:mt-1 sm:text-sm">
         Invite friends, track active level activations, and unlock progressive milestone rewards.
       </p>
 
       <div className="mt-4 grid min-w-0 gap-3 sm:mt-5 sm:gap-4 xl:grid-cols-[1.3fr_1fr_0.8fr]">
-        <article className="card-surface flex min-w-0 flex-col justify-between rounded-3xl bg-gradient-to-br from-ink to-[#0d4050] p-4 text-surface sm:p-6">
+        <article className="card-surface live-panel rounded-[1.65rem] p-4 text-surface sm:p-6">
+            <span className="live-orb" aria-hidden="true" />
           <div>
             <span className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider text-white/85 uppercase">
               <Users className="size-3.5" /> Refer & Earn
@@ -160,7 +161,7 @@ function ReferralPage() {
           </div>
         </article>
 
-        <article className="card-surface min-w-0 rounded-3xl border border-line bg-surface p-4 sm:p-5">
+        <article className="card-surface surface-panel min-w-0 rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <h2 className="flex items-center gap-2 font-semibold">
             <Link2 className="size-4 shrink-0 text-brand" /> Your Referral Link
           </h2>
@@ -208,9 +209,9 @@ function ReferralPage() {
       </div>
 
       <div className="mt-3 grid min-w-0 gap-3 sm:mt-4 sm:gap-4 xl:grid-cols-[1.05fr_1fr]">
-        <article className="card-surface min-w-0 rounded-3xl border border-line bg-surface p-4 sm:p-6">
+        <article className="card-surface surface-panel min-w-0 rounded-3xl border border-line bg-surface p-4 sm:p-6">
           <div className="flex items-start gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl icon-tile">
               <Target className="size-5" />
             </span>
             <div className="min-w-0 flex-1">
@@ -297,9 +298,9 @@ function ReferralPage() {
                           isClaimed
                             ? "bg-success/12 text-success"
                             : reached
-                              ? "bg-brand text-surface"
+                              ? "bg-brand text-ink"
                               : isNext
-                                ? "bg-brand-soft text-brand"
+                                ? "icon-tile"
                                 : "bg-brand-mist text-slate",
                         )}
                       >
