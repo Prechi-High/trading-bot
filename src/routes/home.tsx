@@ -641,19 +641,24 @@ function BalanceCard({
   return (
     <Link
       to={to}
-      className="card-surface card-interactive group flex items-center justify-between gap-3 rounded-3xl border border-line bg-surface p-4 sm:p-5"
+      className={cn(
+      "card-surface card-interactive group flex items-center justify-between gap-3 rounded-[1.5rem] border p-4 sm:p-5",
+      label === "Withdrawable Balance"
+        ? "border-brand bg-brand text-ink shadow-[0_12px_32px_rgba(192,247,121,0.22)] sm:p-6"
+        : "border-line bg-surface",
+    )}
     >
       <div className="min-w-0">
-        <p className="flex items-center gap-2 text-xs font-semibold text-slate sm:text-sm">
-          <Icon className="size-4 shrink-0 text-brand" />
+        <p className={cn("flex items-center gap-2 text-xs font-semibold sm:text-sm", label === "Withdrawable Balance" ? "text-ink/70" : "text-slate")}>
+          <Icon className={cn("size-4 shrink-0", label === "Withdrawable Balance" ? "text-ink" : "text-brand")} />
           <span className="truncate">{label}</span>
         </p>
-        <p className="mt-1 font-mono text-2xl font-semibold tabular-nums sm:text-3xl">{value}</p>
-        <p className="mt-0.5 truncate text-xs text-slate">{sublabel}</p>
+        <p className="mt-1 font-mono text-2xl font-semibold tabular-nums tracking-tight sm:text-3xl">{value}</p>
+        <p className={cn("mt-0.5 truncate text-xs", label === "Withdrawable Balance" ? "text-ink/60" : "text-slate")}>{sublabel}</p>
       </div>
       <div className="flex shrink-0 flex-col items-end gap-2">
-        <span className={cn("text-xs font-semibold", badgeColor)}>· {badge}</span>
-        <ChevronRight className="size-4 text-slate transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-brand" />
+        <span className={cn("rounded-full px-2 py-1 text-[10px] font-bold uppercase tracking-wider", label === "Withdrawable Balance" ? "bg-white/45 text-ink" : "bg-brand-mist text-brand")}>{badge}</span>
+        <ChevronRight className={cn("size-4 transition-transform duration-200 group-hover:translate-x-0.5", label === "Withdrawable Balance" ? "text-ink/60" : "text-slate")} transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-brand" />
       </div>
     </Link>
   );
