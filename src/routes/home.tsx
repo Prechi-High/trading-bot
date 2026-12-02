@@ -278,7 +278,7 @@ function HomePage() {
                 <Gift className="size-6" />
               </div>
               <div>
-                <h3 className="text-base font-semibold text-brand sm:text-lg">Level 0 Welcome Bonus Available</h3>
+                <h3 className="text-base font-semibold text-brand sm:text-lg">{level0?.name ?? "Welcome Bonus Available"}</h3>
                 <p className="text-xs leading-relaxed text-slate sm:text-sm">
                   Claim your free starter bonus gift ({money(level0GiftCents)}) to activate AI automated trading instantly without any deposit.
                 </p>
@@ -331,14 +331,14 @@ function HomePage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
           <article className="w-full max-w-md rounded-3xl border border-line bg-surface p-5 shadow-2xl sm:p-6">
             <div className="flex size-12 items-center justify-center rounded-2xl bg-brand-soft text-brand"><Bot className="size-6" /></div>
-            <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-brand">Level 0 Auto Trade</p>
+            <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-brand">{level0?.name ?? "Auto Trade"}</p>
             <h2 className="mt-1 text-2xl font-semibold">Use your welcome bonus for automatic trading?</h2>
             <p className="mt-2 text-sm leading-relaxed text-slate">
               You have <span className="font-mono font-semibold text-ink">{money(bonusOffer.amountCents)}</span> in your Trading Balance from the Level 0 welcome reward.
               We can use that amount to start your Level 0 automated trading cycle.
             </p>
             <div className="mt-4 rounded-2xl bg-brand-mist p-4">
-              <div className="flex justify-between text-sm"><span className="text-slate">Level</span><span className="font-semibold">Level 0</span></div>
+              <div className="flex justify-between text-sm"><span className="text-slate">Level</span><span className="font-semibold">{level0?.name ?? "Welcome Bonus"}</span></div>
               <div className="mt-2 flex justify-between text-sm"><span className="text-slate">Amount to use</span><span className="font-mono font-semibold">{money(bonusOffer.amountCents)}</span></div>
               <div className="mt-2 flex justify-between text-sm"><span className="text-slate">Daily rate</span><span className="font-mono font-semibold text-success">{rateLabel(levels.find((l) => l.id === 0)?.rateBps ?? 0)}</span></div>
             </div>
@@ -353,7 +353,7 @@ function HomePage() {
                     return;
                   }
                   setBonusOffer(null);
-                  toast.success("Level 0 automatic trading is now active.");
+                  toast.success(`${level0?.name ?? "Welcome Bonus"} automatic trading is now active.`);
                 }}
                 className="h-11 rounded-xl bg-brand px-4 text-sm font-semibold text-surface"
               >
