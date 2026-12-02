@@ -1616,7 +1616,11 @@ export const loadAdminSnapshotFn = createServerFn({ method: "POST" }).handler(
           buildFreshDeskData(`${acc.first_name} ${acc.last_name}`.trim(), key, acc.created_at);
         const userId = await stableUserId(key);
         const levelIdx = desk.cycle ? desk.cycle.level : 0;
-        const vip = desk.vipOverride || VIP_BY_LEVEL[levelIdx] || "Starter";
+        const configuredLevels = Array.isArray(adminConfig.levels)
+          ? (adminConfig.levels as Array<{ id?: number; tier?: string }>)
+          : [];
+        const configuredLevel = configuredLevels.find((level) => level.id === levelIdx);
+        const vip = desk.vipOverride || configuredLevel?.tier || VIP_BY_LEVEL[levelIdx] || "Starter";
         const completedTasks = desk.completedTaskIds?.length ?? 0;
         const taskState =
           desk.status === "Blocked"
