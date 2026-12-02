@@ -61,7 +61,8 @@ function HomePage() {
   const active = cycle?.status === "active";
   const todayKey = new Date().toISOString().slice(0, 10);
   const checkedInToday = checkedInDate === todayKey;
-  const level0GiftCents = levels.find((l) => l.id === 0)?.bonusGiftCents ?? 1000;
+  const level0 = levels.find((l) => l.id === 0) ?? levels[0];
+  const level0GiftCents = level0?.bonusGiftCents ?? 1000;
 
   useEffect(() => {
     if (!active) return;
