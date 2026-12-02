@@ -57,7 +57,14 @@ function HomePage() {
   const claimBonusTrade = useDesk((s) => s.claimBonusTrade);
   const activate = useDesk((s) => s.activate);
   const [bonusOffer, setBonusOffer] = useState<{ amountCents: number } | null>(null);
-  const [scheduleStatus, setScheduleStatus] = useState<{ secondsUntil: number; label: string; payoutTimeWAT: string; usingGlobal: boolean } | null>(null);
+  const [scheduleStatus, setScheduleStatus] = useState<{
+    secondsUntil: number;
+    label: string;
+    payoutTimeWAT: string;
+    usingGlobal: boolean;
+    ready: boolean;
+    releasedAmountCents: number;
+  } | null>(null);
 
   const first = profile.name.split(" ")[0] || "Trader";
   const active = cycle?.status === "active";
@@ -81,6 +88,8 @@ function HomePage() {
           label: result.label,
           payoutTimeWAT: result.payoutTimeWAT,
           usingGlobal: result.usingGlobal,
+          ready: result.ready,
+          releasedAmountCents: result.releasedAmountCents,
         });
       }
     };
@@ -153,6 +162,10 @@ function HomePage() {
     : Math.min(100, Math.round((activeReferralsCount / Math.max(1, refGoalCount)) * 100));
 
   async function handleCollectDaily(debugDays = 0) {
+    if (!scheduleStatus?.ready) {
+      toast.message("Your earning has not been released yet.");
+      return;
+    }
     const res = await claimScheduledEarning(debugDays);
     if (!res.ok) {
       toast.error(res.error);
@@ -533,14 +546,35 @@ function HomePage() {
           <p className="text-xs text-slate sm:text-sm">
             {active ? (scheduleStatus?.usingGlobal ? "General schedule · server time" : "Level schedule · server time") : "Start a plan to begin daily settlements"}
           </p>
-          {active && scheduleStatus ? <Clock secondsUntil={scheduleStatus.secondsUntil} label={scheduleStatus.label} payoutTimeWAT={scheduleStatus.payoutTimeWAT} /> : null}
+          {active && scheduleStatus ? (
+            scheduleStatus.ready ? (
+              <div className="mt-4 rounded-2xl border border-success/20 bg-success/5 p-3">
+                <p className="text-sm font-semibold text-success">Earning released and ready to collect</p>
+                <p className="mt-1 text-xs text-slate">
+                  {money(scheduleStatus.releasedAmountCents)} is waiting in your released earnings.
+                </p>
+              </div>
+            ) : (
+              <Clock
+                secondsUntil={scheduleStatus.secondsUntil}
+                label={scheduleStatus.label}
+                payoutTimeWAT={scheduleStatus.payoutTimeWAT}
+              />
+            )
+          ) : null}
           {active ? (
             <button
               type="button"
               onClick={handleCollectDaily}
-              className="btn-tactile mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-semibold whitespace-nowrap text-surface shadow-xs hover:bg-brand-deep sm:w-auto"
+              disabled={!scheduleStatus?.ready}
+              className={cn(
+                "btn-tactile mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold whitespace-nowrap shadow-xs sm:w-auto",
+                scheduleStatus?.ready
+                  ? "bg-brand text-surface hover:bg-brand-deep"
+                  : "cursor-not-allowed border border-line bg-surface text-slate opacity-70",
+              )}
             >
-              <Zap className="size-4" /> Collect Daily Income
+              <Zap className="size-4" /> {scheduleStatus?.ready ? "Collect Released Earning" : "Waiting for Release"}
             </button>
           ) : (
             <Link
