@@ -82,6 +82,7 @@ export type AdminLevel = {
   status: "Active" | "Inactive";
   expiry: string;
   bonusGiftCents?: number;
+  earningSchedule?: import("@/lib/desk/model").EarningSchedule;
 };
 
 export type PlatformSettings = {
@@ -90,6 +91,7 @@ export type PlatformSettings = {
   resetTime: string;
   requireReview: boolean;
   announcements: boolean;
+  debugMode: boolean;
 };
 
 type AdminState = {
@@ -144,6 +146,7 @@ const settingsSeed = (): PlatformSettings => ({
   resetTime: "00:00",
   requireReview: true,
   announcements: true,
+  debugMode: false,
 });
 
 function seedTasks(): AdminTask[] {
