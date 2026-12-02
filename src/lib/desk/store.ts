@@ -19,7 +19,7 @@ import {
   type ReferralMilestone,
 } from "./model";
 import { clearAccountSession } from "@/lib/tradebot/accounts";
-import { loadDeskStateFn, loadPublicLevelsFn, saveDeskStateFn } from "@/lib/tradebot/storage";
+import { claimCyclePayoutFn, loadDeskStateFn, loadPublicLevelsFn, saveDeskStateFn } from "@/lib/tradebot/storage";
 
 export type Profile = {
   name: string;
@@ -68,6 +68,7 @@ type DeskState = DeskData & {
   tickAccrual: () => void;
   claimBonusTrade: () => { ok: true; amountCents: number } | { ok: false; error: string };
   activate: (level: LevelId, amountCents: number) => { ok: true } | { ok: false; error: string };
+  claimScheduledEarning: (debugDays?: number) => Promise<{ ok: true; income: number; expired: boolean; daysLeft: number } | { ok: false; error: string }>;
   creditDay: () => { ok: true; income: number; expired: boolean } | { ok: false; error: string };
   endCycle: () => { ok: true } | { ok: false; error: string };
   addFunds: (amountCents: number, source?: string) => { ok: true } | { ok: false; error: string };
@@ -421,6 +422,23 @@ export const useDesk = create<DeskState>()(
         });
         syncDeskNow(get);
         return { ok: true };
+      },
+      claimScheduledEarning: async (debugDays = 0) => {
+        const state = get();
+        if (state.status === "Blocked") return { ok: false, error: "Your account is currently restricted." };
+        const cycle = state.cycle;
+        if (!cycle || cycle.status !== "active") return { ok: false, error: "No active trading cycle is running." };
+        const result = await claimCyclePayoutFn({ data: { ownerKey: state.profile.email, debugDays } });
+        if (!result.ok) return { ok: false, error: result.error };
+        const currentLevel = levelById(cycle.level, state.levels?.length ? state.levels : DEFAULT_LEVELS);
+        set({
+          withdrawableCents: state.withdrawableCents + result.income,
+          accrualCents: 0,
+          accrualAt: Date.now(),
+          cycle: { ...cycle, daysLeft: result.daysLeft, status: result.expired ? "expired" : "active" },
+          ledger: pushLedger(state.ledger, { kind: "income", amountCents: result.income, source: `${currentLevel.name} earning` }),
+        });
+        return { ok: true, income: result.income, expired: result.expired, daysLeft: result.daysLeft };
       },
       creditDay: () => {
         const state = get();
