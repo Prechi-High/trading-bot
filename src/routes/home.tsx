@@ -316,7 +316,11 @@ function HomePage() {
               <div className="live-metric rounded-2xl p-3.5">
                 <p className="text-xs text-white/70">Next Earning</p>
                 <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-white">
-                  {scheduleStatus ? formatCountdown(countdownSeconds ?? scheduleStatus.secondsUntil) : "--:--:--"}
+                  {scheduleStatus?.ready
+                    ? "READY"
+                    : scheduleStatus
+                      ? formatCountdown(countdownSeconds ?? scheduleStatus.secondsUntil)
+                      : "--:--:--"}
                 </p>
                 <p className="mt-0.5 text-[11px] text-white/60">
                   {scheduleStatus?.ready ? "Released and ready to collect" : scheduleStatus?.label ? `Scheduled for ${timeLabel12(scheduleStatus.payoutTimeWAT)} WAT` : "Waiting for schedule"}
