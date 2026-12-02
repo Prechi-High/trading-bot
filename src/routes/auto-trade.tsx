@@ -47,7 +47,7 @@ function AutoTradePage() {
       <p className="mt-0.5 text-xs text-slate sm:mt-1 sm:text-sm">Choose a trading level, fund it, and let our AI automate trades for you.</p>
 
       <div className="mt-4 grid gap-3 sm:mt-5 sm:gap-4 xl:grid-cols-[1.4fr_0.8fr_1fr]">
-        <article className="card-surface hidden rounded-3xl bg-gradient-to-br from-[#6d5efc] to-[#3b27c8] p-6 text-surface xl:block">
+        <article className="card-surface hidden rounded-3xl bg-gradient-to-br from-ink to-[#0d4050] p-6 text-surface xl:block">
           <div className="flex items-center justify-between">
             <div className="flex size-12 items-center justify-center rounded-2xl bg-white/15">
               <Bot className="size-6" />
