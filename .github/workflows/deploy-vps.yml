@@ -27,8 +27,7 @@ jobs:
             cd /var/www/ally-invest
             git fetch origin main
             git reset --hard origin/main
-            rm -rf node_modules
-            npm ci
+                      npm ci
             npm run build
             pm2 restart ally-invest --update-env
           EOF
