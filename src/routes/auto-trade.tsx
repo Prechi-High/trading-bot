@@ -43,11 +43,12 @@ function AutoTradePage() {
   return (
     <Shell>
       <p className="text-xs font-semibold tracking-[0.18em] text-brand uppercase">Auto Trade</p>
-      <h1 className="mt-0.5 font-display text-2xl font-semibold tracking-tight sm:mt-1 sm:text-4xl">Auto Trade Plans</h1>
+      <h1 className="mt-0.5 page-title font-display font-semibold tracking-tight sm:mt-1 sm:text-4xl">Auto Trade Plans</h1>
       <p className="mt-0.5 text-xs text-slate sm:mt-1 sm:text-sm">Choose a trading level, fund it, and let our AI automate trades for you.</p>
 
       <div className="mt-4 grid gap-3 sm:mt-5 sm:gap-4 xl:grid-cols-[1.4fr_0.8fr_1fr]">
-        <article className="card-surface hidden rounded-3xl bg-gradient-to-br from-ink to-[#0d4050] p-6 text-surface xl:block">
+        <article className="card-surface live-panel rounded-[1.65rem] p-6 text-surface xl:block">
+            <span className="live-orb" aria-hidden="true" />
           <div className="flex items-center justify-between">
             <div className="flex size-12 items-center justify-center rounded-2xl bg-white/15">
               <Bot className="size-6" />
@@ -93,13 +94,13 @@ function AutoTradePage() {
             <article
               key={level.id}
               className={cn(
-                "card-surface card-interactive flex flex-col rounded-3xl border bg-surface p-4 sm:p-5",
+                "card-surface plan-card card-interactive flex flex-col rounded-3xl border bg-surface p-4 sm:p-5",
                 state === "active" ? "border-success/60 ring-2 ring-success/10" : "border-line",
               )}
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex gap-2.5">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl icon-tile">
                     <Icon className="size-5" />
                   </span>
                   <div>
@@ -135,7 +136,7 @@ function AutoTradePage() {
         })}
       </div>
 
-      <div className="mt-4 hidden gap-3 rounded-3xl bg-brand-mist p-4 md:grid md:grid-cols-4">
+      <div className="mt-4 hidden gap-3 rounded-3xl surface-soft p-4 md:grid md:grid-cols-4">
         {[
           [Shield, "Secure & Controlled", "Your funds are protected with enterprise-grade security."],
           [Zap, "AI-Powered Trading", "Smart market analysis and automated execution."],
