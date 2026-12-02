@@ -438,6 +438,32 @@ export const useAdmin = create<AdminState>()(
         });
         queueAdminSync(get);
       },
+      createLevel: () => {
+        const currentLevels = get().levels;
+        const nextId = currentLevels.reduce((max, level) => Math.max(max, level.id), -1) + 1;
+        const previous = [...currentLevels].sort((a, b) => b.id - a.id)[0];
+        const level: AdminLevel = {
+          id: nextId,
+          name: `Level ${nextId} · Custom Plan`,
+          tier: `Level ${nextId}`,
+          minCents: previous?.maxCents ?? previous?.minCents ?? 0,
+          maxCents: previous?.maxCents ?? null,
+          rateBps: previous?.rateBps ?? 0,
+          durationDays: previous?.durationDays ?? 30,
+          status: "Active",
+          expiry: previous?.expiry ?? "Keep balance",
+        };
+        set({ levels: [...currentLevels, level] });
+        note(set, get, {
+          userId: "SYSTEM",
+          type: "Admin action",
+          amountCents: null,
+          status: "Completed",
+          note: `Created ${level.name}.`,
+        });
+        queueAdminSync(get);
+        return nextId;
+      },
       updateSettings: (patch) => {
         set({ settings: { ...get().settings, ...patch } });
         queueAdminSync(get);
