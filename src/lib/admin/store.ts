@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { DEFAULT_REFERRAL_MILESTONES, type ReferralMilestone } from "@/lib/desk/model";
+import { DEFAULT_REFERRAL_MILESTONES, type GlobalEarningSchedule, type ReferralMilestone } from "@/lib/desk/model";
 import {
   adminUpdateUserDeskFn,
   loadAdminSnapshotFn,
@@ -83,6 +83,7 @@ export type AdminLevel = {
   expiry: string;
   bonusGiftCents?: number;
   earningSchedule?: import("@/lib/desk/model").EarningSchedule;
+  useGlobalEarningSchedule?: boolean;
 };
 
 export type PlatformSettings = {
@@ -92,6 +93,7 @@ export type PlatformSettings = {
   requireReview: boolean;
   announcements: boolean;
   debugMode: boolean;
+  globalEarningSchedule: GlobalEarningSchedule;
 };
 
 type AdminState = {
@@ -147,6 +149,7 @@ const settingsSeed = (): PlatformSettings => ({
   requireReview: true,
   announcements: true,
   debugMode: false,
+  globalEarningSchedule: { enabled: false, frequency: "daily", intervalDays: 1, weekday: 1, payoutTimeWAT: "13:00" },
 });
 
 function seedTasks(): AdminTask[] {
@@ -184,7 +187,7 @@ function seedTasks(): AdminTask[] {
 
 function seedLevels(): AdminLevel[] {
   return [
-    { id: 0, name: "Level 0 · Starter Bonus Plan", tier: "Starter", minCents: 0, maxCents: 1000, rateBps: 250, durationDays: 7, bonusGiftCents: 1000, status: "Active", expiry: "Keep balance" },
+    { id: 0, name: "Level 0 · Starter Bonus Plan", tier: "Starter", minCents: 0, maxCents: 1000, rateBps: 250, durationDays: 7, bonusGiftCents: 1000, status: "Active", expiry: "Keep balance", useGlobalEarningSchedule: true },
     { id: 1, name: "Level 1 · Growth Plan", tier: "Silver", minCents: 2000, maxCents: 10000, rateBps: 320, durationDays: 30, status: "Active", expiry: "Keep balance" },
     { id: 2, name: "Level 2 · Pro Plan", tier: "Gold", minCents: 10000, maxCents: 30000, rateBps: 420, durationDays: 30, status: "Active", expiry: "Keep balance" },
     { id: 3, name: "Level 3 · Elite Plan", tier: "VIP", minCents: 30000, maxCents: 100000, rateBps: 550, durationDays: 30, status: "Active", expiry: "Keep balance" },
