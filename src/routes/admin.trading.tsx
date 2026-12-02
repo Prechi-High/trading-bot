@@ -17,6 +17,9 @@ function TradingAdmin() {
   const current = levels.find((level) => level.id === selected) ?? levels[0];
   const [draft, setDraft] = useState<AdminLevel>(current);
   const [tab, setTab] = useState<"levels" | "cycle" | "expiry" | "audit">("levels");
+  const settings = useAdmin((state) => state.settings);
+  const updateSettings = useAdmin((state) => state.updateSettings);
+  const saveSettings = useAdmin((state) => state.saveSettings);
 
   function pick(level: AdminLevel) {
     setSelected(level.id);
@@ -75,7 +78,7 @@ function TradingAdmin() {
           ))}
         </ul>
       ) : null}
-      {tab === "cycle" ? <p className="mt-4 rounded-3xl border border-line bg-surface p-4 text-sm text-slate sm:p-5">Trading cycles run for the duration configured on each level and settle daily returns to the user’s withdrawable balance.</p> : null}
+      {tab === "cycle" ? <div className="mt-4 space-y-4"><p className="rounded-3xl border border-line bg-surface p-4 text-sm text-slate sm:p-5">Trading cycles settle earnings using server time. The configured WAT schedule is authoritative.</p><div className="rounded-3xl border border-amber-300/40 bg-amber-50 p-4"><label className="flex items-center gap-3 text-sm font-semibold"><input type="checkbox" checked={settings.debugMode} onChange={(event) => updateSettings({ debugMode: event.target.checked })} /> Enable Debug Mode</label><p className="mt-1 text-xs text-slate">Testing only. Enable this before using the debug settlement path.</p><button type="button" onClick={() => { saveSettings(); toast.success("Debug mode saved"); }} className="mt-3 h-10 rounded-xl bg-brand px-4 text-sm font-semibold text-surface">Save Debug Setting</button></div></div> : null}
       {tab === "expiry" ? <p className="mt-4 rounded-3xl border border-line bg-surface p-4 text-sm text-slate sm:p-5">Expiry behavior determines what happens when a plan completes its cycle duration.</p> : null}
       {tab === "levels" ? (
         <div className="mt-4 grid gap-4 xl:grid-cols-[0.9fr_1.1fr]">
@@ -108,6 +111,20 @@ function TradingAdmin() {
               <label className="text-sm font-medium">Cycle Duration (days)
                 <input value={draft.durationDays} onChange={(event) => setDraft({ ...draft, durationDays: Number(event.target.value || 0) })} inputMode="numeric" className="mt-1 h-11 w-full rounded-xl border border-line px-3 text-base sm:text-sm" />
               </label>
+              <div className="sm:col-span-2 rounded-2xl border border-line bg-surface p-3.5">
+                <p className="text-xs font-semibold uppercase tracking-wider text-brand">Earning Schedule</p>
+                <p className="mt-0.5 text-xs text-slate">Server time is authoritative. Schedule times use West African Time (WAT), so changing a device clock cannot unlock an earning.</p>
+                <label className="mt-2 block text-sm font-medium">Settlement Mode
+                  <select value={draft.earningSchedule?.mode ?? "once_daily"} onChange={(event) => setDraft({ ...draft, earningSchedule: { ...(draft.earningSchedule ?? {}), mode: event.target.value as "once_daily" | "times_per_day" | "unlimited" } })} className="mt-1 h-11 w-full rounded-xl border border-line px-3 text-base sm:text-sm">
+                    <option value="once_daily">Once per day</option>
+                    <option value="times_per_day">Multiple times per day</option>
+                    <option value="unlimited">Unlimited / interval</option>
+                  </select>
+                </label>
+                {(draft.earningSchedule?.mode ?? "once_daily") === "once_daily" ? <label className="mt-2 block text-sm font-medium">Daily settlement time (WAT)<input type="time" value={draft.earningSchedule?.payoutTimeWAT ?? "13:00"} onChange={(event) => setDraft({ ...draft, earningSchedule: { ...(draft.earningSchedule ?? {}), mode: "once_daily", payoutTimeWAT: event.target.value } })} className="mt-1 h-11 w-full rounded-xl border border-line px-3 text-base sm:text-sm" /></label> : null}
+                {(draft.earningSchedule?.mode ?? "once_daily") === "times_per_day" ? <label className="mt-2 block text-sm font-medium">Settlement times (WAT, comma separated)<input value={(draft.earningSchedule?.payoutTimesWAT ?? ["09:00", "13:00", "18:00"]).join(", ")} onChange={(event) => setDraft({ ...draft, earningSchedule: { ...(draft.earningSchedule ?? {}), mode: "times_per_day", payoutTimesWAT: event.target.value.split(",").map((value) => value.trim()).filter(Boolean) } })} className="mt-1 h-11 w-full rounded-xl border border-line px-3 text-base sm:text-sm" placeholder="09:00, 13:00, 18:00" /></label> : null}
+                {(draft.earningSchedule?.mode ?? "once_daily") === "unlimited" ? <label className="mt-2 block text-sm font-medium">Minimum interval (minutes)<input type="number" min="1" value={draft.earningSchedule?.intervalMinutes ?? 60} onChange={(event) => setDraft({ ...draft, earningSchedule: { ...(draft.earningSchedule ?? {}), mode: "unlimited", intervalMinutes: Math.max(1, Number(event.target.value || 60)) } })} className="mt-1 h-11 w-full rounded-xl border border-line px-3 text-base sm:text-sm" /></label> : null}
+              </div>
               {draft.id === 0 ? (
                 <div className="sm:col-span-2 rounded-2xl border border-brand/30 bg-brand-soft/50 p-3.5">
                   <p className="text-xs font-semibold text-brand uppercase tracking-wider">Level 0 Welcome Bonus Settings</p>
