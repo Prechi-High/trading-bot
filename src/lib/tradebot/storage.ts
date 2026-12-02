@@ -1046,7 +1046,29 @@ export const getEarningScheduleStatusFn = createServerFn({ method: "POST" })
     const global = admin?.settings?.globalEarningSchedule;
     const useGlobal = global?.enabled === true && level?.useGlobalEarningSchedule !== false;
     const serverNow = new Date();
-    const watNow = new Date(serverNow.toLocaleString("en-US", { timeZone: "Africa/Lagos" }));
+
+    // Build the WAT calendar from the authoritative server clock without
+    // reparsing a localized string in the server's own timezone. The previous
+    // approach could shift the calendar by an hour and produce an incorrect
+    // next-release target. Lagos is UTC+1 with no DST.
+    const watParts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Africa/Lagos",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(serverNow);
+    const watPart = (type: string) => Number(watParts.find((part) => part.type === type)?.value ?? 0);
+    const watYear = watPart("year");
+    const watMonth = watPart("month");
+    const watDay = watPart("day");
+    const watHour = watPart("hour");
+    const watMinute = watPart("minute");
+    const watSecond = watPart("second");
+    const watNow = new Date(Date.UTC(watYear, watMonth - 1, watDay, watHour, watMinute, watSecond));
 
     if (releaseRes.data) {
       const payoutTimeWAT = releaseRes.data.scheduled_for
