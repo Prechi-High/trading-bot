@@ -1062,10 +1062,33 @@ export const getEarningScheduleStatusFn = createServerFn({ method: "POST" })
       label = `Every ${Math.max(1, Number(level.earningSchedule?.intervalMinutes ?? 60))} minutes`;
     }
 
+    const { data: releaseRow, error: releaseError } = await supabase
+      .from("tradebot_earning_releases")
+      .select("id, amount_cents, scheduled_for, released_at")
+      .eq("owner_key", ownerKey)
+      .eq("status", "released")
+      .is("claimed_at", null)
+      .order("scheduled_for", { ascending: true })
+      .limit(1)
+      .maybeSingle<{
+        id: string;
+        amount_cents: number;
+        scheduled_for: string;
+        released_at: string;
+      }>();
+
+    if (releaseError && !isMissingTableError(releaseError.code, releaseError.message)) {
+      return { ok: false as const, error: releaseError.message };
+    }
+
     const serverNow = new Date().toISOString();
     return {
       ok: true as const,
       active: true as const,
+      ready: Boolean(releaseRow),
+      releasedAmountCents: releaseRow ? Number(releaseRow.amount_cents) : 0,
+      releaseId: releaseRow?.id ?? null,
+      releasedAt: releaseRow?.released_at ?? null,
       serverNow,
       watNow: watNow.toISOString(),
       nextAtWAT: next.toISOString(),
@@ -1081,78 +1104,42 @@ export const claimCyclePayoutFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const ownerKey = data.ownerKey.trim().toLowerCase();
     if (!ownerKey) return { ok: false as const, error: "Account email is required." };
+
     const { getSupabaseAdmin } = await import("@/lib/supabase.server");
     const supabase = getSupabaseAdmin();
-    if (!supabase) return { ok: false as const, error: "Authoritative settlement service is unavailable." };
-
-    const [deskRes, adminRes] = await Promise.all([
-      supabase.from("tradebot_desk_states").select("data").eq("owner_key", ownerKey).maybeSingle<{ data: unknown }>(),
-      supabase.from("tradebot_admin_states").select("data").eq("id", "default").maybeSingle<{ data: unknown }>(),
-    ]);
-    if (deskRes.error) return { ok: false as const, error: deskRes.error.message };
-    if (adminRes.error) return { ok: false as const, error: adminRes.error.message };
-
-    const desk = parseJsonData<StoredDeskData>(deskRes.data?.data);
-    const admin = parseJsonData<{
-      settings?: { globalEarningSchedule?: {
-        enabled?: boolean; frequency?: "daily" | "every_n_days" | "weekly";
-        intervalDays?: number; weekday?: number; payoutTimeWAT?: string;
-      }};
-      levels?: Array<{ id?: number; useGlobalEarningSchedule?: boolean; earningSchedule?: EarningSchedule }>;
-    }>(adminRes.data?.data);
-
-    const cycle = desk?.cycle;
-    if (!cycle || cycle.status !== "active") {
-      return { ok: false as const, error: "No active earning cycle." };
+    if (!supabase) {
+      return { ok: false as const, error: "Authoritative settlement service is unavailable." };
     }
 
-    const level = (admin?.levels ?? []).find((item) => Number(item.id) === Number(cycle.level));
-    const global = admin?.settings?.globalEarningSchedule;
-    const useGlobal = global?.enabled === true && level?.useGlobalEarningSchedule !== false;
-
-    // The effective schedule is persisted onto the active cycle so the
-    // authoritative PostgreSQL function evaluates exactly what the admin chose.
-    if (useGlobal) {
-      const effective: EarningSchedule =
-        global?.frequency === "weekly"
-          ? { mode: "once_daily", payoutTimeWAT: global.payoutTimeWAT ?? "13:00" }
-          : global?.frequency === "every_n_days"
-            ? { mode: "once_daily", payoutTimeWAT: global.payoutTimeWAT ?? "13:00" }
-            : { mode: "once_daily", payoutTimeWAT: global?.payoutTimeWAT ?? "13:00" };
-
-      const nextDesk = { ...desk, cycle: { ...cycle, earningSchedule: effective } };
-      const update = await supabase.from("tradebot_desk_states")
-        .update({ data: nextDesk, updated_at: new Date().toISOString() })
-        .eq("owner_key", ownerKey);
-      if (update.error) return { ok: false as const, error: update.error.message };
-    }
-
-    const { data: result, error } = await supabase.rpc("tradebot_claim_cycle_payout", {
+    const { data: result, error } = await supabase.rpc("tradebot_claim_earning_release", {
       p_owner_key: ownerKey,
-      p_debug_days: Math.max(0, Math.floor(data.debugDays ?? 0)),
     });
     if (error) return { ok: false as const, error: error.message };
 
     const payload = result as {
-      ok?: boolean; error?: string; income?: number; expired?: boolean;
-      daysLeft?: number; serverNow?: string; watNow?: string;
+      ok?: boolean;
+      error?: string;
+      releaseId?: string;
+      amountCents?: number;
+      claimedAt?: string;
+      withdrawableCents?: number;
     };
+
     if (!payload.ok) {
       return {
         ok: false as const,
-        error: payload.error || "Earning is not available yet.",
-        serverNow: payload.serverNow,
-        watNow: payload.watNow,
+        error: payload.error || "No released earning is ready to collect.",
       };
     }
 
     return {
       ok: true as const,
-      income: Number(payload.income || 0),
-      expired: Boolean(payload.expired),
-      daysLeft: Number(payload.daysLeft || 0),
-      serverNow: payload.serverNow,
-      watNow: payload.watNow,
+      income: Number(payload.amountCents || 0),
+      releaseId: payload.releaseId,
+      claimedAt: payload.claimedAt,
+      withdrawableCents: Number(payload.withdrawableCents || 0),
+      expired: false,
+      daysLeft: 0,
     };
   });
 
