@@ -104,11 +104,12 @@ function TransactionsPage() {
 
   return (
     <Shell>
-      <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-4xl">Transactions</h1>
+      <h1 className="page-title font-display font-semibold tracking-tight sm:text-4xl">Transactions</h1>
       <p className="mt-0.5 text-xs text-slate sm:mt-1 sm:text-sm">History of your deposits, withdrawals, trading income, and referral rewards.</p>
 
       <div className="mt-4 grid grid-cols-3 gap-2 sm:mt-5 sm:gap-3 lg:grid-cols-[1.2fr_repeat(3,0.7fr)]">
-        <article className="card-surface hidden rounded-3xl bg-gradient-to-br from-ink to-[#0d4050] p-5 text-surface lg:block">
+        <article className="card-surface live-panel rounded-[1.65rem] p-5 text-surface lg:block">
+            <span className="live-orb" aria-hidden="true" />
           <h2 className="text-2xl font-semibold">Your Transaction History</h2>
           <p className="mt-2 text-sm text-white/80">Track all account activity in one place.</p>
         </article>
@@ -148,7 +149,7 @@ function TransactionsPage() {
       <div className="mt-4 grid gap-4 xl:grid-cols-[1fr_16rem]">
         <div className="min-w-0 space-y-3">
           {slice.length === 0 ? (
-            <article className="card-surface rounded-3xl border border-line bg-surface p-6 text-center sm:p-8">
+            <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-6 text-center sm:p-8">
               <h2 className="font-semibold">No Transactions Found</h2>
               <p className="mt-2 text-sm text-slate">
                 {rows.length === 0 ? "Your account has no transactions yet." : "Nothing matches these filters."}
@@ -206,7 +207,7 @@ function TransactionsPage() {
           </div>
         </div>
         <aside className="space-y-4">
-          <article className="card-surface rounded-3xl border border-line bg-surface p-4 sm:p-5">
+          <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-4 sm:p-5">
             <h2 className="font-semibold">Transaction Breakdown</h2>
             <div className="mx-auto mt-4 size-28 rounded-full shadow-inner" style={{ background: breakdown.gradient }} />
             <ul className="mt-4 space-y-2 text-sm text-slate">
