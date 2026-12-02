@@ -18,7 +18,8 @@ function UsersAdmin() {
   const { q } = Route.useSearch();
   const [query, setQuery] = useState(q);
   const [status, setStatus] = useState<"all" | UserStatus>("all");
-  const levels = useAdmin((s) => s.levels);\n  const [vip, setVip] = useState<"all" | Vip>("all");
+  const levels = useAdmin((s) => s.levels);
+  const [vip, setVip] = useState<"all" | Vip>("all");
   const [task, setTask] = useState<"all" | TaskState>("all");
   const [page, setPage] = useState(0);
 
@@ -51,7 +52,8 @@ function UsersAdmin() {
   }
 
   function exportUsers() {
-    const body = ["name,id,email,status,vip,withdrawable,trading,task", ...filtered.map((user) => `${user.name},${user.id},${user.email},${user.status},${user.vip},${user.withdrawableCents / 100},${user.tradingCents / 100},${user.taskState}`)].join("\n");
+    const body = ["name,id,email,status,vip,withdrawable,trading,task", ...filtered.map((user) => `${user.name},${user.id},${user.email},${user.status},${user.vip},${user.withdrawableCents / 100},${user.tradingCents / 100},${user.taskState}`)].join("
+");
     const url = URL.createObjectURL(new Blob([body], { type: "text/csv" }));
     const link = document.createElement("a");
     link.href = url;
