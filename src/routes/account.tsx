@@ -73,7 +73,7 @@ function AccountPage() {
             </div>
           </div>
         </article>
-        <article className="card-surface hidden rounded-3xl bg-gradient-to-br from-[#6d5efc] to-[#3b27c8] p-6 text-surface lg:block">
+        <article className="card-surface hidden rounded-3xl bg-gradient-to-br from-ink to-[#0d4050] p-6 text-surface lg:block">
           <h2 className="text-2xl font-semibold">Your Account is Synced</h2>
           <p className="mt-2 max-w-xs text-sm text-white/80">Your profile, balances, active plans, and ledger history are stored directly in your database.</p>
           <Link to="/support" className="btn-tactile mt-5 inline-flex h-10 items-center rounded-full border border-white/30 px-4 text-sm font-semibold hover:bg-white/10">
