@@ -32,7 +32,7 @@ function TasksPage() {
 
   return (
     <Shell>
-      <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-4xl">Bonus Task Center</h1>
+      <h1 className="page-title font-display font-semibold tracking-tight sm:text-4xl">Bonus Task Center</h1>
       <p className="mt-0.5 text-xs text-slate sm:mt-1 sm:text-sm">Complete account goals to earn bonus rewards credited to your trading balance.</p>
 
       <div className="mt-4 grid gap-4 sm:mt-5 lg:grid-cols-[0.8fr_1.2fr]">
@@ -40,7 +40,7 @@ function TasksPage() {
           <h2 className="text-3xl font-semibold">Complete Your Task & Earn a Bonus</h2>
           <p className="mt-3 text-sm text-white/80">Claimed task bonuses are credited directly to your trading balance and recorded in your ledger.</p>
         </article>
-        <article className="card-surface rounded-3xl border border-line bg-surface p-4 sm:p-5">
+        <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-semibold sm:text-xl">Deposit Task – Level Up Bonus</h2>
             <span className="text-xs font-semibold text-success">
@@ -60,7 +60,7 @@ function TasksPage() {
       </div>
 
       <div className="mt-3 grid gap-3 sm:mt-4 sm:gap-4 lg:grid-cols-2">
-        <article className="card-surface rounded-3xl border border-line bg-surface p-4 sm:p-5">
+        <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <h2 className="font-semibold">Assigned Tasks</h2>
           <ul className="mt-3 space-y-2.5">
             <TaskRow
@@ -86,7 +86,7 @@ function TasksPage() {
             />
           </ul>
         </article>
-        <article className="card-surface rounded-3xl border border-line bg-surface p-4 sm:p-5">
+        <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <h2 className="flex items-center gap-2 font-semibold"><Clock className="size-4 text-brand" /> Task History</h2>
           {taskHistory.length === 0 ? (
             <p className="mt-3 text-sm text-slate">No task bonuses claimed yet. Complete a task to see your reward history here.</p>
