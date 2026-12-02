@@ -86,9 +86,9 @@ function AutoTradePage() {
       <div className="mt-3 grid gap-3 sm:mt-4 sm:gap-4 md:grid-cols-2 xl:grid-cols-3">
         {levels.map((level) => {
           const isRunning = cycle?.status === "active" && cycle.level === level.id;
-          const isEligible = level.id === 0 || level.id <= unlocked || trading >= level.minCents;
+          const isEligible = level.status !== "Inactive" && (level.id === 0 || level.id <= unlocked || trading >= level.minCents);
           const state = isRunning ? "active" : isEligible ? "available" : "locked";
-          const Icon = ICONS[level.id] ?? Layers;
+          const Icon = ICONS[level.id % ICONS.length] ?? Layers;
           return (
             <article
               key={level.id}
