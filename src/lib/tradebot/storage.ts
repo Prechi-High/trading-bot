@@ -1158,6 +1158,14 @@ export const claimCyclePayoutFn = createServerFn({ method: "POST" })
       return { ok: false as const, error: "Authoritative settlement service is unavailable." };
     }
 
+    // Cron is the authoritative scheduler, but a claim request also performs
+    // an immediate idempotent release check so a user never waits for the next
+    // minute tick after the configured earning time has passed.
+    const { error: releaseCheckError } = await supabase.rpc("tradebot_release_due_earnings");
+    if (releaseCheckError) {
+      return { ok: false as const, error: releaseCheckError.message };
+    }
+
     const { data: result, error } = await supabase.rpc("tradebot_claim_earning_release", {
       p_owner_key: ownerKey,
     });
