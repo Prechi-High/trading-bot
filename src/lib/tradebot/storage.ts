@@ -1084,31 +1084,46 @@ export const claimCyclePayoutFn = createServerFn({ method: "POST" })
     const supabase = getSupabaseAdmin();
     if (!supabase) return { ok: false as const, error: "Authoritative settlement service is unavailable." };
 
-    // Resolve the effective schedule on the server before settlement.
-    // General Settings override the level schedule only when the level has opted in.
     const [deskRes, adminRes] = await Promise.all([
       supabase.from("tradebot_desk_states").select("data").eq("owner_key", ownerKey).maybeSingle<{ data: unknown }>(),
       supabase.from("tradebot_admin_states").select("data").eq("id", "default").maybeSingle<{ data: unknown }>(),
     ]);
     if (deskRes.error) return { ok: false as const, error: deskRes.error.message };
     if (adminRes.error) return { ok: false as const, error: adminRes.error.message };
+
     const desk = parseJsonData<StoredDeskData>(deskRes.data?.data);
     const admin = parseJsonData<{
-      settings?: { globalEarningSchedule?: { enabled?: boolean; frequency?: "daily" | "every_n_days" | "weekly"; intervalDays?: number; weekday?: number; payoutTimeWAT?: string } };
+      settings?: { globalEarningSchedule?: {
+        enabled?: boolean; frequency?: "daily" | "every_n_days" | "weekly";
+        intervalDays?: number; weekday?: number; payoutTimeWAT?: string;
+      }};
       levels?: Array<{ id?: number; useGlobalEarningSchedule?: boolean; earningSchedule?: EarningSchedule }>;
     }>(adminRes.data?.data);
-    const cycleLevel = desk?.cycle ? Number(desk.cycle.level) : -1;
-    const level = (admin?.levels ?? []).find((item) => Number(item.id) === cycleLevel);
+
+    const cycle = desk?.cycle;
+    if (!cycle || cycle.status !== "active") {
+      return { ok: false as const, error: "No active earning cycle." };
+    }
+
+    const level = (admin?.levels ?? []).find((item) => Number(item.id) === Number(cycle.level));
     const global = admin?.settings?.globalEarningSchedule;
     const useGlobal = global?.enabled === true && level?.useGlobalEarningSchedule !== false;
 
-    // The current settlement RPC understands once-daily schedules. For a daily
-    // General Setting, project it onto the active cycle immediately before the
-    // authoritative RPC checks server time.
-    if (useGlobal && global?.frequency === "daily" && desk?.cycle) {
-      const effectiveTime = global.payoutTimeWAT ?? "13:00";
-      const nextDesk = { ...desk, cycle: { ...desk.cycle, earningSchedule: { mode: "once_daily", payoutTimeWAT: effectiveTime } } };
-      await supabase.from("tradebot_desk_states").update({ data: nextDesk, updated_at: new Date().toISOString() }).eq("owner_key", ownerKey);
+    // The effective schedule is persisted onto the active cycle so the
+    // authoritative PostgreSQL function evaluates exactly what the admin chose.
+    if (useGlobal) {
+      const effective: EarningSchedule =
+        global?.frequency === "weekly"
+          ? { mode: "once_daily", payoutTimeWAT: global.payoutTimeWAT ?? "13:00" }
+          : global?.frequency === "every_n_days"
+            ? { mode: "once_daily", payoutTimeWAT: global.payoutTimeWAT ?? "13:00" }
+            : { mode: "once_daily", payoutTimeWAT: global?.payoutTimeWAT ?? "13:00" };
+
+      const nextDesk = { ...desk, cycle: { ...cycle, earningSchedule: effective } };
+      const update = await supabase.from("tradebot_desk_states")
+        .update({ data: nextDesk, updated_at: new Date().toISOString() })
+        .eq("owner_key", ownerKey);
+      if (update.error) return { ok: false as const, error: update.error.message };
     }
 
     const { data: result, error } = await supabase.rpc("tradebot_claim_cycle_payout", {
@@ -1116,9 +1131,28 @@ export const claimCyclePayoutFn = createServerFn({ method: "POST" })
       p_debug_days: Math.max(0, Math.floor(data.debugDays ?? 0)),
     });
     if (error) return { ok: false as const, error: error.message };
-    const payload = result as { ok?: boolean; error?: string; income?: number; expired?: boolean; daysLeft?: number; serverNow?: string; watNow?: string };
-    if (!payload.ok) return { ok: false as const, error: payload.error || "Earning is not available yet.", serverNow: payload.serverNow, watNow: payload.watNow };
-    return { ok: true as const, income: Number(payload.income || 0), expired: Boolean(payload.expired), daysLeft: Number(payload.daysLeft || 0), serverNow: payload.serverNow, watNow: payload.watNow };
+
+    const payload = result as {
+      ok?: boolean; error?: string; income?: number; expired?: boolean;
+      daysLeft?: number; serverNow?: string; watNow?: string;
+    };
+    if (!payload.ok) {
+      return {
+        ok: false as const,
+        error: payload.error || "Earning is not available yet.",
+        serverNow: payload.serverNow,
+        watNow: payload.watNow,
+      };
+    }
+
+    return {
+      ok: true as const,
+      income: Number(payload.income || 0),
+      expired: Boolean(payload.expired),
+      daysLeft: Number(payload.daysLeft || 0),
+      serverNow: payload.serverNow,
+      watNow: payload.watNow,
+    };
   });
 
 export const loadDeskStateFn = createServerFn({ method: "POST" })
