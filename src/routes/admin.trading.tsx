@@ -66,6 +66,7 @@ function TradingAdmin() {
         ] as const).map(([id, label]) => (
           <button key={id} type="button" onClick={() => setTab(id)} className={tab === id ? "h-11 shrink-0 whitespace-nowrap rounded-xl bg-brand px-4 text-sm font-semibold text-surface" : "h-11 shrink-0 whitespace-nowrap rounded-xl border border-line bg-surface px-4 text-sm font-semibold"}>{label}</button>
         ))}
+        </div>
       </div>
       {tab === "audit" ? (
         <ul className="mt-4 space-y-2 text-sm">
