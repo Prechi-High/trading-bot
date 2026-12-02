@@ -67,8 +67,8 @@ export function Shell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#f6f5fb] text-ink">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[220px] flex-col border-r border-line bg-surface px-4 py-5 lg:flex">
+    <div className="min-h-screen bg-paper text-ink">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[228px] flex-col border-r border-line bg-surface px-4 py-5 lg:flex">
         <Link to="/home" className="group flex items-center px-1">
           <img
             src="/assets/aistudio/Ally_Invest_Ribbon_Logo__1__6c4a3d16.png"
@@ -76,7 +76,7 @@ export function Shell({ children }: { children: ReactNode }) {
             className="h-16 w-auto object-contain transition-transform duration-200 group-hover:scale-[1.02]"
           />
         </Link>
-        <nav className="mt-8 flex flex-col gap-1">
+        <nav className="mt-8 flex flex-col gap-1.5">
           {NAV.map((item) => {
             const Icon = item.icon;
             const active = isActive(path, item.to);
@@ -86,22 +86,22 @@ export function Shell({ children }: { children: ReactNode }) {
                 to={item.to}
                 className={cn(
                   "btn-tactile relative flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors",
-                  active ? "bg-brand-soft font-semibold text-brand" : "text-slate hover:bg-brand-mist hover:text-ink",
+                  active ? "bg-brand text-ink font-semibold shadow-sm" : "text-slate hover:bg-brand-mist hover:text-ink",
                 )}
               >
-                {active ? <span className="absolute left-0 h-5 w-1 rounded-r-full bg-brand" aria-hidden="true" /> : null}
+                {active ? <span className="absolute left-1.5 h-6 w-1 rounded-full bg-ink" aria-hidden="true" /> : null}
                 <Icon className="size-5" strokeWidth={active ? 2.1 : 1.75} />
                 {item.label}
               </Link>
             );
           })}
         </nav>
-        <div className="card-surface mt-auto rounded-2xl border border-line bg-surface p-4">
+        <div className="card-surface mt-auto rounded-2xl border border-line bg-brand-mist p-4">
           <p className="flex items-center gap-2 text-sm font-semibold">
             <Headphones className="size-4 text-brand" /> Need Help?
           </p>
           <p className="mt-2 text-xs leading-relaxed text-slate">Get support or talk to our team anytime.</p>
-          <Link to="/support" className="btn-tactile mt-3 inline-flex h-9 items-center rounded-full border border-brand px-3 text-xs font-semibold text-brand hover:bg-brand-soft">
+          <Link to="/support" className="btn-tactile mt-3 inline-flex h-9 items-center rounded-full bg-brand px-3 text-xs font-semibold text-ink hover:bg-brand-deep">
             Contact Support →
           </Link>
           <div className="mt-3 flex gap-2 text-brand/80">
@@ -113,7 +113,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="min-w-0 lg:pl-[220px]">
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-[#f6f5fb]/90 px-4 backdrop-blur-md md:h-auto md:gap-3 md:px-6 md:py-3">
+        <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-white/92 px-4 backdrop-blur-md md:h-auto md:gap-3 md:px-6 md:py-3">
           <Link to="/home" className="group flex shrink-0 items-center lg:hidden">
             <img
               src="/assets/aistudio/Ally_Invest_Gradient_Logo_31e36206.png"
@@ -169,7 +169,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
           <Link
             to="/transactions"
-            className="btn-tactile relative ml-auto flex size-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface hover:border-brand/40 md:ml-0"
+            className="btn-tactile relative ml-auto flex size-10 shrink-0 items-center justify-center rounded-2xl border border-line bg-surface hover:border-brand/50 md:ml-0"
             aria-label="Activity"
           >
             <Bell className="size-4" />
@@ -177,9 +177,9 @@ export function Shell({ children }: { children: ReactNode }) {
           </Link>
           <Link
             to="/account"
-            className="btn-tactile flex shrink-0 items-center gap-2 rounded-full border border-line bg-surface p-1 hover:border-brand/40 sm:pr-3"
+            className="btn-tactile flex shrink-0 items-center gap-2 rounded-full border border-line bg-surface p-1 hover:border-brand/50 sm:pr-3"
           >
-            <span className="flex size-8 items-center justify-center rounded-full bg-brand-soft text-xs font-semibold text-brand">
+            <span className="flex size-8 items-center justify-center rounded-full bg-brand text-xs font-semibold text-ink">
               {initials}
             </span>
             <span className="hidden text-left sm:block">
@@ -190,7 +190,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <button
             type="button"
             onClick={handleLogout}
-            className="btn-tactile flex size-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-slate hover:border-danger/30 hover:text-ink"
+            className="btn-tactile flex size-10 shrink-0 items-center justify-center rounded-2xl border border-line bg-surface text-slate hover:border-danger/30 hover:text-ink"
             aria-label="Log out"
             title="Log out"
           >
@@ -200,7 +200,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <main className="overflow-x-hidden px-4 py-4 pb-24 md:px-6 md:py-6 lg:pb-10">{children}</main>
       </div>
 
-      <nav className="pb-safe fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-surface/95 backdrop-blur-md lg:hidden">
+      <nav className="pb-safe fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-white/95 backdrop-blur-md lg:hidden">
         {NAV.map((item) => {
           const Icon = item.icon;
           const active = isActive(path, item.to);
@@ -210,10 +210,10 @@ export function Shell({ children }: { children: ReactNode }) {
               to={item.to}
               className={cn(
                 "relative flex h-14 flex-col items-center justify-center gap-1 px-0.5 text-[10px] leading-none font-medium whitespace-nowrap transition-colors",
-                active ? "font-semibold text-brand" : "text-slate hover:text-ink",
+                active ? "font-semibold text-ink" : "text-slate hover:text-ink",
               )}
             >
-              {active ? <span className="absolute top-0 h-0.5 w-6 rounded-full bg-brand" aria-hidden="true" /> : null}
+              {active ? <span className="absolute top-0 h-1 w-8 rounded-full bg-brand" aria-hidden="true" /> : null}
               <Icon className={cn("size-5 transition-transform duration-150", active && "scale-105")} strokeWidth={active ? 2.2 : 1.75} />
               <span>{item.label}</span>
             </Link>
