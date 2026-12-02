@@ -68,7 +68,7 @@ type DeskState = DeskData & {
   tickAccrual: () => void;
   claimBonusTrade: () => { ok: true; amountCents: number } | { ok: false; error: string };
   activate: (level: LevelId, amountCents: number) => { ok: true } | { ok: false; error: string };
-  claimScheduledEarning: (debugDays?: number) => Promise<{ ok: true; income: number; expired: boolean; daysLeft: number } | { ok: false; error: string }>;
+  claimScheduledEarning: (debugDays?: number) => Promise<{ ok: true; income: number; expired: boolean; daysLeft: number; withdrawableCents?: number } | { ok: false; error: string }>;
   creditDay: () => { ok: true; income: number; expired: boolean } | { ok: false; error: string };
   endCycle: () => { ok: true } | { ok: false; error: string };
   addFunds: (amountCents: number, source?: string) => { ok: true } | { ok: false; error: string };
@@ -434,7 +434,9 @@ export const useDesk = create<DeskState>()(
 
         const currentLevel = levelById(cycle.level, state.levels?.length ? state.levels : DEFAULT_LEVELS);
         set({
-          withdrawableCents: state.withdrawableCents + result.income,
+          // The claim RPC is authoritative. Use the server's resulting balance
+          // instead of adding to the possibly stale client balance.
+          withdrawableCents: result.withdrawableCents ?? state.withdrawableCents + result.income,
           accrualCents: 0,
           accrualAt: Date.now(),
           ledger: pushLedger(state.ledger, {
@@ -450,6 +452,7 @@ export const useDesk = create<DeskState>()(
           income: result.income,
           expired: false,
           daysLeft: cycle.daysLeft,
+          withdrawableCents: result.withdrawableCents,
         };
       },
       creditDay: () => {
