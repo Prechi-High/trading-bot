@@ -115,7 +115,8 @@ type AdminState = {
   adjustBalance: (userId: string, field: "withdrawableCents" | "tradingCents", deltaCents: number) => void;
   setUserStatus: (userId: string, status: UserStatus) => void;
   setUserVip: (userId: string, vip: Vip) => void;
-  saveLevel: (level: AdminLevel) => void;\n  createLevel: () => number;
+  saveLevel: (level: AdminLevel) => void;
+  createLevel: () => number;
   updateSettings: (patch: Partial<PlatformSettings>) => void;
   saveSettings: () => void;
   resetSettings: () => void;
