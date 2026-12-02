@@ -54,6 +54,8 @@ function HomePage() {
   const creditDay = useDesk((s) => s.creditDay);
   const checkIn = useDesk((s) => s.checkIn);
   const claimBonusTrade = useDesk((s) => s.claimBonusTrade);
+  const activate = useDesk((s) => s.activate);
+  const [bonusOffer, setBonusOffer] = useState<{ amountCents: number } | null>(null);
 
   const first = profile.name.split(" ")[0] || "Trader";
   const active = cycle?.status === "active";
@@ -289,7 +291,8 @@ function HomePage() {
                 if (!res.ok) {
                   toast.error(res.error);
                 } else {
-                  toast.success(`Claimed Level 0 Welcome Bonus (${money(res.amountCents)})! AI Trading started.`);
+                  setBonusOffer({ amountCents: res.amountCents });
+                  toast.success(`Level 0 Welcome Bonus (${money(res.amountCents)}) added to your Trading Balance.`);
                 }
               }}
               className="btn-tactile inline-flex h-12 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-brand px-6 text-sm font-semibold text-surface shadow-sm hover:bg-brand-deep sm:w-auto"
@@ -323,6 +326,43 @@ function HomePage() {
           </article>
         )}
       </div>
+
+      {bonusOffer ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <article className="w-full max-w-md rounded-3xl border border-line bg-surface p-5 shadow-2xl sm:p-6">
+            <div className="flex size-12 items-center justify-center rounded-2xl bg-brand-soft text-brand"><Bot className="size-6" /></div>
+            <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-brand">Level 0 Auto Trade</p>
+            <h2 className="mt-1 text-2xl font-semibold">Use your welcome bonus for automatic trading?</h2>
+            <p className="mt-2 text-sm leading-relaxed text-slate">
+              You have <span className="font-mono font-semibold text-ink">{money(bonusOffer.amountCents)}</span> in your Trading Balance from the Level 0 welcome reward.
+              We can use that amount to start your Level 0 automated trading cycle.
+            </p>
+            <div className="mt-4 rounded-2xl bg-brand-mist p-4">
+              <div className="flex justify-between text-sm"><span className="text-slate">Level</span><span className="font-semibold">Level 0</span></div>
+              <div className="mt-2 flex justify-between text-sm"><span className="text-slate">Amount to use</span><span className="font-mono font-semibold">{money(bonusOffer.amountCents)}</span></div>
+              <div className="mt-2 flex justify-between text-sm"><span className="text-slate">Daily rate</span><span className="font-mono font-semibold text-success">{rateLabel(levels.find((l) => l.id === 0)?.rateBps ?? 0)}</span></div>
+            </div>
+            <div className="mt-5 grid grid-cols-2 gap-2.5">
+              <button type="button" onClick={() => setBonusOffer(null)} className="h-11 rounded-xl border border-line px-4 text-sm font-semibold">Not now</button>
+              <button
+                type="button"
+                onClick={() => {
+                  const res = activate(0, bonusOffer.amountCents);
+                  if (!res.ok) {
+                    toast.error(res.error);
+                    return;
+                  }
+                  setBonusOffer(null);
+                  toast.success("Level 0 automatic trading is now active.");
+                }}
+                className="h-11 rounded-xl bg-brand px-4 text-sm font-semibold text-surface"
+              >
+                Yes, start trading
+              </button>
+            </div>
+          </article>
+        </div>
+      ) : null}
 
       {/* 3. CHARTS, PERFORMANCE & REFERRAL MILESTONES */}
       <div className="mt-4 grid gap-3 sm:mt-5 sm:gap-4 xl:grid-cols-[1.6fr_0.7fr]">
