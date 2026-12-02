@@ -18,7 +18,7 @@ function UsersAdmin() {
   const { q } = Route.useSearch();
   const [query, setQuery] = useState(q);
   const [status, setStatus] = useState<"all" | UserStatus>("all");
-  const [vip, setVip] = useState<"all" | Vip>("all");
+  const levels = useAdmin((s) => s.levels);\n  const [vip, setVip] = useState<"all" | Vip>("all");
   const [task, setTask] = useState<"all" | TaskState>("all");
   const [page, setPage] = useState(0);
 
@@ -83,7 +83,7 @@ function UsersAdmin() {
         </select>
         <select value={vip} onChange={(event) => { setVip(event.target.value as typeof vip); setPage(0); }} className="h-11 rounded-xl border border-line bg-surface px-3 text-base sm:text-sm">
           <option value="all">All levels</option>
-          {["Starter", "Silver", "Gold", "VIP", "Elite", "Platinum"].map((item) => <option key={item}>{item}</option>)}
+          {levels.map((level) => <option key={level.id} value={level.tier || level.name}>{level.tier || level.name}</option>)}
         </select>
         <select value={task} onChange={(event) => { setTask(event.target.value as typeof task); setPage(0); }} className="col-span-2 h-11 rounded-xl border border-line bg-surface px-3 text-base sm:text-sm lg:col-span-1">
           <option value="all">All tasks</option>
