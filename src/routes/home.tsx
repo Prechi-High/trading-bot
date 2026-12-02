@@ -658,7 +658,7 @@ function BalanceCard({
       </div>
       <div className="flex shrink-0 flex-col items-end gap-2">
         <span className={cn("rounded-full px-2 py-1 text-[10px] font-bold uppercase tracking-wider", label === "Withdrawable Balance" ? "bg-white/45 text-ink" : "bg-brand-mist text-brand")}>{badge}</span>
-        <ChevronRight className={cn("size-4 transition-transform duration-200 group-hover:translate-x-0.5", label === "Withdrawable Balance" ? "text-ink/60" : "text-slate")} transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-brand" />
+        <ChevronRight className={cn("size-4 transition-transform duration-200 group-hover:translate-x-0.5", label === "Withdrawable Balance" ? "text-ink/60" : "text-slate")} />
       </div>
     </Link>
   );
