@@ -989,6 +989,24 @@ export const updatePasswordFn = createServerFn({ method: "POST" })
     });
   });
 
+export const claimCyclePayoutFn = createServerFn({ method: "POST" })
+  .validator((input: { ownerKey: string; debugDays?: number }) => input)
+  .handler(async ({ data }) => {
+    const ownerKey = data.ownerKey.trim().toLowerCase();
+    if (!ownerKey) return { ok: false as const, error: "Account email is required." };
+    const { getSupabaseAdmin } = await import("@/lib/supabase.server");
+    const supabase = getSupabaseAdmin();
+    if (!supabase) return { ok: false as const, error: "Authoritative settlement service is unavailable." };
+    const { data: result, error } = await supabase.rpc("tradebot_claim_cycle_payout", {
+      p_owner_key: ownerKey,
+      p_debug_days: Math.max(0, Math.floor(data.debugDays ?? 0)),
+    });
+    if (error) return { ok: false as const, error: error.message };
+    const payload = result as { ok?: boolean; error?: string; income?: number; expired?: boolean; daysLeft?: number; serverNow?: string; watNow?: string };
+    if (!payload.ok) return { ok: false as const, error: payload.error || "Earning is not available yet.", serverNow: payload.serverNow, watNow: payload.watNow };
+    return { ok: true as const, income: Number(payload.income || 0), expired: Boolean(payload.expired), daysLeft: Number(payload.daysLeft || 0), serverNow: payload.serverNow, watNow: payload.watNow };
+  });
+
 export const loadDeskStateFn = createServerFn({ method: "POST" })
   .validator((input: { ownerKey: string }) => input)
   .handler(async ({ data }): Promise<{ json: string | null }> => {
