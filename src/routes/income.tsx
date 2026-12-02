@@ -117,7 +117,7 @@ function IncomePage() {
     <Shell>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3 sm:mb-5">
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">Income</h1>
+          <h1 className="page-title font-display font-semibold tracking-tight sm:text-3xl">Income</h1>
           <p className="mt-0.5 text-xs text-slate sm:mt-1 sm:text-sm">Track your trading income and daily cycle activity.</p>
         </div>
         <span className="inline-flex h-9 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-xs font-medium whitespace-nowrap sm:h-10 sm:text-sm">
@@ -126,7 +126,8 @@ function IncomePage() {
       </div>
 
       <div className="grid gap-3 sm:gap-4 xl:grid-cols-[1.3fr_1fr_1fr]">
-        <article className="card-surface relative overflow-hidden rounded-3xl bg-gradient-to-br from-ink to-[#0d4050] p-4 text-surface sm:p-5">
+        <article className="card-surface live-panel rounded-[1.65rem] p-4 text-surface sm:p-5">
+            <span className="live-orb" aria-hidden="true" />
           <div className="flex items-start gap-3 sm:gap-4">
             <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-white/15 sm:size-12">
               <ChartColumn className="size-5 sm:size-6" />
@@ -148,9 +149,9 @@ function IncomePage() {
             </div>
           </div>
         </article>
-        <article className="card-surface rounded-3xl border border-line bg-surface p-4 sm:p-5">
+        <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <div className="flex items-start justify-between">
-            <span className="flex size-10 items-center justify-center rounded-2xl bg-brand-soft text-brand sm:size-11">
+            <span className="flex size-10 items-center justify-center rounded-2xl icon-tile sm:size-11">
               <Layers className="size-5" />
             </span>
             <span className={cn("inline-flex items-center gap-1.5 text-xs font-semibold", active ? "text-success" : "text-slate")}>
@@ -166,7 +167,7 @@ function IncomePage() {
               : "Activate a plan in Auto Trade to start earning daily returns."}
           </p>
         </article>
-        <article className="card-surface rounded-3xl border border-line bg-surface p-4 sm:p-5">
+        <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <p className="flex items-center gap-2 text-xs text-slate sm:text-sm">
             <Clock className="size-4 text-brand" /> Next Income / Reset
           </p>
@@ -197,13 +198,13 @@ function IncomePage() {
       </div>
 
       <div className="mt-3 grid gap-3 sm:mt-4 sm:gap-4 xl:grid-cols-[1.6fr_1fr]">
-        <article className="card-surface rounded-3xl border border-line bg-surface p-4 sm:p-5">
+        <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-semibold sm:text-lg">Income Overview</h2>
               <p className="text-xs text-slate sm:text-sm">Hover or tap any point to inspect period earnings.</p>
             </div>
-            <div className="flex rounded-full bg-brand-mist p-1 text-xs sm:text-sm">
+            <div className="flex rounded-full surface-soft p-1 text-xs sm:text-sm">
               {(["7", "30", "90"] as const).map((item) => (
                 <button
                   key={item}
@@ -211,7 +212,7 @@ function IncomePage() {
                   onClick={() => setRange(item)}
                   className={cn(
                     "min-h-9 rounded-full px-3 py-1 font-medium whitespace-nowrap transition-all duration-150",
-                    item === range ? "bg-brand text-surface shadow-xs" : "text-slate hover:text-ink",
+                    item === range ? "bg-brand text-ink shadow-xs" : "text-slate hover:text-ink",
                   )}
                 >
                   {item} Days
@@ -223,7 +224,7 @@ function IncomePage() {
             <InteractiveAreaChart data={chartData} showAxes heightClass="h-44 sm:h-56" />
           </div>
         </article>
-        <article className="card-surface rounded-3xl border border-line bg-surface p-4 sm:p-5">
+        <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <h2 className="flex items-center gap-2 text-base font-semibold sm:text-lg">
             <Layers className="size-5 text-brand" /> Cycle Details
           </h2>
@@ -236,7 +237,7 @@ function IncomePage() {
               <Row icon={ChartColumn} label="Cycle Income (So Far)" value={money(cycleIncome)} strong />
             </dl>
           ) : (
-            <div className="mt-4 rounded-2xl bg-brand-mist p-4 text-sm text-slate">
+            <div className="mt-4 rounded-2xl surface-soft p-4 text-sm text-slate">
               <p>No active or previous cycle yet.</p>
               <Link to="/auto-trade" className="mt-2 inline-block font-semibold text-brand hover:underline">Activate a trading plan →</Link>
             </div>
@@ -319,7 +320,7 @@ function IncomePage() {
             </>
           )}
         </article>
-        <article className="card-surface rounded-3xl border border-line bg-surface p-4 sm:p-5">
+        <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <h2 className="flex items-center gap-2 text-base font-semibold sm:text-lg">
             <ChartColumn className="size-5 text-brand" /> Income Summary
           </h2>
