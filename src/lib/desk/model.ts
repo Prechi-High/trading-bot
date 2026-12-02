@@ -63,6 +63,7 @@ export type Cycle = {
   endsAt: string;
   daysLeft: number;
   status: "active" | "expired";
+  earningSchedule?: EarningSchedule;
 };
 
 export type Referral = {
