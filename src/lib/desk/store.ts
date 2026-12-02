@@ -389,7 +389,7 @@ export const useDesk = create<DeskState>()(
         if (!Number.isFinite(amountCents) || amountCents <= 0) {
           return { ok: false, error: "Enter an amount." };
         }
-        if (amountCents < level.minCents || (level.maxCents != null && amountCents > level.maxCents)) {
+        const effectiveMaxCents = level.id === 0 ? Math.max(level.maxCents ?? 0, level.bonusGiftCents ?? 0) : level.maxCents;\n        if (amountCents < level.minCents || (effectiveMaxCents != null && amountCents > effectiveMaxCents)) {
           return { ok: false, error: "Amount is outside this plan range." };
         }
         if (amountCents > state.tradingCents) {
@@ -455,7 +455,7 @@ export const useDesk = create<DeskState>()(
         const state = get();
         const cycle = state.cycle;
         if (!cycle || cycle.status !== "active") return { ok: false, error: "No cycle is running." };
-        const unlocked = Math.min(5, Math.max(state.unlockedThrough, cycle.level + 1)) as LevelId;
+        const unlocked = Math.max(state.unlockedThrough, cycle.level + 1) as LevelId;
         set({
           cycle: { ...cycle, status: "expired", daysLeft: 0 },
           accrualCents: 0,
