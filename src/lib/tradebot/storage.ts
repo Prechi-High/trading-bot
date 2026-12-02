@@ -989,6 +989,92 @@ export const updatePasswordFn = createServerFn({ method: "POST" })
     });
   });
 
+export const getEarningScheduleStatusFn = createServerFn({ method: "POST" })
+  .validator((input: { ownerKey: string }) => input)
+  .handler(async ({ data }) => {
+    const ownerKey = data.ownerKey.trim().toLowerCase();
+    if (!ownerKey) return { ok: false as const, error: "Account email is required." };
+
+    const { getSupabaseAdmin } = await import("@/lib/supabase.server");
+    const supabase = getSupabaseAdmin();
+    if (!supabase) return { ok: false as const, error: "Authoritative schedule service is unavailable." };
+
+    const [deskRes, adminRes] = await Promise.all([
+      supabase.from("tradebot_desk_states").select("data").eq("owner_key", ownerKey).maybeSingle<{ data: unknown }>(),
+      supabase.from("tradebot_admin_states").select("data, updated_at").eq("id", "default").maybeSingle<{ data: unknown; updated_at: string }>(),
+    ]);
+    if (deskRes.error) return { ok: false as const, error: deskRes.error.message };
+    if (adminRes.error) return { ok: false as const, error: adminRes.error.message };
+
+    const desk = parseJsonData<StoredDeskData>(deskRes.data?.data);
+    const admin = parseJsonData<{
+      settings?: { globalEarningSchedule?: {
+        enabled?: boolean;
+        frequency?: "daily" | "every_n_days" | "weekly";
+        intervalDays?: number;
+        weekday?: number;
+        payoutTimeWAT?: string;
+      }};
+      levels?: Array<{ id?: number; useGlobalEarningSchedule?: boolean; earningSchedule?: {
+        mode?: "once_daily" | "times_per_day" | "unlimited";
+        payoutTimeWAT?: string;
+        payoutTimesWAT?: string[];
+        intervalMinutes?: number;
+      }}>;
+    }>(adminRes.data?.data);
+
+    const cycle = desk?.cycle;
+    if (!cycle || cycle.status !== "active") return { ok: true as const, active: false as const };
+
+    const level = (admin?.levels ?? []).find((item) => Number(item.id) === Number(cycle.level));
+    const global = admin?.settings?.globalEarningSchedule;
+    const useGlobal = global?.enabled === true && level?.useGlobalEarningSchedule !== false;
+
+    const watNow = new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Lagos" }));
+    const [hours, minutes] = String(useGlobal ? (global?.payoutTimeWAT ?? "13:00") : (level?.earningSchedule?.payoutTimeWAT ?? "13:00")).split(":").map(Number);
+    const safeHours = Number.isFinite(hours) ? hours : 13;
+    const safeMinutes = Number.isFinite(minutes) ? minutes : 0;
+
+    const next = new Date(watNow);
+    next.setSeconds(0, 0);
+    next.setHours(safeHours, safeMinutes, 0, 0);
+
+    let label = "Daily";
+    if (useGlobal && global?.frequency === "weekly") {
+      const weekday = Math.max(0, Math.min(6, Number(global.weekday ?? 1)));
+      const delta = (weekday - next.getDay() + 7) % 7;
+      next.setDate(next.getDate() + delta);
+      if (delta === 0 && next.getTime() <= watNow.getTime()) next.setDate(next.getDate() + 7);
+      label = "Weekly";
+    } else if (useGlobal && global?.frequency === "every_n_days") {
+      const interval = Math.max(1, Math.floor(Number(global.intervalDays ?? 2)));
+      const anchor = new Date(adminRes.data?.updated_at ?? watNow.toISOString());
+      const anchorWat = new Date(anchor.toLocaleString("en-US", { timeZone: "Africa/Lagos" }));
+      const daysSince = Math.max(0, Math.floor((watNow.getTime() - anchorWat.getTime()) / 86400000));
+      const remainder = daysSince % interval;
+      const addDays = remainder === 0 && next.getTime() > watNow.getTime() ? 0 : interval - remainder;
+      next.setDate(next.getDate() + (addDays === 0 ? 0 : addDays));
+      if (next.getTime() <= watNow.getTime()) next.setDate(next.getDate() + interval);
+      label = `Every ${interval} days`;
+    } else if (!useGlobal && level?.earningSchedule?.mode === "times_per_day") {
+      label = "Multiple times per day";
+    } else if (!useGlobal && level?.earningSchedule?.mode === "unlimited") {
+      label = `Every ${Math.max(1, Number(level.earningSchedule?.intervalMinutes ?? 60))} minutes`;
+    }
+
+    const serverNow = new Date().toISOString();
+    return {
+      ok: true as const,
+      active: true as const,
+      serverNow,
+      watNow: watNow.toISOString(),
+      nextAtWAT: next.toISOString(),
+      label,
+      usingGlobal: useGlobal,
+      payoutTimeWAT: `${String(safeHours).padStart(2, "0")}:${String(safeMinutes).padStart(2, "0")}`,
+    };
+  });
+
 export const claimCyclePayoutFn = createServerFn({ method: "POST" })
   .validator((input: { ownerKey: string; debugDays?: number }) => input)
   .handler(async ({ data }) => {
