@@ -11,7 +11,7 @@ export const Route = createFileRoute("/admin/trading")({
 function TradingAdmin() {
   const levels = useAdmin((s) => s.levels);
   const audit = useAdmin((s) => s.audit);
-  const saveLevel = useAdmin((s) => s.saveLevel);
+  const saveLevel = useAdmin((s) => s.saveLevel);\n  const createLevel = useAdmin((s) => s.createLevel);
   const [selected, setSelected] = useState(() => levels[0]?.id ?? 0);
   const current = levels.find((level) => level.id === selected) ?? levels[0];
   const [draft, setDraft] = useState<AdminLevel>(current);
@@ -42,7 +42,21 @@ function TradingAdmin() {
       <p className="text-xs text-slate sm:text-sm">Trading / Trading Levels / VIP</p>
       <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-4xl">Trading Levels / VIP</h1>
       <p className="mt-1 text-sm text-slate">Configure plan deposit ranges, daily rates, and cycle durations.</p>
-      <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            const id = createLevel();
+            const created = useAdmin.getState().levels.find((level) => level.id === id);
+            if (created) pick(created);
+            toast.success(`Level ${id} created`);
+          }}
+          className="h-11 rounded-xl bg-brand px-4 text-sm font-semibold text-surface"
+        >
+          + Create Level
+        </button>
+        <div className="flex min-w-0 gap-2 overflow-x-auto pb-1">
+
         {([
           ["levels", `Levels (${levels.length})`],
           ["cycle", "Cycle Settings"],
@@ -51,6 +65,8 @@ function TradingAdmin() {
         ] as const).map(([id, label]) => (
           <button key={id} type="button" onClick={() => setTab(id)} className={tab === id ? "h-11 shrink-0 whitespace-nowrap rounded-xl bg-brand px-4 text-sm font-semibold text-surface" : "h-11 shrink-0 whitespace-nowrap rounded-xl border border-line bg-surface px-4 text-sm font-semibold"}>{label}</button>
         ))}
+      </div>
+        </div>
       </div>
       {tab === "audit" ? (
         <ul className="mt-4 space-y-2 text-sm">
