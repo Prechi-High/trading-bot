@@ -48,7 +48,7 @@ function DepositPage() {
 
       <div className="mt-3 grid gap-4 sm:mt-5 xl:grid-cols-[1.15fr_0.85fr]">
         <div className="space-y-4">
-          <article className="card-surface hidden rounded-3xl bg-gradient-to-br from-[#6d5efc] to-[#3b27c8] p-6 text-surface lg:block">
+          <article className="card-surface hidden rounded-3xl bg-gradient-to-br from-ink to-[#0d4050] p-6 text-surface lg:block">
             <h2 className="text-3xl font-semibold">Add Funds Securely</h2>
             <p className="mt-2 max-w-sm text-sm text-white/80">Enter an amount to credit your trading balance and unlock higher trading plans.</p>
           </article>
