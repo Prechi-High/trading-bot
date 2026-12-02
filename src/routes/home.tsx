@@ -51,7 +51,7 @@ function HomePage() {
   const bonusTradeClaimed = useDesk((s) => s.bonusTradeClaimed);
   const accrualCents = useDesk((s) => s.accrualCents);
   const tickAccrual = useDesk((s) => s.tickAccrual);
-  const creditDay = useDesk((s) => s.creditDay);
+  const claimScheduledEarning = useDesk((s) => s.claimScheduledEarning);
   const checkIn = useDesk((s) => s.checkIn);
   const claimBonusTrade = useDesk((s) => s.claimBonusTrade);
   const activate = useDesk((s) => s.activate);
@@ -128,16 +128,16 @@ function HomePage() {
     ? 100
     : Math.min(100, Math.round((activeReferralsCount / Math.max(1, refGoalCount)) * 100));
 
-  function handleCollectDaily() {
-    const res = creditDay();
+  async function handleCollectDaily(debugDays = 0) {
+    const res = await claimScheduledEarning(debugDays);
     if (!res.ok) {
       toast.error(res.error);
       return;
     }
     toast.success(
       res.expired
-        ? `Credited ${money(res.income)} daily income. Cycle completed!`
-        : `Credited ${money(res.income)} daily income to withdrawable balance.`,
+        ? `Credited ${money(res.income)} earning. Cycle completed!`
+        : `Credited ${money(res.income)} earning to withdrawable balance.`,
     );
   }
 
@@ -507,7 +507,7 @@ function HomePage() {
         <article className="card-surface rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <h2 className="font-semibold">Next Income / Reset</h2>
           <p className="text-xs text-slate sm:text-sm">
-            {active ? "UTC daily cycle settlement timer" : "Start a plan to begin daily settlements"}
+            {active ? "Server-time earning settlement" : "Start a plan to begin daily settlements"}
           </p>
           <Clock />
           {active ? (
