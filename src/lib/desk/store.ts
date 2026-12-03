@@ -570,10 +570,22 @@ export const useDesk = create<DeskState>()(
           return { ok: false, error: "This milestone reward has already been claimed." };
         }
         const activeReferrals = state.referrals.filter((r) => r.status === "active");
-        if (activeReferrals.length < target.count) {
+
+        // Milestones consume referral slots progressively. A 1-referral milestone
+        // uses the first referral; the next 3-referral milestone therefore starts
+        // at 0/3 after that claim and reaches 3/3 only after three additional
+        // active referrals.
+        const targetIndex = activeMilestones.findIndex((m) => m.id === target.id);
+        const consumedBeforeTarget = activeMilestones
+          .slice(0, Math.max(0, targetIndex))
+          .filter((m) => claimedIds.includes(m.id))
+          .reduce((sum, m) => sum + m.count, 0);
+        const milestoneProgress = Math.max(0, activeReferrals.length - consumedBeforeTarget);
+
+        if (milestoneProgress < target.count) {
           return {
             ok: false,
-            error: `Requires ${target.count} active referral${target.count === 1 ? "" : "s"} to unlock.`,
+            error: `Requires ${target.count} additional active referral${target.count === 1 ? "" : "s"} for this milestone.`,
           };
         }
         const currentLevels = state.levels?.length ? state.levels : DEFAULT_LEVELS;
