@@ -1,6 +1,12 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { DEFAULT_REFERRAL_MILESTONES, type GlobalEarningSchedule, type ReferralMilestone } from "@/lib/desk/model";
+import {
+  DEFAULT_REFERRAL_MILESTONES,
+  type GlobalEarningSchedule,
+  type ReferralMilestone,
+  type WithdrawalNetwork,
+  type WithdrawalGateMode,
+} from "@/lib/desk/model";
 import {
   adminUpdateUserDeskFn,
   loadAdminSnapshotFn,
@@ -96,6 +102,9 @@ export type PlatformSettings = {
   announcements: boolean;
   debugMode: boolean;
   globalEarningSchedule: GlobalEarningSchedule;
+  withdrawalGateMode: WithdrawalGateMode;
+  withdrawalMinimumLevel: number;
+  withdrawalNetworks: WithdrawalNetwork[];
 };
 
 type AdminState = {
@@ -153,6 +162,12 @@ const settingsSeed = (): PlatformSettings => ({
   announcements: true,
   debugMode: false,
   globalEarningSchedule: { enabled: false, frequency: "daily", intervalDays: 1, weekday: 1, payoutTimeWAT: "13:00" },
+  withdrawalGateMode: "minimum_level",
+  withdrawalMinimumLevel: 1,
+  withdrawalNetworks: [
+    { id: "trc20", name: "TRC20", addressPattern: "^T[1-9A-HJ-NP-Za-km-z]{33}$", enabled: true },
+    { id: "bep20", name: "BEP20", addressPattern: "^0x[a-fA-F0-9]{40}$", enabled: true },
+  ],
 });
 
 function seedTasks(): AdminTask[] {
