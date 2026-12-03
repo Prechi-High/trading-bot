@@ -1210,7 +1210,7 @@ export const getEarningScheduleStatusFn = createServerFn({ method: "POST" })
   });
 
 export const claimCyclePayoutFn = createServerFn({ method: "POST" })
-  .validator((input: { ownerKey: string; debugMode?: boolean }) => input)
+  .validator((input: { ownerKey: string }) => input)
   .handler(async ({ data }) => {
     const ownerKey = data.ownerKey.trim().toLowerCase();
     if (!ownerKey) return { ok: false as const, error: "Account email is required." };
@@ -1241,6 +1241,9 @@ export const claimCyclePayoutFn = createServerFn({ method: "POST" })
       amountCents?: number;
       claimedAt?: string;
       withdrawableCents?: number;
+      daysLeft?: number;
+      expired?: boolean;
+      secondsUntil?: number;
     };
 
     if (!payload.ok) {
@@ -1256,8 +1259,8 @@ export const claimCyclePayoutFn = createServerFn({ method: "POST" })
       releaseId: payload.releaseId,
       claimedAt: payload.claimedAt,
       withdrawableCents: Number(payload.withdrawableCents || 0),
-      expired: false,
-      daysLeft: 0,
+      expired: Boolean(payload.expired),
+      daysLeft: Number(payload.daysLeft ?? 0),
     };
   });
 
