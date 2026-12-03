@@ -1715,6 +1715,7 @@ export const loadAdminStateFn = createServerFn({ method: "POST" }).handler(
 export const loadPublicWithdrawalSettingsFn = createServerFn({ method: "POST" }).handler(
   async (): Promise<{ settings: WithdrawalSettings }> => {
     const fallback: WithdrawalSettings = {
+      minWithdrawCents: 1000,
       gateMode: "minimum_level",
       minimumLevel: 1,
       networks: [
@@ -1802,6 +1803,7 @@ export const submitWithdrawalFn = createServerFn({ method: "POST" })
 
     const loadConfig = async () => {
       const fallback: WithdrawalSettings = {
+        minWithdrawCents: 1000,
         gateMode: "minimum_level",
         minimumLevel: 1,
         networks: [
@@ -1846,7 +1848,7 @@ export const submitWithdrawalFn = createServerFn({ method: "POST" })
       if (!error) {
         const desk = parseJsonData<StoredDeskData>(row?.data);
         if (!desk) return { ok: false, error: "Account state was not found." };
-        const minWithdrawCents = Math.max(0, Number((await loadConfig() as WithdrawalSettings & { minWithdrawCents?: number }).minWithdrawCents ?? 1000));
+        const minWithdrawCents = Math.max(0, Number(settings.minWithdrawCents ?? 1000));
         if (amountCents < minWithdrawCents) return { ok: false, error: `Minimum withdrawal is $${(minWithdrawCents / 100).toFixed(2)}.` };
         if (amountCents > (desk.withdrawableCents ?? 0)) return { ok: false, error: "Amount is above the withdrawable balance." };
         const currentLevel = desk.cycle?.status === "active" ? desk.cycle.level : desk.unlockedThrough ?? 0;
