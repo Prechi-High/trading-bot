@@ -2113,6 +2113,8 @@ export const loadAdminSnapshotFn = createServerFn({ method: "POST" }).handler(
       amountCents: number;
       status: "Pending review" | "Recorded" | "Completed" | "Rejected";
       submittedAt: string;
+      withdrawalAddress?: string;
+      withdrawalNetwork?: string;
     }> = [];
     const ledgerAudit: Array<{
       id: string;
@@ -2170,6 +2172,8 @@ export const loadAdminSnapshotFn = createServerFn({ method: "POST" }).handler(
             amountCents: Math.abs(item.amountCents),
             status: wStatus,
             submittedAt: item.createdAt,
+            withdrawalAddress: item.withdrawalAddress,
+            withdrawalNetwork: item.withdrawalNetwork,
           });
           ledgerAudit.push({
             id: item.id,
