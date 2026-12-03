@@ -1881,6 +1881,8 @@ export const loadAdminSnapshotFn = createServerFn({ method: "POST" }).handler(
             day: "numeric",
             year: "numeric",
           }),
+          debugEarningEnabled: Boolean(desk.debugEarningEnabled),
+          debugEarningIntervalSeconds: Math.max(1, Math.floor(desk.debugEarningIntervalSeconds ?? 86400)),
         };
       }),
     );
@@ -2017,12 +2019,14 @@ export const loadAdminSnapshotFn = createServerFn({ method: "POST" }).handler(
 function applyAdminDeskMutation(
   desk: StoredDeskData,
   data: {
-    action: "adjustBalance" | "setStatus" | "setVip" | "setDepositStatus" | "setWithdrawalStatus";
+    action: "adjustBalance" | "setStatus" | "setVip" | "setDepositStatus" | "setWithdrawalStatus" | "setEarningDebug";
     field?: "withdrawableCents" | "tradingCents";
     deltaCents?: number;
     status?: string;
     vip?: string;
     ledgerId?: string;
+    debugEnabled?: boolean;
+    debugIntervalSeconds?: number;
   },
   now: string,
 ) {
@@ -2045,6 +2049,9 @@ function applyAdminDeskMutation(
     }
   } else if (data.action === "setVip" && data.vip) {
     desk.vipOverride = data.vip;
+  } else if (data.action === "setEarningDebug") {
+    desk.debugEarningEnabled = Boolean(data.debugEnabled);
+    desk.debugEarningIntervalSeconds = Math.max(1, Math.floor(Number(data.debugIntervalSeconds) || 1));
   } else if (data.action === "setDepositStatus" && data.ledgerId && data.status) {
     const targetStatus: LedgerEntry["status"] =
       data.status === "Rejected"
@@ -2091,12 +2098,14 @@ export const adminUpdateUserDeskFn = createServerFn({ method: "POST" })
   .validator(
     (input: {
       email: string;
-      action: "adjustBalance" | "setStatus" | "setVip" | "setDepositStatus" | "setWithdrawalStatus";
+      action: "adjustBalance" | "setStatus" | "setVip" | "setDepositStatus" | "setWithdrawalStatus" | "setEarningDebug";
       field?: "withdrawableCents" | "tradingCents";
       deltaCents?: number;
       status?: string;
       vip?: string;
       ledgerId?: string;
+      debugEnabled?: boolean;
+      debugIntervalSeconds?: number;
     }) => input,
   )
   .handler(async ({ data }): Promise<{ ok: boolean; error?: string }> => {
