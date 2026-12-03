@@ -429,16 +429,21 @@ export const useDesk = create<DeskState>()(
         const cycle = state.cycle;
         if (!cycle || cycle.status !== "active") return { ok: false, error: "No active trading cycle is running." };
 
-        const result = await claimCyclePayoutFn({ data: { ownerKey: state.profile.email, debugDays } });
+        const result = await claimCyclePayoutFn({ data: { ownerKey: state.profile.email, debugMode: debugDays > 0 } });
         if (!result.ok) return { ok: false, error: result.error };
 
         const currentLevel = levelById(cycle.level, state.levels?.length ? state.levels : DEFAULT_LEVELS);
+        const nextDaysLeft = Math.max(0, Number(result.daysLeft ?? Math.max(0, cycle.daysLeft - 1)));
+        const nextCycle = result.expired
+          ? { ...cycle, status: "expired" as const, daysLeft: 0 }
+          : { ...cycle, daysLeft: nextDaysLeft };
         set({
           // The claim RPC is authoritative. Use the server's resulting balance
-          // instead of adding to the possibly stale client balance.
+          // and cycle day counter instead of adding to possibly stale client state.
           withdrawableCents: result.withdrawableCents ?? state.withdrawableCents + result.income,
           accrualCents: 0,
           accrualAt: Date.now(),
+          cycle: nextCycle,
           ledger: pushLedger(state.ledger, {
             kind: "income",
             amountCents: result.income,
