@@ -204,6 +204,24 @@ function HomePage() {
       return;
     }
 
+    try {
+      const next = await getEarningScheduleStatusFn({ data: { ownerKey: profile.email } });
+      if (next.ok && next.active) {
+        setScheduleStatus({
+          secondsUntil: next.secondsUntil,
+          label: next.label,
+          payoutTimeWAT: next.payoutTimeWAT,
+          usingGlobal: next.usingGlobal,
+          ready: next.ready,
+          releasedAmountCents: next.releasedAmountCents,
+        });
+        setCountdownSeconds(next.ready ? 0 : Math.max(0, next.secondsUntil));
+      }
+    } catch {
+      // Background polling will recover the schedule state.
+    }
+    void useDesk.getState().hydrateFromServer(profile.email);
+
     setJustCollected(true);
     window.setTimeout(() => setJustCollected(false), 2200);
     toast.success(
@@ -354,7 +372,7 @@ function HomePage() {
                   justCollected
                     ? "bg-success text-ink shadow-[0_0_28px_rgba(173,255,47,0.45)]"
                     : scheduleStatus?.ready
-                      ? "bg-success text-ink shadow-[0_0_22px_rgba(173,255,47,0.28)] hover:-translate-y-0.5 hover:brightness-105"
+                      ? "bg-brand text-ink shadow-[0_0_24px_rgba(173,255,47,0.48)] hover:-translate-y-0.5 hover:brightness-110"
                       : "cursor-not-allowed bg-white/10 text-white/50",
                 )}
               >
