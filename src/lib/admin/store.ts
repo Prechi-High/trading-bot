@@ -57,6 +57,8 @@ export type WithdrawalRow = {
   amountCents: number;
   status: "Pending review" | "Recorded" | "Completed" | "Rejected";
   submittedAt: string;
+  withdrawalAddress?: string;
+  withdrawalNetwork?: string;
 };
 
 export type DepositRow = {
