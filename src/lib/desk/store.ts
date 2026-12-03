@@ -4,7 +4,6 @@ import {
   DEFAULT_LEVELS,
   DEFAULT_REFERRAL_MILESTONES,
   LEVELS,
-  MIN_WITHDRAW_CENTS,
   addDays,
   computeMilestoneRewardCents,
   dailyIncome,
