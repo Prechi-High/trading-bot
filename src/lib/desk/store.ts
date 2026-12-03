@@ -51,6 +51,8 @@ export type DeskData = {
   joinedAt: string;
   status: "Active" | "Inactive" | "Blocked";
   vipOverride?: string;
+  debugEarningEnabled?: boolean;
+  debugEarningIntervalSeconds?: number;
   referralConfig: ReferralConfig;
 };
 
@@ -140,6 +142,11 @@ function normalizeDeskData(parsed: Partial<DeskData>, fallbackName = "", fallbac
     joinedAt: parsed.joinedAt || base.joinedAt,
     status: parsed.status ?? "Active",
     vipOverride: parsed.vipOverride,
+    debugEarningEnabled: Boolean(parsed.debugEarningEnabled),
+    debugEarningIntervalSeconds:
+      typeof parsed.debugEarningIntervalSeconds === "number"
+        ? Math.max(1, Math.floor(parsed.debugEarningIntervalSeconds))
+        : 86400,
     referralConfig: parsed.referralConfig ?? base.referralConfig,
   };
 }
@@ -180,6 +187,8 @@ function snapshotDeskData(state: DeskData): DeskData {
     joinedAt: state.joinedAt,
     status: state.status,
     vipOverride: state.vipOverride,
+    debugEarningEnabled: state.debugEarningEnabled,
+    debugEarningIntervalSeconds: state.debugEarningIntervalSeconds,
     referralConfig: state.referralConfig,
   };
 }
