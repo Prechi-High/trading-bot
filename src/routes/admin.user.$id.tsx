@@ -16,6 +16,7 @@ function UserDetail() {
   const adjustBalance = useAdmin((s) => s.adjustBalance);
   const setUserStatus = useAdmin((s) => s.setUserStatus);
   const setUserVip = useAdmin((s) => s.setUserVip);
+  const setUserEarningDebug = useAdmin((s) => s.setUserEarningDebug);
   const levels = useAdmin((s) => s.levels);
   const user = users.find((item) => item.id === id);
   const [amount, setAmount] = useState("100");
@@ -72,6 +73,56 @@ function UserDetail() {
           </div>
         </div>
       </article>
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="font-semibold">Earning Debug Mode</h2>
+              <p className="mt-1 text-sm text-slate">Testing override for this user only. The cycle still advances one day per successful collection.</p>
+            </div>
+            <input
+              type="checkbox"
+              className="size-5 shrink-0 accent-brand"
+              checked={targetUser.debugEarningEnabled}
+              onChange={(event) => {
+                setUserEarningDebug(
+                  targetUser.id,
+                  event.target.checked,
+                  targetUser.debugEarningIntervalSeconds || 3,
+                );
+                toast.success(event.target.checked ? "Debug earning mode enabled" : "Debug earning mode disabled");
+              }}
+            />
+          </div>
+          <div className="mt-4">
+            <label className="text-sm font-medium">Next collection interval (seconds)</label>
+            <div className="mt-1 flex gap-2">
+              <input
+                inputMode="numeric"
+                min={1}
+                type="number"
+                value={targetUser.debugEarningIntervalSeconds}
+                disabled={!targetUser.debugEarningEnabled}
+                onChange={(event) => {
+                  const value = Math.max(1, Math.floor(Number(event.target.value) || 1));
+                  setUserEarningDebug(targetUser.id, targetUser.debugEarningEnabled, value);
+                }}
+                className="h-11 w-full rounded-xl border border-line px-3 text-base sm:text-sm disabled:opacity-50"
+              />
+              <span className="flex h-11 items-center rounded-xl border border-line px-3 text-sm text-slate">sec</span>
+            </div>
+            <p className="mt-2 text-xs text-slate">
+              Example: set <span className="font-semibold">3</span> to make each next daily earning available 3 seconds after the previous collection.
+            </p>
+          </div>
+        </article>
+        <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5">
+          <h2 className="font-semibold">Cycle Progress Rule</h2>
+          <p className="mt-2 text-sm leading-relaxed text-slate">
+            Debug mode only shortens the waiting time. It does not skip cycle days. A 30-day cycle remains 30 collections; each successful collection reduces the remaining days by exactly 1.
+          </p>
+        </article>
+      </div>
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <p className="text-sm text-slate">Withdrawable Balance</p>
