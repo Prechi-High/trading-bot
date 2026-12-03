@@ -1173,7 +1173,7 @@ export const getEarningScheduleStatusFn = createServerFn({ method: "POST" })
   });
 
 export const claimCyclePayoutFn = createServerFn({ method: "POST" })
-  .validator((input: { ownerKey: string; debugDays?: number }) => input)
+  .validator((input: { ownerKey: string; debugMode?: boolean }) => input)
   .handler(async ({ data }) => {
     const ownerKey = data.ownerKey.trim().toLowerCase();
     if (!ownerKey) return { ok: false as const, error: "Account email is required." };
