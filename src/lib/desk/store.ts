@@ -19,7 +19,13 @@ import {
   type ReferralMilestone,
 } from "./model";
 import { clearAccountSession } from "@/lib/tradebot/accounts";
-import { claimCyclePayoutFn, loadDeskStateFn, loadPublicLevelsFn, saveDeskStateFn } from "@/lib/tradebot/storage";
+import {
+  claimCyclePayoutFn,
+  loadDeskStateFn,
+  loadPublicLevelsFn,
+  saveDeskStateFn,
+  submitWithdrawalFn,
+} from "@/lib/tradebot/storage";
 
 export type Profile = {
   name: string;
@@ -74,7 +80,7 @@ type DeskState = DeskData & {
   creditDay: () => { ok: true; income: number; expired: boolean } | { ok: false; error: string };
   endCycle: () => { ok: true } | { ok: false; error: string };
   addFunds: (amountCents: number, source?: string) => { ok: true } | { ok: false; error: string };
-  withdraw: (amountCents: number) => { ok: true } | { ok: false; error: string };
+  withdraw: (amountCents: number, address: string, networkId: string) => Promise<{ ok: true; id: string; amountCents: number } | { ok: false; error: string }>;
   claimMilestone: (milestoneId?: string) => { ok: true; amountCents: number; title: string } | { ok: false; error: string };
   claimTask: (taskId: string, rewardCents: number, source: string) => { ok: true } | { ok: false; error: string };
   checkIn: () => { ok: true } | { ok: false; error: string };
@@ -541,29 +547,33 @@ export const useDesk = create<DeskState>()(
         syncDeskNow(get);
         return { ok: true };
       },
-      withdraw: (amountCents) => {
+      withdraw: async (amountCents, address, networkId) => {
         const state = get();
         if (state.status === "Blocked") {
           return { ok: false, error: "Your account is currently restricted." };
         }
-        if (!state.cycle) return { ok: false, error: "Activate a trading cycle first." };
-        if (!Number.isFinite(amountCents) || amountCents < MIN_WITHDRAW_CENTS) {
-          return { ok: false, error: "Minimum withdrawal is $10.00." };
-        }
-        if (amountCents > state.withdrawableCents) {
-          return { ok: false, error: "Amount is above the withdrawable balance." };
-        }
+        const result = await submitWithdrawalFn({
+          data: {
+            ownerKey: state.profile.email,
+            amountCents,
+            address,
+            networkId,
+          },
+        });
+        if (!result.ok) return result;
+
         set({
-          withdrawableCents: state.withdrawableCents - amountCents,
+          withdrawableCents: Math.max(0, state.withdrawableCents - result.amountCents),
           ledger: pushLedger(state.ledger, {
             kind: "withdrawal",
-            amountCents: -amountCents,
-            source: "Withdrawal request",
-            status: "completed",
+            amountCents: -result.amountCents,
+            source: "Withdrawal request · Pending review",
+            status: "pending",
+            withdrawalAddress: address,
+            withdrawalNetwork: networkId,
           }),
         });
-        syncDeskNow(get);
-        return { ok: true };
+        return result;
       },
       claimMilestone: (milestoneId) => {
         const state = get();
