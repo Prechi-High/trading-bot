@@ -826,6 +826,31 @@ function FooterLink({ icon: Icon, title, text, to, onClick }: { icon: typeof Use
   return <button type="button" onClick={onClick} className="group flex w-full items-center gap-3 rounded-2xl p-2 text-left transition-colors hover:bg-surface/70">{body}</button>;
 }
 
+function Clock({
+  secondsUntil,
+  label,
+  payoutTimeWAT,
+}: {
+  secondsUntil: number;
+  label: string;
+  payoutTimeWAT: string;
+}) {
+  return (
+    <div className="mt-4 rounded-2xl border border-line bg-surface-soft p-3">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="text-xs font-medium text-slate">Next scheduled earning</p>
+          <p className="mt-1 font-mono text-2xl font-semibold tabular-nums">{formatCountdown(secondsUntil)}</p>
+        </div>
+        <div className="text-right">
+          <p className="text-xs font-semibold text-brand">{timeLabel12(payoutTimeWAT)} WAT</p>
+          <p className="mt-1 text-[11px] text-slate">{label}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function formatCountdown(totalSeconds: number) {
   const safe = Math.max(0, Math.floor(totalSeconds));
   const hrs = Math.floor(safe / 3600);
