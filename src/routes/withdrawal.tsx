@@ -1,10 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Clock, Headphones, Shield, Wallet } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Shell } from "@/components/desk/shell";
-import { MIN_WITHDRAW_CENTS, money } from "@/lib/desk/model";
+import { money, type WithdrawalSettings } from "@/lib/desk/model";
 import { useDesk } from "@/lib/desk/store";
+import { loadPublicWithdrawalSettingsFn } from "@/lib/tradebot/storage";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/withdrawal")({
@@ -16,26 +17,93 @@ const CHIPS = [50, 100, 200, 300];
 function WithdrawalPage() {
   const withdrawable = useDesk((s) => s.withdrawableCents);
   const cycle = useDesk((s) => s.cycle);
+  const unlockedThrough = useDesk((s) => s.unlockedThrough);
   const ledger = useDesk((s) => s.ledger);
   const withdraw = useDesk((s) => s.withdraw);
   const [dollars, setDollars] = useState("50");
-  const [step, setStep] = useState<"form" | "confirm" | "detail">("form");
+  const [address, setAddress] = useState("");
+  const [networkId, setNetworkId] = useState("");
+  const [settings, setSettings] = useState<WithdrawalSettings>({
+    minWithdrawCents: 1000,
+    gateMode: "minimum_level",
+    minimumLevel: 1,
+    networks: [],
+  });
+  const [step, setStep] = useState<"form" | "address" | "confirm" | "detail">("form");
   const [last, setLast] = useState<number | null>(null);
   const cents = Math.round(Number(dollars || 0) * 100);
   const withdrawn = ledger.filter((entry) => entry.kind === "withdrawal" && entry.status !== "rejected");
   const totalOut = withdrawn.reduce((sum, entry) => sum + Math.abs(entry.amountCents), 0);
   const latestEntry = withdrawn[0];
-  const eligible = Boolean(cycle) && withdrawable >= MIN_WITHDRAW_CENTS;
+  useEffect(() => {
+    void loadPublicWithdrawalSettingsFn().then((result) => {
+      setSettings(result.settings);
+      setNetworkId((current) => current || result.settings.networks.find((network) => network.enabled)?.id || "");
+    });
+  }, []);
 
-  function submit() {
-    const result = withdraw(cents);
+  const currentLevel = cycle?.status === "active" ? cycle.level : unlockedThrough;
+  const requiredLevel = settings.gateMode === "next_level" ? currentLevel + 1 : Math.max(0, settings.minimumLevel);
+  const levelEligible = currentLevel >= requiredLevel;
+  const amountEligible = Number.isFinite(cents) && cents >= settings.minWithdrawCents && cents <= withdrawable;
+  const eligible = levelEligible && amountEligible;
+
+  async function submit() {
+    const result = await withdraw(cents, address, networkId);
     if (!result.ok) {
       toast.error(result.error);
       return;
     }
     setLast(cents);
     setStep("detail");
-    toast.success(`${money(cents)} withdrawn from your balance`);
+    toast.success(money(cents) + " withdrawal submitted for review");
+  }
+
+  if (step === "address") {
+    const selectedNetwork = settings.networks.find((network) => network.id === networkId && network.enabled);
+    const addressValid = Boolean(selectedNetwork && (() => {
+      try { return new RegExp(selectedNetwork.addressPattern).test(address.trim()); } catch { return false; }
+    })());
+
+    return (
+      <Shell>
+        <button type="button" onClick={() => setStep("form")} className="inline-flex items-center py-1 text-sm font-semibold text-brand hover:underline">← Back to Withdrawal</button>
+        <h1 className="mt-1 page-title font-display font-semibold tracking-tight sm:mt-2 sm:text-4xl">Withdrawal Address</h1>
+        <p className="mt-0.5 text-xs text-slate sm:mt-1 sm:text-sm">Enter the destination address and choose the network it belongs to.</p>
+        <article className="mt-4 max-w-2xl rounded-3xl border border-line bg-surface p-4 sm:p-6">
+          <label className="block text-sm font-semibold">
+            Network
+            <select value={networkId} onChange={(event) => setNetworkId(event.target.value)} className="mt-2 h-12 w-full rounded-xl border border-line px-3 text-base sm:text-sm">
+              {settings.networks.filter((network) => network.enabled).map((network) => (
+                <option key={network.id} value={network.id}>{network.name}</option>
+              ))}
+            </select>
+          </label>
+          <label className="mt-4 block text-sm font-semibold">
+            Withdrawal Address
+            <input
+              value={address}
+              onChange={(event) => setAddress(event.target.value.trim())}
+              placeholder="Enter your destination address"
+              className={cn("mt-2 h-13 w-full rounded-xl border px-4 font-mono text-sm outline-none focus:border-brand focus:ring-3 focus:ring-brand/12", address && !addressValid ? "border-danger" : "border-line")}
+            />
+          </label>
+          {address && !addressValid ? <p className="mt-2 text-sm text-danger">This address does not match the selected {selectedNetwork?.name ?? "network"} format.</p> : null}
+          <div className="mt-4 rounded-2xl bg-brand-mist p-3 text-sm text-slate">
+            <p className="font-semibold text-ink">Withdrawal amount</p>
+            <p className="mt-1 font-mono text-lg font-semibold">{money(cents)}</p>
+          </div>
+          <button
+            type="button"
+            disabled={!selectedNetwork || !addressValid}
+            onClick={() => setStep("confirm")}
+            className="btn-tactile mt-4 h-12 w-full rounded-xl bg-brand font-semibold text-surface disabled:opacity-40"
+          >
+            Continue to review
+          </button>
+        </article>
+      </Shell>
+    );
   }
 
   if (step === "confirm") {
@@ -58,7 +126,7 @@ function WithdrawalPage() {
               <div className="flex justify-between rounded-xl bg-brand-mist px-3 py-3"><dt>Net Amount</dt><dd className="font-mono font-semibold tabular-nums text-brand">{money(cents)}</dd></div>
             </dl>
             <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:gap-3">
-              <button type="button" onClick={() => setStep("form")} className="btn-tactile h-12 flex-1 rounded-xl border border-line font-semibold hover:border-brand/40">Cancel</button>
+              <button type="button" onClick={() => setStep("address")} className="btn-tactile h-12 flex-1 rounded-xl border border-line font-semibold hover:border-brand/40">Back</button>
               <button type="button" onClick={submit} className="btn-tactile h-12 flex-1 rounded-xl bg-brand font-semibold text-surface shadow-sm hover:bg-brand-deep">Proceed with Withdrawal</button>
             </div>
           </article>
@@ -163,8 +231,8 @@ function WithdrawalPage() {
             </div>
             <button
               type="button"
-              onClick={() => setStep("confirm")}
-              disabled={!eligible || !Number.isFinite(cents) || cents < MIN_WITHDRAW_CENTS || cents > withdrawable}
+              onClick={() => setStep("address")}
+              disabled={!eligible}
               className="btn-tactile mt-4 inline-flex h-12 w-full items-center justify-center rounded-xl bg-brand font-semibold whitespace-nowrap text-surface shadow-sm hover:bg-brand-deep disabled:opacity-40"
             >
               Review {money(Number.isFinite(cents) ? cents : 0)}
@@ -192,8 +260,8 @@ function WithdrawalPage() {
             </div>
             <p className="mt-1 text-xs text-slate sm:text-sm">{eligible ? "Your account meets all requirements for withdrawal." : "Activate a trading plan and have at least the minimum withdrawable balance."}</p>
             <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:text-sm">
-              <p className="rounded-2xl surface-soft p-3 font-medium">Minimum <span className="font-mono">{money(MIN_WITHDRAW_CENTS)}</span></p>
-              <p className="rounded-2xl surface-soft p-3 font-medium">{cycle ? "Trading plan active" : "Active plan required"}</p>
+              <p className="rounded-2xl surface-soft p-3 font-medium">Minimum <span className="font-mono">{money(settings.minWithdrawCents)}</span></p>
+              <p className="rounded-2xl surface-soft p-3 font-medium">{levelEligible ? "Level " + currentLevel + " eligible" : "Level " + requiredLevel + " required"}</p>
             </div>
           </article>
           <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-4 sm:p-5">
