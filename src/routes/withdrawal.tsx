@@ -109,14 +109,14 @@ function WithdrawalPage() {
   if (step === "confirm") {
     return (
       <Shell>
-        <button type="button" onClick={() => setStep("form")} className="inline-flex items-center py-1 text-sm font-semibold text-brand hover:underline">← Back to Withdrawal</button>
+        <button type="button" onClick={() => setStep("address")} className="inline-flex items-center py-1 text-sm font-semibold text-brand hover:underline">← Back to Address</button>
         <h1 className="mt-1 page-title font-display font-semibold tracking-tight sm:mt-2 sm:text-4xl">Withdrawal Confirmation</h1>
         <p className="mt-0.5 text-xs text-slate sm:mt-1 sm:text-sm">Review your withdrawal request before confirming.</p>
         <div className="mt-4 grid gap-4 sm:mt-5 lg:grid-cols-[0.9fr_1.1fr]">
           <article className="card-surface live-panel rounded-[1.65rem] p-6 text-surface lg:block">
             <span className="live-orb" aria-hidden="true" />
             <h2 className="text-3xl font-semibold">Confirm Your Withdrawal</h2>
-            <p className="mt-3 text-sm text-white/80">Your withdrawable balance will be updated immediately upon confirmation.</p>
+            <p className="mt-3 text-sm text-white/80">Your withdrawal amount will be reserved immediately and sent to admin review.</p>
           </article>
           <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-4 sm:p-5">
             <h2 className="font-semibold">Withdrawal Summary</h2>
@@ -140,24 +140,24 @@ function WithdrawalPage() {
       <Shell>
         <Link to="/transactions" className="inline-flex items-center py-1 text-sm font-semibold text-brand hover:underline">← Back to Transactions</Link>
         <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight sm:mt-2 sm:text-4xl">Withdrawal Detail</h1>
-        <p className="mt-0.5 text-xs text-slate sm:mt-1 sm:text-sm">Your withdrawal has been recorded in your ledger.</p>
+        <p className="mt-0.5 text-xs text-slate sm:mt-1 sm:text-sm">Your withdrawal has been submitted and is waiting for admin review.</p>
         <div className="mt-4 grid gap-4 sm:mt-5 lg:grid-cols-[1fr_1fr]">
           <article className="card-surface live-panel rounded-[1.65rem] p-5 text-surface sm:p-6">
             <span className="live-orb" aria-hidden="true" />
-            <h2 className="text-2xl font-semibold sm:text-3xl">Recorded</h2>
-            <p className="mt-1.5 text-sm text-white/80">{money(last)} deducted from your withdrawable balance.</p>
+            <h2 className="text-2xl font-semibold sm:text-3xl">Pending Review</h2>
+            <p className="mt-1.5 text-sm text-white/80">{money(last)} has been reserved from your withdrawable balance.</p>
           </article>
           <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-4 sm:p-5">
             <p className="text-sm text-slate">Amount</p>
             <p className="font-mono text-3xl font-semibold tabular-nums">{money(last)}</p>
             <dl className="mt-4 space-y-2 text-sm">
               <div className="flex justify-between"><dt>Fee</dt><dd className="font-mono tabular-nums">$0.00</dd></div>
-              <div className="flex justify-between"><dt>Status</dt><dd className="font-semibold text-success">Completed</dd></div>
+              <div className="flex justify-between"><dt>Status</dt><dd className="font-semibold text-warning">Pending review</dd></div>
             </dl>
           </article>
         </div>
         <ol className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
-          {["Requested", "Recorded", "Done"].map((item) => (
+          {["Requested", "Pending review", "Admin decision"].map((item) => (
             <li key={item} className="card-surface rounded-2xl border border-line bg-surface p-3 text-center text-xs font-semibold sm:p-4 sm:text-left sm:text-sm">{item}</li>
           ))}
         </ol>
