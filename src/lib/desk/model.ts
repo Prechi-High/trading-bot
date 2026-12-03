@@ -208,6 +208,7 @@ export type WithdrawalNetwork = {
 };
 
 export type WithdrawalSettings = {
+  minWithdrawCents: number;
   gateMode: WithdrawalGateMode;
   minimumLevel: number;
   networks: WithdrawalNetwork[];
