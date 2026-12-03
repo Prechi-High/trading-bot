@@ -54,12 +54,6 @@ function SettingsAdmin() {
           <h2 className="font-semibold">Other rules</h2>
           <Toggle label="Require a review before a withdrawal is marked completed" checked={settings.requireReview} onChange={(requireReview) => update({ requireReview })} />
           <Toggle label="Show announcements inside the desk" checked={settings.announcements} onChange={(announcements) => update({ announcements })} />
-          <div className="border-t border-line pt-3">
-            <Toggle label="Debug mode — allow repeated earning claims for testing" checked={settings.debugMode} onChange={(debugMode) => update({ debugMode })} />
-            <p className="mt-1 text-xs text-slate">
-              When enabled, the server allows multiple earning collections on the same WAT calendar day. Keep this off for normal member use.
-            </p>
-          </div>
           <p className="text-slate">No payment provider is connected. Binance, Tron, and custom endpoints are not configured.</p>
         </article>
       </div>
