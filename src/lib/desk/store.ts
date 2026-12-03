@@ -70,7 +70,7 @@ type DeskState = DeskData & {
   tickAccrual: () => void;
   claimBonusTrade: () => { ok: true; amountCents: number } | { ok: false; error: string };
   activate: (level: LevelId, amountCents: number) => { ok: true } | { ok: false; error: string };
-  claimScheduledEarning: (debugDays?: number) => Promise<{ ok: true; income: number; expired: boolean; daysLeft: number; withdrawableCents?: number } | { ok: false; error: string }>;
+  claimScheduledEarning: () => Promise<{ ok: true; income: number; expired: boolean; daysLeft: number; withdrawableCents?: number } | { ok: false; error: string }>;
   creditDay: () => { ok: true; income: number; expired: boolean } | { ok: false; error: string };
   endCycle: () => { ok: true } | { ok: false; error: string };
   addFunds: (amountCents: number, source?: string) => { ok: true } | { ok: false; error: string };
@@ -432,13 +432,13 @@ export const useDesk = create<DeskState>()(
         syncDeskNow(get);
         return { ok: true };
       },
-      claimScheduledEarning: async (debugDays = 0) => {
+      claimScheduledEarning: async () => {
         const state = get();
         if (state.status === "Blocked") return { ok: false, error: "Your account is currently restricted." };
         const cycle = state.cycle;
         if (!cycle || cycle.status !== "active") return { ok: false, error: "No active trading cycle is running." };
 
-        const result = await claimCyclePayoutFn({ data: { ownerKey: state.profile.email, debugMode: debugDays > 0 } });
+        const result = await claimCyclePayoutFn({ data: { ownerKey: state.profile.email } });
         if (!result.ok) return { ok: false, error: result.error };
 
         const currentLevel = levelById(cycle.level, state.levels?.length ? state.levels : DEFAULT_LEVELS);
@@ -464,8 +464,8 @@ export const useDesk = create<DeskState>()(
         return {
           ok: true,
           income: result.income,
-          expired: false,
-          daysLeft: cycle.daysLeft,
+          expired: Boolean(result.expired),
+          daysLeft: Number(result.daysLeft ?? nextDaysLeft),
           withdrawableCents: result.withdrawableCents,
         };
       },
