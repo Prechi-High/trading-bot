@@ -152,7 +152,7 @@ function WithdrawalPage() {
             <p className="font-mono text-3xl font-semibold tabular-nums">{money(last)}</p>
             <dl className="mt-4 space-y-2 text-sm">
               <div className="flex justify-between"><dt>Fee</dt><dd className="font-mono tabular-nums">$0.00</dd></div>
-              <div className="flex justify-between"><dt>Status</dt><dd className="font-semibold text-warning">Pending review</dd></div>
+              <div className="flex justify-between"><dt>Status</dt><dd className="font-semibold text-brand">Pending review</dd></div>
             </dl>
           </article>
         </div>
