@@ -196,3 +196,19 @@ export function addDays(date: Date, days: number) {
   next.setDate(next.getDate() + days);
   return next;
 }
+
+
+export type WithdrawalGateMode = "minimum_level" | "next_level";
+
+export type WithdrawalNetwork = {
+  id: string;
+  name: string;
+  addressPattern: string;
+  enabled: boolean;
+};
+
+export type WithdrawalSettings = {
+  gateMode: WithdrawalGateMode;
+  minimumLevel: number;
+  networks: WithdrawalNetwork[];
+};
