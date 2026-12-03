@@ -15,6 +15,28 @@ function SettingsAdmin() {
   const reset = useAdmin((s) => s.resetSettings);
   const dirty = JSON.stringify(settings) !== JSON.stringify(saved);
 
+  function updateNetwork(index: number, patch: Partial<(typeof settings.withdrawalNetworks)[number]>) {
+    update({
+      withdrawalNetworks: settings.withdrawalNetworks.map((network, itemIndex) =>
+        itemIndex === index ? { ...network, ...patch } : network,
+      ),
+    });
+  }
+
+  function addNetwork() {
+    update({
+      withdrawalNetworks: [
+        ...settings.withdrawalNetworks,
+        {
+          id: "network_" + Date.now(),
+          name: "New network",
+          addressPattern: "^.+$",
+          enabled: true,
+        },
+      ],
+    });
+  }
+
   return (
     <div>
       <p className="text-xs text-slate sm:text-sm">System / Platform Settings</p>
@@ -29,12 +51,57 @@ function SettingsAdmin() {
           </Field>
         </article>
         <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5">
-          <h2 className="font-semibold">Withdrawal fee</h2>
-          <p className="mt-2 text-sm text-slate">Fee is fixed at $0. A fee is not collected to release a withdrawal, and there is no wallet to pay.</p>
+          <h2 className="font-semibold">Withdrawal eligibility rule</h2>
+          <p className="mb-3 text-sm text-slate">Choose which level rule must pass before a member can enter a withdrawal address.</p>
+          <label className="block text-sm font-medium">
+            Active rule
+            <select
+              className={inputClass + " mt-1"}
+              value={settings.withdrawalGateMode}
+              onChange={(event) => update({ withdrawalGateMode: event.target.value as "minimum_level" | "next_level" })}
+            >
+              <option value="minimum_level">Minimum level — Level 1+ can withdraw</option>
+              <option value="next_level">Next level — activate one level above current</option>
+            </select>
+          </label>
+          {settings.withdrawalGateMode === "minimum_level" ? (
+            <Field label="Minimum level">
+              <input className={inputClass} inputMode="numeric" min={0} type="number" value={settings.withdrawalMinimumLevel} onChange={(event) => update({ withdrawalMinimumLevel: Math.max(0, Math.floor(Number(event.target.value) || 0)) })} />
+            </Field>
+          ) : null}
+          <p className="mt-2 text-xs text-slate">The member must also meet the minimum withdrawal amount before proceeding.</p>
         </article>
         <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5">
-          <h2 className="font-semibold">Networks</h2>
-          <p className="mt-2 text-sm text-slate">TRC20, BEP20, and other chains are not connected. Deposits and withdrawals stay inside the simulation.</p>
+          <h2 className="font-semibold">Withdrawal fee</h2>
+          <p className="mt-2 text-sm text-slate">No separate payment is required to unlock or release a withdrawal. Any real provider/network fee should be disclosed and deducted transparently when a provider is connected.</p>
+        </article>
+        <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5 lg:col-span-2">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="font-semibold">Withdrawal networks</h2>
+              <p className="mt-1 text-sm text-slate">Configure which networks members can choose and the address format used for basic validation.</p>
+            </div>
+            <button type="button" onClick={addNetwork} className="h-10 rounded-xl border border-line px-3 text-sm font-semibold">Add network</button>
+          </div>
+          <div className="mt-4 space-y-3">
+            {settings.withdrawalNetworks.map((network, index) => (
+              <div key={network.id} className="grid gap-2 rounded-2xl border border-line p-3 sm:grid-cols-[1fr_1fr_2fr_auto] sm:items-end">
+                <Field label="Name">
+                  <input className={inputClass} value={network.name} onChange={(event) => updateNetwork(index, { name: event.target.value })} />
+                </Field>
+                <Field label="ID">
+                  <input className={inputClass} value={network.id} onChange={(event) => updateNetwork(index, { id: event.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, "") })} />
+                </Field>
+                <Field label="Address validation pattern (regex)">
+                  <input className={inputClass} value={network.addressPattern} onChange={(event) => updateNetwork(index, { addressPattern: event.target.value })} />
+                </Field>
+                <label className="flex h-11 items-center justify-between gap-2 rounded-xl border border-line px-3 text-sm">
+                  Enabled
+                  <input type="checkbox" className="size-5 accent-brand" checked={network.enabled} onChange={(event) => updateNetwork(index, { enabled: event.target.checked })} />
+                </label>
+              </div>
+            ))}
+          </div>
         </article>
         <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <h2 className="mb-3 font-semibold">Task rules</h2>
