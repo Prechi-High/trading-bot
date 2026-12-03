@@ -105,6 +105,8 @@ export type PlatformSettings = {
   withdrawalGateMode: WithdrawalGateMode;
   withdrawalMinimumLevel: number;
   withdrawalNetworks: WithdrawalNetwork[];
+  withdrawalMinCents: number;
+  withdrawalNetworks: WithdrawalNetwork[];
 };
 
 type AdminState = {
@@ -164,6 +166,7 @@ const settingsSeed = (): PlatformSettings => ({
   globalEarningSchedule: { enabled: false, frequency: "daily", intervalDays: 1, weekday: 1, payoutTimeWAT: "13:00" },
   withdrawalGateMode: "minimum_level",
   withdrawalMinimumLevel: 1,
+  withdrawalMinCents: 1000,
   withdrawalNetworks: [
     { id: "trc20", name: "TRC20", addressPattern: "^T[1-9A-HJ-NP-Za-km-z]{33}$", enabled: true },
     { id: "bep20", name: "BEP20", addressPattern: "^0x[a-fA-F0-9]{40}$", enabled: true },
