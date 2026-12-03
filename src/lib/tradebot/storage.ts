@@ -1,5 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
-import { type Cycle, type EarningSchedule, type LedgerEntry, type LevelId, type Referral } from "@/lib/desk/model";
+import {
+  type Cycle,
+  type EarningSchedule,
+  type LedgerEntry,
+  type LevelId,
+  type Referral,
+  type WithdrawalSettings,
+} from "@/lib/desk/model";
 
 export type PublicAccount = {
   first: string;
@@ -1704,6 +1711,168 @@ export const loadAdminStateFn = createServerFn({ method: "POST" }).handler(
     }));
   },
 );
+
+export const loadPublicWithdrawalSettingsFn = createServerFn({ method: "POST" }).handler(
+  async (): Promise<{ settings: WithdrawalSettings }> => {
+    const fallback: WithdrawalSettings = {
+      gateMode: "minimum_level",
+      minimumLevel: 1,
+      networks: [
+        { id: "trc20", name: "TRC20", addressPattern: "^T[1-9A-HJ-NP-Za-km-z]{33}$", enabled: true },
+        { id: "bep20", name: "BEP20", addressPattern: "^0x[a-fA-F0-9]{40}$", enabled: true },
+      ],
+    };
+
+    const { getSupabaseAdmin } = await import("@/lib/supabase.server");
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const { data: row, error } = await supabase
+        .from("tradebot_admin_states")
+        .select("data")
+        .eq("id", "default")
+        .maybeSingle<{ data: unknown }>();
+      if (!error) {
+        const parsed = parseJsonData<{ settings?: Partial<WithdrawalSettings> }>(row?.data);
+        const configured = parsed?.settings;
+        if (configured) {
+          return {
+            settings: {
+              ...fallback,
+              ...configured,
+              networks: Array.isArray(configured.networks) && configured.networks.length
+                ? configured.networks as WithdrawalSettings["networks"]
+                : fallback.networks,
+            },
+          };
+        }
+      }
+    }
+
+    const pgSql = await getPostgresSql();
+    if (pgSql) {
+      const rows = await pgSql<{ data: unknown }>`SELECT data FROM tradebot_admin_states WHERE id = 'default' LIMIT 1`;
+      const parsed = parseJsonData<{ settings?: Partial<WithdrawalSettings> }>(rows[0]?.data);
+      const configured = parsed?.settings;
+      if (configured) {
+        return {
+          settings: {
+            ...fallback,
+            ...configured,
+            networks: Array.isArray(configured.networks) && configured.networks.length
+              ? configured.networks as WithdrawalSettings["networks"]
+              : fallback.networks,
+          },
+        };
+      }
+    }
+
+    return withLocalStore((store) => {
+      const parsed = store.adminState as { settings?: Partial<WithdrawalSettings> } | null;
+      const configured = parsed?.settings;
+      return {
+        dirty: false,
+        result: {
+          settings: configured
+            ? {
+                ...fallback,
+                ...configured,
+                networks: Array.isArray(configured.networks) && configured.networks.length
+                  ? configured.networks as WithdrawalSettings["networks"]
+                  : fallback.networks,
+              }
+            : fallback,
+        },
+      };
+    });
+  },
+);
+
+export const submitWithdrawalFn = createServerFn({ method: "POST" })
+  .validator((input: { ownerKey: string; amountCents: number; address: string; networkId: string }) => input)
+  .handler(async ({ data }): Promise<{ ok: true; id: string; amountCents: number } | { ok: false; error: string }> => {
+    const ownerKey = data.ownerKey.trim().toLowerCase();
+    const address = data.address.trim();
+    const amountCents = Math.round(Number(data.amountCents));
+    if (!ownerKey) return { ok: false, error: "Account email is required." };
+    if (!Number.isFinite(amountCents) || amountCents <= 0) return { ok: false, error: "Enter a valid withdrawal amount." };
+    if (!address) return { ok: false, error: "Enter your withdrawal address." };
+
+    const { getSupabaseAdmin } = await import("@/lib/supabase.server");
+    const supabase = getSupabaseAdmin();
+
+    const loadConfig = async () => {
+      const fallback: WithdrawalSettings = {
+        gateMode: "minimum_level",
+        minimumLevel: 1,
+        networks: [
+          { id: "trc20", name: "TRC20", addressPattern: "^T[1-9A-HJ-NP-Za-km-z]{33}$", enabled: true },
+          { id: "bep20", name: "BEP20", addressPattern: "^0x[a-fA-F0-9]{40}$", enabled: true },
+        ],
+      };
+      if (supabase) {
+        const { data: row, error } = await supabase.from("tradebot_admin_states").select("data").eq("id", "default").maybeSingle<{ data: unknown }>();
+        if (!error) {
+          const parsed = parseJsonData<{ settings?: Partial<WithdrawalSettings> }>(row?.data);
+          if (parsed?.settings) {
+            return {
+              ...fallback,
+              ...parsed.settings,
+              networks: Array.isArray(parsed.settings.networks) && parsed.settings.networks.length
+                ? parsed.settings.networks as WithdrawalSettings["networks"]
+                : fallback.networks,
+            };
+          }
+        }
+      }
+      return fallback;
+    };
+
+    const settings = await loadConfig();
+    const network = settings.networks.find((item) => item.id === data.networkId && item.enabled);
+    if (!network) return { ok: false, error: "Selected withdrawal network is not available." };
+
+    let addressMatches = false;
+    try {
+      addressMatches = new RegExp(network.addressPattern).test(address);
+    } catch {
+      return { ok: false, error: "This withdrawal network has an invalid validation rule." };
+    }
+    if (!addressMatches) {
+      return { ok: false, error: `The address does not match the expected ${network.name} format.` };
+    }
+
+    if (supabase) {
+      const { data: row, error } = await supabase.from("tradebot_desk_states").select("data").eq("owner_key", ownerKey).maybeSingle<{ data: unknown }>();
+      if (!error) {
+        const desk = parseJsonData<StoredDeskData>(row?.data);
+        if (!desk) return { ok: false, error: "Account state was not found." };
+        const minWithdrawCents = Math.max(0, Number((await loadConfig() as WithdrawalSettings & { minWithdrawCents?: number }).minWithdrawCents ?? 1000));
+        if (amountCents < minWithdrawCents) return { ok: false, error: `Minimum withdrawal is $${(minWithdrawCents / 100).toFixed(2)}.` };
+        if (amountCents > (desk.withdrawableCents ?? 0)) return { ok: false, error: "Amount is above the withdrawable balance." };
+        const currentLevel = desk.cycle?.status === "active" ? desk.cycle.level : desk.unlockedThrough ?? 0;
+        const requiredLevel = settings.gateMode === "next_level" ? currentLevel + 1 : Math.max(0, settings.minimumLevel);
+        if (currentLevel < requiredLevel) return { ok: false, error: settings.gateMode === "next_level" ? `Activate Level ${requiredLevel} before withdrawing.` : `Withdrawals require Level ${requiredLevel} or higher.` };
+        const id = `wd_${Date.now().toString(36)}`;
+        const entry: LedgerEntry = {
+          id,
+          createdAt: new Date().toISOString(),
+          status: "pending",
+          kind: "withdrawal",
+          amountCents: -amountCents,
+          source: "Withdrawal request",
+          withdrawalAddress: address,
+          withdrawalNetwork: network.name,
+        };
+        desk.withdrawableCents = Math.max(0, (desk.withdrawableCents ?? 0) - amountCents);
+        desk.ledger = [entry, ...(desk.ledger ?? [])];
+        await supabase.from("tradebot_desk_states").upsert({ owner_key: ownerKey, data: desk, updated_at: new Date().toISOString() }, { onConflict: "owner_key" });
+        await syncLedgerTransactionsSupabase(supabase, ownerKey, desk.ledger);
+        return { ok: true, id, amountCents };
+      }
+    }
+
+    return { ok: false, error: "Authoritative withdrawal service is unavailable." };
+  });
 
 export const loadPublicLevelsFn = createServerFn({ method: "POST" }).handler(
   async (): Promise<{ levelsJson: string | null; referralConfigJson: string | null }> => {
