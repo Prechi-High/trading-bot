@@ -31,6 +31,8 @@ function ReferralPage() {
   const levels = useDesk((s) => (s.levels?.length ? s.levels : DEFAULT_LEVELS));
   const claimMilestone = useDesk((s) => s.claimMilestone);
   const [origin, setOrigin] = useState("https://allyinvest.app");
+  const [claimingId, setClaimingId] = useState<string | null>(null);
+  const [claimedAnimationId, setClaimedAnimationId] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window !== "undefined") setOrigin(window.location.origin);
@@ -77,10 +79,20 @@ function ReferralPage() {
     );
   }, [activeMilestones, claimedSet]);
 
+  const milestoneProgress = useMemo(() => {
+    const map = new Map<string, number>();
+    let consumed = 0;
+    for (const milestone of activeMilestones) {
+      map.set(milestone.id, Math.max(0, activeCount - consumed));
+      if (claimedSet.has(milestone.id)) consumed += milestone.count;
+    }
+    return map;
+  }, [activeCount, activeMilestones, claimedSet]);
+
   const nextMilestonePct = useMemo(() => {
     if (!nextMilestone || nextMilestone.count <= 0) return 0;
-    return Math.min(100, Math.round((activeCount / nextMilestone.count) * 100));
-  }, [activeCount, nextMilestone]);
+    return Math.min(100, Math.round(((milestoneProgress.get(nextMilestone.id) ?? 0) / nextMilestone.count) * 100));
+  }, [milestoneProgress, nextMilestone]);
 
   const allClaimed =
     activeMilestones.length > 0 && activeMilestones.every((m) => claimedSet.has(m.id));
@@ -110,12 +122,17 @@ function ReferralPage() {
   );
 
   function handleClaimMilestone(milestoneId: string) {
+    if (claimingId) return;
+    setClaimingId(milestoneId);
     const res = claimMilestone(milestoneId);
+    setClaimingId(null);
     if (!res.ok) {
       toast.error(res.error);
       return;
     }
-    toast.success(`Credited ${money(res.amountCents)} for ${res.title}.`);
+    setClaimedAnimationId(milestoneId);
+    window.setTimeout(() => setClaimedAnimationId(null), 1800);
+    toast.success(`${res.title} claimed — ${money(res.amountCents)} added to withdrawable balance.`);
   }
 
   return (
@@ -274,10 +291,11 @@ function ReferralPage() {
           ) : (
             <ul className="mt-4 divide-y divide-line">
               {activeMilestones.map((m, idx) => {
-                const reached = activeCount >= m.count;
+                const progress = milestoneProgress.get(m.id) ?? 0;
+                const reached = progress >= m.count;
                 const isClaimed = claimedSet.has(m.id);
                 const isNext = !isClaimed && nextMilestone?.id === m.id;
-                const remaining = Math.max(0, m.count - activeCount);
+                const remaining = Math.max(0, m.count - progress);
                 const basisHint =
                   m.rewardType === "percentage"
                     ? `${formatReferralValue(m.rewardType, m.value)} of activated level amount`
