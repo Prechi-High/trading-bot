@@ -29,6 +29,8 @@ type StoredDeskData = {
   joinedAt?: string;
   status?: "Active" | "Inactive" | "Blocked";
   vipOverride?: string;
+  debugEarningEnabled?: boolean;
+  debugEarningIntervalSeconds?: number;
 };
 
 type PgSql = {
