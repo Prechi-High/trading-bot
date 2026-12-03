@@ -83,6 +83,12 @@ function WithdrawalsAdmin() {
               <div className="flex justify-between"><dt>Amount</dt><dd className="font-semibold tabular-nums">{money(current.amountCents)}</dd></div>
               <div className="flex justify-between"><dt>Fee</dt><dd className="tabular-nums">$0.00</dd></div>
               <div className="flex justify-between"><dt>Status</dt><dd>{current.status}</dd></div>
+              <div className="mt-3 rounded-2xl bg-brand-mist p-3">
+                <p className="text-xs text-slate">Network</p>
+                <p className="font-semibold">{current.withdrawalNetwork ?? "Not supplied"}</p>
+                <p className="mt-2 text-xs text-slate">Destination address</p>
+                <p className="mt-1 break-all font-mono text-xs">{current.withdrawalAddress ?? "Not supplied"}</p>
+              </div>
             </dl>
             <div className="mt-4 grid grid-cols-2 gap-2 xl:grid-cols-1">
               <button type="button" onClick={() => act("Completed")} className="h-11 rounded-xl bg-brand px-3 text-sm font-semibold text-surface whitespace-nowrap">Approve</button>
