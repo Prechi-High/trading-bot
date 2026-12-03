@@ -105,8 +105,6 @@ export type PlatformSettings = {
   withdrawalGateMode: WithdrawalGateMode;
   withdrawalMinimumLevel: number;
   withdrawalNetworks: WithdrawalNetwork[];
-  withdrawalMinCents: number;
-  withdrawalNetworks: WithdrawalNetwork[];
 };
 
 type AdminState = {
