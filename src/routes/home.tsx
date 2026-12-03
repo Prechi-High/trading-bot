@@ -13,7 +13,7 @@ import {
   Wallet,
   Zap,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AiSignalEqualizer, InteractiveAreaChart, type ChartDatum } from "@/components/desk/ai-visuals";
 import { Shell } from "@/components/desk/shell";
@@ -66,6 +66,10 @@ function HomePage() {
     releasedAmountCents: number;
   } | null>(null);
   const [countdownSeconds, setCountdownSeconds] = useState<number | null>(null);
+  // Prevent an older background schedule request from overwriting the fresh
+  // post-claim server state. This matters when a poll was already in flight
+  // while the user clicked Collect Earning.
+  const scheduleRequestVersion = useRef(0);
 
   const first = profile.name.split(" ")[0] || "Trader";
   const active = cycle?.status === "active";
@@ -86,9 +90,10 @@ function HomePage() {
     const loadSchedule = async () => {
       if (requestInFlight) return;
       requestInFlight = true;
+      const requestVersion = scheduleRequestVersion.current;
       try {
         const result = await getEarningScheduleStatusFn({ data: { ownerKey: profile.email } });
-        if (!mounted) return;
+        if (!mounted || requestVersion !== scheduleRequestVersion.current) return;
 
         if (result.ok && result.active) {
           setScheduleStatus({
@@ -193,8 +198,15 @@ function HomePage() {
 
   async function handleCollectDaily(debugDays = 0) {
     if (collectingEarning) return;
+
+    // Invalidate any schedule poll that started before this claim. Otherwise
+    // that older response can arrive after the claim and put the button back
+    // into READY even though Supabase has already marked the release claimed.
+    scheduleRequestVersion.current += 1;
     setCollectingEarning(true);
     setJustCollected(false);
+    setScheduleStatus((current) => (current ? { ...current, ready: false } : current));
+    setCountdownSeconds(null);
 
     const res = await claimScheduledEarning(debugDays);
     setCollectingEarning(false);
@@ -205,7 +217,12 @@ function HomePage() {
     }
 
     try {
+      // This request is the authoritative post-claim refresh, so give it a
+      // fresh version and let only its response update the schedule UI.
+      scheduleRequestVersion.current += 1;
+      const refreshVersion = scheduleRequestVersion.current;
       const next = await getEarningScheduleStatusFn({ data: { ownerKey: profile.email } });
+      if (refreshVersion !== scheduleRequestVersion.current) return;
       if (next.ok && next.active) {
         setScheduleStatus({
           secondsUntil: next.secondsUntil,
