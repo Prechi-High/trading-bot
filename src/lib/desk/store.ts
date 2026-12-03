@@ -562,17 +562,7 @@ export const useDesk = create<DeskState>()(
         });
         if (!result.ok) return result;
 
-        set({
-          withdrawableCents: Math.max(0, state.withdrawableCents - result.amountCents),
-          ledger: pushLedger(state.ledger, {
-            kind: "withdrawal",
-            amountCents: -result.amountCents,
-            source: "Withdrawal request · Pending review",
-            status: "pending",
-            withdrawalAddress: address,
-            withdrawalNetwork: networkId,
-          }),
-        });
+        await get().hydrateFromServer(state.profile.email);
         return result;
       },
       claimMilestone: (milestoneId) => {
