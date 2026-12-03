@@ -1001,11 +1001,10 @@ export const getEarningScheduleStatusFn = createServerFn({ method: "POST" })
     const supabase = getSupabaseAdmin();
     if (!supabase) return { ok: false as const, error: "Authoritative schedule service is unavailable." };
 
-    // Keep the read state synchronized with the authoritative Supabase release scheduler.
     const { error: releaseCheckError } = await supabase.rpc("tradebot_release_due_earnings");
     if (releaseCheckError) return { ok: false as const, error: releaseCheckError.message };
 
-    const [deskRes, adminRes, releaseRes] = await Promise.all([
+    const [deskRes, adminRes, releaseRes, claimRes] = await Promise.all([
       supabase.from("tradebot_desk_states").select("data").eq("owner_key", ownerKey).maybeSingle<{ data: unknown }>(),
       supabase.from("tradebot_admin_states").select("data").eq("id", "default").maybeSingle<{ data: unknown }>(),
       supabase.from("tradebot_earning_releases")
@@ -1016,12 +1015,22 @@ export const getEarningScheduleStatusFn = createServerFn({ method: "POST" })
         .order("scheduled_for", { ascending: true })
         .limit(1)
         .maybeSingle<{ id: string; amount_cents: number; scheduled_for: string; released_at: string }>(),
+      supabase.from("tradebot_earning_releases")
+        .select("claimed_at")
+        .eq("owner_key", ownerKey)
+        .eq("status", "claimed")
+        .order("claimed_at", { ascending: false })
+        .limit(1)
+        .maybeSingle<{ claimed_at: string }>(),
     ]);
 
     if (deskRes.error) return { ok: false as const, error: deskRes.error.message };
     if (adminRes.error) return { ok: false as const, error: adminRes.error.message };
     if (releaseRes.error && !isMissingTableError(releaseRes.error.code, releaseRes.error.message)) {
       return { ok: false as const, error: releaseRes.error.message };
+    }
+    if (claimRes.error && !isMissingTableError(claimRes.error.code, claimRes.error.message)) {
+      return { ok: false as const, error: claimRes.error.message };
     }
 
     const desk = parseJsonData<StoredDeskData>(deskRes.data?.data);
@@ -1047,12 +1056,10 @@ export const getEarningScheduleStatusFn = createServerFn({ method: "POST" })
     const level = (admin?.levels ?? []).find((item) => Number(item.id) === Number(cycle.level));
     const global = admin?.settings?.globalEarningSchedule;
     const useGlobal = global?.enabled === true && level?.useGlobalEarningSchedule !== false;
+    const debugEnabled = Boolean(desk?.debugEarningEnabled);
+    const debugIntervalSeconds = Math.max(1, Math.floor(desk?.debugEarningIntervalSeconds ?? 86400));
     const serverNow = new Date();
 
-    // Build the WAT calendar from the authoritative server clock without
-    // reparsing a localized string in the server's own timezone. The previous
-    // approach could shift the calendar by an hour and produce an incorrect
-    // next-release target. Lagos is UTC+1 with no DST.
     const watParts = new Intl.DateTimeFormat("en-GB", {
       timeZone: "Africa/Lagos",
       year: "numeric",
@@ -1092,10 +1099,38 @@ export const getEarningScheduleStatusFn = createServerFn({ method: "POST" })
         serverNow: serverNow.toISOString(),
         watNow: watNow.toISOString(),
         nextAtWAT: releaseRes.data.scheduled_for,
-        label: "Ready to collect",
+        label: debugEnabled ? `Debug · every ${debugIntervalSeconds}s` : "Ready to collect",
         usingGlobal: useGlobal,
         payoutTimeWAT,
         secondsUntil: 0,
+      };
+    }
+
+    if (debugEnabled) {
+      const lastClaimedAt = claimRes.data?.claimed_at ? new Date(claimRes.data.claimed_at) : null;
+      const next = lastClaimedAt
+        ? new Date(lastClaimedAt.getTime() + debugIntervalSeconds * 1000)
+        : serverNow;
+
+      return {
+        ok: true as const,
+        active: true as const,
+        ready: false as const,
+        releasedAmountCents: 0,
+        releaseId: null,
+        releasedAt: null,
+        serverNow: serverNow.toISOString(),
+        watNow: watNow.toISOString(),
+        nextAtWAT: next.toISOString(),
+        label: `Debug · every ${debugIntervalSeconds}s`,
+        usingGlobal: false,
+        payoutTimeWAT: next.toLocaleTimeString("en-US", {
+          timeZone: "Africa/Lagos",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+        }),
+        secondsUntil: Math.max(0, Math.ceil((next.getTime() - serverNow.getTime()) / 1000)),
       };
     }
 
