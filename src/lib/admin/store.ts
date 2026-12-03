@@ -24,6 +24,8 @@ export type AdminUser = {
   cycleStatus: "Live" | "Closing" | null;
   lastActivity: string;
   joined: string;
+  debugEarningEnabled: boolean;
+  debugEarningIntervalSeconds: number;
 };
 
 export type AdminTask = {
@@ -119,6 +121,7 @@ type AdminState = {
   adjustBalance: (userId: string, field: "withdrawableCents" | "tradingCents", deltaCents: number) => void;
   setUserStatus: (userId: string, status: UserStatus) => void;
   setUserVip: (userId: string, vip: Vip) => void;
+  setUserEarningDebug: (userId: string, enabled: boolean, intervalSeconds: number) => void;
   saveLevel: (level: AdminLevel) => void;
   createLevel: () => number;
   updateSettings: (patch: Partial<PlatformSettings>) => void;
@@ -432,6 +435,34 @@ export const useAdmin = create<AdminState>()(
             vip,
           },
         });
+      },
+      setUserEarningDebug: (userId, enabled, intervalSeconds) => {
+        const target = get().users.find((user) => user.id === userId);
+        if (!target) return;
+        const safeInterval = Math.max(1, Math.floor(Number(intervalSeconds) || 1));
+        set({
+          users: get().users.map((user) =>
+            user.id === userId
+              ? { ...user, debugEarningEnabled: enabled, debugEarningIntervalSeconds: safeInterval }
+              : user,
+          ),
+        });
+        note(set, get, {
+          userId,
+          type: "Admin action",
+          amountCents: null,
+          status: "Completed",
+          note: "Earning debug " + (enabled ? "enabled (" + safeInterval + "s interval)" : "disabled") + ".",
+        });
+        queueAdminSync(get);
+        void adminUpdateUserDeskFn({
+          data: {
+            email: target.email,
+            action: "setEarningDebug",
+            debugEnabled: enabled,
+            debugIntervalSeconds: safeInterval,
+          },
+        }).then(() => get().hydrateFromServer());
       },
       saveLevel: (level) => {
         set({ levels: get().levels.map((item) => (item.id === level.id ? level : item)) });
