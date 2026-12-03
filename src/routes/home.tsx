@@ -196,7 +196,7 @@ function HomePage() {
     ? 100
     : Math.min(100, Math.round((activeReferralsCount / Math.max(1, refGoalCount)) * 100));
 
-  async function handleCollectDaily(debugDays = 0) {
+  async function handleCollectDaily() {
     if (collectingEarning) return;
 
     // Invalidate any schedule poll that started before this claim. Otherwise
