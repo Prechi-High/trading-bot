@@ -207,3 +207,16 @@
 .plan-card:hover::before{opacity:1}
 .action-tile{border:1px solid rgba(0,27,46,.08);background:rgba(255,255,255,.82);box-shadow:0 6px 18px rgba(0,27,46,.045);transition:transform 200ms var(--ease-spring),box-shadow 200ms var(--ease-smooth),border-color 180ms var(--ease-smooth)}
 .action-tile:hover{transform:translateY(-3px);border-color:rgba(192,247,121,.55);box-shadow:0 14px 30px rgba(0,27,46,.08)}
+
+
+/* Full-page skeleton loader */
+.skeleton {
+  background: linear-gradient(90deg, #eef2f4 0%, #f8fafb 45%, #eef2f4 100%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes skeleton-shimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
