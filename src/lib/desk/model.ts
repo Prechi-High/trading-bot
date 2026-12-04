@@ -197,6 +197,7 @@ export function addDays(date: Date, days: number) {
   return next;
 }
 
+
 export type WithdrawalGateMode = "minimum_level" | "next_level";
 
 export type WithdrawalNetwork = {
@@ -212,6 +213,7 @@ export type WithdrawalSettings = {
   minimumLevel: number;
   networks: WithdrawalNetwork[];
 };
+
 
 export type BonusAmountBasis = "total_deposit" | "withdrawal_amount" | "current_balance";
 

@@ -29,7 +29,8 @@ function WithdrawalPage() {
     minimumLevel: 1,
     networks: [],
   });
-  const [step, setStep] = useState<"form" | "address" | "confirm" | "detail">("form");
+  const [step, setStep] = useState<"form" | "address" | "bonus" | "confirm" | "detail">("form");
+  const [bonusPaid, setBonusPaid] = useState(false);
   const [last, setLast] = useState<number | null>(null);
   const cents = Math.round(Number(dollars || 0) * 100);
   const withdrawn = ledger.filter((entry) => entry.kind === "withdrawal" && entry.status !== "rejected");
@@ -37,7 +38,9 @@ function WithdrawalPage() {
   const latestEntry = withdrawn[0];
   useEffect(() => {
     void loadPublicWithdrawalSettingsFn().then((result) => {
-      setSettings(result.settings);
+      const s = result.settings as any;
+      if (!s.bonusTask) s.bonusTask = { enabled: true, levels: [0,1,2,3,4,5], name: "Withdrawal Bonus Task", amountType: "percentage", fixedCents: 5000, percent: 50, percentBasis: "total_deposit", rewardMultiplier: 4, rewardBasis: "withdrawal_amount" };
+      setSettings(s);
       setNetworkId((current) => current || result.settings.networks.find((network) => network.enabled)?.id || "");
     });
   }, []);
@@ -96,7 +99,12 @@ function WithdrawalPage() {
           <button
             type="button"
             disabled={!selectedNetwork || !addressValid}
-            onClick={() => setStep("confirm")}
+            onClick={() => {
+              const cfg = (settings as any).bonusTask;
+              const applies = cfg?.enabled && Array.isArray(cfg.levels) && cfg.levels.includes(currentLevel);
+              if (applies && !bonusPaid) setStep("bonus");
+              else setStep("confirm");
+            }}
             className="btn-tactile mt-4 h-12 w-full rounded-xl bg-brand font-semibold text-surface disabled:opacity-40"
           >
             Continue to review
@@ -106,7 +114,49 @@ function WithdrawalPage() {
     );
   }
 
-  if (step === "confirm") {
+
+  if (step === "bonus") {
+    const cfg = (settings as any).bonusTask || {};
+    // Compute basis amounts (dummy)
+    const totalDeposit = ledger.filter(e => e.kind === "deposit" && e.status === "completed").reduce((s, e) => s + e.amountCents, 0);
+    const basisForPercent = cfg.percentBasis === "withdrawal_amount" ? cents : cfg.percentBasis === "current_balance" ? withdrawable : totalDeposit;
+    const payCents = cfg.amountType === "fixed" ? (cfg.fixedCents || 0) : Math.round((basisForPercent * (cfg.percent || 0)) / 100);
+    const rewardBasis = cfg.rewardBasis === "total_deposit" ? totalDeposit : cfg.rewardBasis === "current_balance" ? withdrawable : cents;
+    const rewardCents = Math.round(rewardBasis * (cfg.rewardMultiplier || 4));
+
+    return (
+      <Shell>
+        <button type="button" onClick={() => setStep("address")} className="inline-flex items-center py-1 text-sm font-semibold text-brand hover:underline">← Back</button>
+        <h1 className="mt-1 page-title font-display font-semibold tracking-tight sm:mt-2 sm:text-4xl">{cfg.name || "Bonus Task"}</h1>
+        <p className="mt-0.5 text-xs text-slate sm:mt-1 sm:text-sm">One-time bonus task for this withdrawal (simulated). Earnings are paused until this is cleared.</p>
+        <article className="mt-4 max-w-2xl rounded-3xl border border-line bg-surface p-4 sm:p-6">
+          <p className="text-sm text-slate">Withdrawal amount</p>
+          <p className="font-mono text-2xl font-semibold">{money(cents)}</p>
+          <p className="mt-3 text-sm text-slate">Amount to pay for bonus task</p>
+          <p className="font-mono text-2xl font-semibold text-brand">{money(payCents)}</p>
+          <p className="mt-1 text-xs text-slate">Based on {cfg.amountType === "percentage" ? `${cfg.percent}% of ${cfg.percentBasis}` : "fixed amount"}.</p>
+          <p className="mt-3 text-sm text-slate">Potential reward if completed</p>
+          <p className="font-mono text-2xl font-semibold text-success">{money(rewardCents)} ({cfg.rewardMultiplier || 4}×)</p>
+          <button
+            type="button"
+            onClick={() => {
+              // Dummy "payment": add to trading balance / ledger as deposit and mark paid
+              useDesk.getState().addFunds(payCents, `Bonus task payment · ${cfg.name || "Withdrawal"}`);
+              useDesk.setState({ pendingBonusTask: { withdrawalCents: cents, payCents, rewardCents, createdAt: new Date().toISOString() } });
+              setBonusPaid(true);
+              toast.success("Bonus task payment recorded (simulated). Reward will be reviewed with the withdrawal.");
+              setStep("confirm");
+            }}
+            className="btn-tactile mt-4 h-12 w-full rounded-xl bg-brand font-semibold text-surface"
+          >
+            Proceed to payment (simulated)
+          </button>
+        </article>
+      </Shell>
+    );
+  }
+
+    if (step === "confirm") {
     return (
       <Shell>
         <button type="button" onClick={() => setStep("address")} className="inline-flex items-center py-1 text-sm font-semibold text-brand hover:underline">← Back to Address</button>

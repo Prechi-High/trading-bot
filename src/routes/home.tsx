@@ -50,6 +50,7 @@ function HomePage() {
   const claimedMilestoneIds = useDesk((s) => s.claimedMilestoneIds);
   const checkedInDate = useDesk((s) => s.checkedInDate);
   const bonusTradeClaimed = useDesk((s) => s.bonusTradeClaimed);
+  const pendingBonusTask = useDesk((s) => s.pendingBonusTask);
   const claimScheduledEarning = useDesk((s) => s.claimScheduledEarning);
   const checkIn = useDesk((s) => s.checkIn);
   const claimBonusTrade = useDesk((s) => s.claimBonusTrade);
@@ -264,6 +265,14 @@ function HomePage() {
 
   return (
     <Shell>
+      <div className="mb-4 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <strong>Disclaimer:</strong> This is a dummy / educational experiment. Nothing here is real money, real trading, or real withdrawals. All balances, rates, and tasks are simulated for demonstration only.
+      </div>
+      {pendingBonusTask ? (
+        <div className="mb-4 rounded-2xl border border-orange-300 bg-orange-50 px-4 py-3 text-sm text-orange-900">
+          Earnings are paused while your withdrawal bonus task is pending. Days continue to count, but daily income will not be credited until the task is cleared.
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-medium text-slate sm:text-sm" suppressHydrationWarning>{greeting()}, {first}</p>

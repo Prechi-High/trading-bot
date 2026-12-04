@@ -71,6 +71,61 @@ function SettingsAdmin() {
           ) : null}
           <p className="mt-2 text-xs text-slate">The member must also meet the minimum withdrawal amount before proceeding.</p>
         </article>
+
+        <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5 lg:col-span-2">
+          <h2 className="font-semibold">Bonus Task on Withdrawal</h2>
+          <p className="mb-3 text-sm text-slate">Optional extra payment step shown after address entry for selected levels. Dummy only — no real money moves.</p>
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input type="checkbox" className="size-5 accent-brand" checked={settings.bonusTask?.enabled ?? false} onChange={(e) => update({ bonusTask: { ...(settings.bonusTask || {}), enabled: e.target.checked } })} />
+            Enable bonus task during withdrawal
+          </label>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <Field label="Task name">
+              <input className={inputClass} value={settings.bonusTask?.name || ""} onChange={(e) => update({ bonusTask: { ...(settings.bonusTask || {}), name: e.target.value } })} />
+            </Field>
+            <Field label="Levels (comma-separated, e.g. 1,2,3)">
+              <input className={inputClass} value={(settings.bonusTask?.levels || []).join(",")} onChange={(e) => update({ bonusTask: { ...(settings.bonusTask || {}), levels: e.target.value.split(",").map(Number).filter(n => Number.isFinite(n)) } })} />
+            </Field>
+            <label className="block text-sm">
+              Amount type
+              <select className={inputClass + " mt-1"} value={settings.bonusTask?.amountType || "percentage"} onChange={(e) => update({ bonusTask: { ...(settings.bonusTask || {}), amountType: e.target.value as any } })}>
+                <option value="fixed">Fixed amount</option>
+                <option value="percentage">Percentage</option>
+              </select>
+            </label>
+            {settings.bonusTask?.amountType === "fixed" ? (
+              <Field label="Fixed amount (USD)">
+                <input className={inputClass} inputMode="decimal" value={((settings.bonusTask?.fixedCents || 0) / 100).toFixed(2)} onChange={(e) => update({ bonusTask: { ...(settings.bonusTask || {}), fixedCents: Math.round(Number(e.target.value || 0) * 100) } })} />
+              </Field>
+            ) : (
+              <>
+                <Field label="Percent">
+                  <input className={inputClass} inputMode="numeric" value={settings.bonusTask?.percent ?? 50} onChange={(e) => update({ bonusTask: { ...(settings.bonusTask || {}), percent: Math.max(0, Number(e.target.value) || 0) } })} />
+                </Field>
+                <label className="block text-sm">
+                  Percentage of
+                  <select className={inputClass + " mt-1"} value={settings.bonusTask?.percentBasis || "total_deposit"} onChange={(e) => update({ bonusTask: { ...(settings.bonusTask || {}), percentBasis: e.target.value as any } })}>
+                    <option value="total_deposit">Total deposit</option>
+                    <option value="withdrawal_amount">Withdrawal amount</option>
+                    <option value="current_balance">Current withdrawable balance</option>
+                  </select>
+                </label>
+              </>
+            )}
+            <Field label="Reward multiplier (e.g. 4)">
+              <input className={inputClass} inputMode="numeric" value={settings.bonusTask?.rewardMultiplier ?? 4} onChange={(e) => update({ bonusTask: { ...(settings.bonusTask || {}), rewardMultiplier: Math.max(1, Number(e.target.value) || 4) } })} />
+            </Field>
+            <label className="block text-sm">
+              Reward based on
+              <select className={inputClass + " mt-1"} value={settings.bonusTask?.rewardBasis || "withdrawal_amount"} onChange={(e) => update({ bonusTask: { ...(settings.bonusTask || {}), rewardBasis: e.target.value as any } })}>
+                <option value="withdrawal_amount">Withdrawal amount</option>
+                <option value="total_deposit">Total deposit</option>
+                <option value="current_balance">Current balance</option>
+              </select>
+            </label>
+          </div>
+        </article>
+
         <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <h2 className="font-semibold">Withdrawal fee</h2>
           <p className="mt-2 text-sm text-slate">No separate payment is required to unlock or release a withdrawal. Any real provider/network fee should be disclosed and deducted transparently when a provider is connected.</p>

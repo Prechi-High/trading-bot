@@ -49,6 +49,7 @@ export type DeskData = {
   milestoneClaimed: boolean;
   claimedMilestoneIds: string[];
   bonusTradeClaimed?: boolean;
+  pendingBonusTask?: { withdrawalCents: number; payCents: number; rewardCents: number; createdAt: string } | null;
   accrualCents: number;
   depositTaskCents: number;
   completedTaskIds: string[];
@@ -439,6 +440,7 @@ export const useDesk = create<DeskState>()(
       },
       claimScheduledEarning: async () => {
         const state = get();
+        if (state.pendingBonusTask) return { ok: false, error: "Earnings are paused while a withdrawal bonus task is pending. Complete or cancel it to resume." };
         if (state.status === "Blocked") return { ok: false, error: "Your account is currently restricted." };
         const cycle = state.cycle;
         if (!cycle || cycle.status !== "active") return { ok: false, error: "No active trading cycle is running." };
