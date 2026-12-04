@@ -479,8 +479,7 @@ export const registerAccountFn = createServerFn({ method: "POST" })
       const now = new Date().toISOString();
       const fullName = `${first} ${last}`.trim();
       const freshDesk = buildFreshDeskData(fullName, email, now);
-      const { getSupabaseAdmin } = await import("@/lib/supabase.server");
-      const supabase = getSupabaseAdmin();
+      // When DATABASE_URL is configured (the VPS), use the authoritative PostgreSQL database directly.\n      // Vercel does not have DATABASE_URL, so it continues to use Supabase.\n      const pgSql = await getPostgresSql();\n      const { getSupabaseAdmin } = await import("@/lib/supabase.server");\n      const supabase = pgSql ? null : getSupabaseAdmin();
 
       if (supabase) {
         const { data: existing, error: existErr } = await supabase
