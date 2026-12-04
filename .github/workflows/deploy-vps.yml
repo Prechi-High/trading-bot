@@ -28,18 +28,41 @@ jobs:
           chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
 
-          ssh "$VPS_USER@$VPS_HOST" "export DATABASE_URL='$(printf '%s' "$DATABASE_URL" | sed "s/'/'\\''/g")'; export DATABASE_URL" << 'EOF'
+          ssh "$VPS_USER@$VPS_HOST" "export DATABASE_URL='$(printf '%s' "$DATABASE_URL" | sed "s/'/'\\''/g")'; export EXPECTED_SHA='${GITHUB_SHA}'; export DATABASE_URL" << 'EOF'
             set -e
             cd /var/www/ally-invest
+
             git fetch origin main
             git reset --hard origin/main
+
+            ACTUAL_SHA="$(git rev-parse HEAD)"
+            if [ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]; then
+              echo "VPS source is not the commit being deployed: expected $EXPECTED_SHA, got $ACTUAL_SHA"
+              exit 1
+            fi
+
             npm ci
             npm run build
-            pm2 restart ally-invest --update-env
+
+            if [ ! -f ".output/server/index.mjs" ]; then
+              echo "Production server build was not created at .output/server/index.mjs"
+              exit 1
+            fi
+
+            pm2 delete ally-invest >/dev/null 2>&1 || true
+            HOST=0.0.0.0 PORT=3000 DATABASE_URL="$DATABASE_URL" pm2 start .output/server/index.mjs --name ally-invest --cwd /var/www/ally-invest
             pm2 save
 
             if ! pm2 env $(pm2 id ally-invest | tail -n 1 | tr -dc '0-9') 2>/dev/null | grep -q '^DATABASE_URL='; then
               echo "PM2 is not receiving DATABASE_URL; refusing to leave the app on the PGLite fallback."
               exit 1
             fi
+
+            sleep 3
+            if ! curl -fsS http://127.0.0.1:3000/ | grep -q "Automated Trading Built for Clarity and Scale"; then
+              echo "VPS health check failed: the live process is not serving the current production build."
+              exit 1
+            fi
+
+            echo "VPS deployment verified: $ACTUAL_SHA"
           EOF
