@@ -3,6 +3,7 @@ import { AuthProvider } from "@/lib/auth/provider";
 import { PageGate } from "@/components/page-gate";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
 import { Toaster } from "sonner";
+import { AppLoadingSkeleton } from "@/components/app-loading-skeleton";
 import appCss from "../styles.css?url";
 
 const APP_NAME = "Ally Invest";
@@ -34,6 +35,7 @@ export const Route = createRootRoute({
         <HeadContent />
       </head>
       <body>
+        <AppLoadingSkeleton />
         <PreviewHostBridge />
         <AuthProvider>
           <PageGate>
