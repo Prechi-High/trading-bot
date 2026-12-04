@@ -16,18 +16,30 @@ jobs:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "Missing GitHub Actions secret: DATABASE_URL"
+            exit 1
+          fi
+
           mkdir -p ~/.ssh
           printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
 
-          ssh "$VPS_USER@$VPS_HOST" << 'EOF'
+          ssh "$VPS_USER@$VPS_HOST" "export DATABASE_URL='$(printf '%s' "$DATABASE_URL" | sed "s/'/'\\''/g")'; export DATABASE_URL" << 'EOF'
             set -e
             cd /var/www/ally-invest
             git fetch origin main
             git reset --hard origin/main
-                      npm ci
+            npm ci
             npm run build
             pm2 restart ally-invest --update-env
+            pm2 save
+
+            if ! pm2 env $(pm2 id ally-invest | tail -n 1 | tr -dc '0-9') 2>/dev/null | grep -q '^DATABASE_URL='; then
+              echo "PM2 is not receiving DATABASE_URL; refusing to leave the app on the PGLite fallback."
+              exit 1
+            fi
           EOF
