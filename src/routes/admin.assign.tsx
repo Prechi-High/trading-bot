@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { money } from "@/components/admin/bits";
+import { AdminBrief, money } from "@/components/admin/bits";
 import { useAdmin, userById, type Assignment } from "@/lib/admin/store";
 import { cn } from "@/lib/utils";
 
@@ -42,6 +42,7 @@ function AssignPage() {
       <p className="text-xs text-slate sm:text-sm">Tasks & Bonuses / Assign Task</p>
       <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-4xl">Assign Task</h1>
       <p className="mt-1 text-sm text-slate">Attach up to 3 bonus tasks to a registered member account.</p>
+      <AdminBrief example="For a $200 withdrawal, a 20% task means a $40 task amount. If the reward multiplier is 4×, the simulated reward basis would be $160 under that rule.">Assigning a task changes what the selected member sees in their task flow. The preview explains the amount and reward before you assign it.</AdminBrief>
       <article className="mt-4 flex flex-col gap-3 rounded-3xl border border-line bg-surface p-4 sm:mt-5 sm:flex-row sm:items-center">
         <div className="min-w-0 flex-1">
           <p className="font-semibold">{user ? user.name : "No registered users yet"}</p>
