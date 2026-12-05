@@ -187,7 +187,7 @@ function SettingsAdmin() {
                 </label>
               </>
             )}
-          </div>
+          </div></div>
         </article>
 
         <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5">
