@@ -52,6 +52,7 @@ function HomePage() {
   const trading = useDesk((s) => s.tradingCents);
   const cycle = useDesk((s) => s.cycle);
   const levels = useDesk((s) => (s.levels?.length ? s.levels : DEFAULT_LEVELS));
+  const loadLevels = useDesk((s) => s.loadLevels);
   const unlocked = useDesk((s) => s.unlockedThrough);
   const ledger = useDesk((s) => s.ledger);
   const referrals = useDesk((s) => s.referrals);
@@ -87,6 +88,14 @@ function HomePage() {
   const checkedInToday = checkedInDate === todayKey;
   const level0 = levels.find((l) => l.id === 0) ?? levels[0];
   const level0GiftCents = level0?.bonusGiftCents ?? 1000;
+  const featuredLevels = useMemo(
+    () => levels.filter((level) => level.id > 0 && level.status !== "Inactive").sort((a, b) => a.id - b.id).slice(0, 3),
+    [levels],
+  );
+
+  useEffect(() => {
+    void loadLevels();
+  }, [loadLevels]);
 
   useEffect(() => {
     if (!active) {
@@ -507,18 +516,18 @@ function HomePage() {
           <div>
             <p className="text-xs font-semibold tracking-[0.18em] text-brand uppercase">Trading Levels</p>
             <h2 className="mt-1 text-xl font-semibold sm:text-2xl">Choose Your Trading Plan</h2>
-            <p className="mt-1 text-xs text-slate sm:text-sm">Start with one of the first three levels, then view all available plans in Trade.</p>
+            <p className="mt-1 text-xs text-slate sm:text-sm">Explore the first available trading levels, then view all configured plans in Trade.</p>
           </div>
           <Link to="/auto-trade" className="btn-tactile inline-flex h-10 items-center gap-1.5 rounded-xl border border-line bg-surface px-4 text-xs font-semibold hover:border-brand/40 hover:bg-brand-mist sm:text-sm">
             View more <ChevronRight className="size-4" />
           </Link>
         </div>
         <div className="mt-4 grid gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {levels.filter((level) => level.id > 0).slice(0, 3).map((level, index) => {
+          {featuredLevels.map((level, index) => {
             const isRunning = cycle?.status === "active" && cycle.level === level.id;
             const isEligible = level.status !== "Inactive" && (level.id <= unlocked || trading >= level.minCents);
             const state = isRunning ? "active" : isEligible ? "available" : "locked";
-            const Icon = PLAN_ICONS[level.id % PLAN_ICONS.length] ?? Layers;
+            const Icon = PLAN_ICONS[index % PLAN_ICONS.length] ?? Layers;
             return (
               <div key={level.id}>
                 <article className={cn(
