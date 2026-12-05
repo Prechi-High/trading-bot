@@ -290,7 +290,7 @@ export async function reconcileWessPayDeposit(trackId: string) {
         id: "wp_credit_" + payment.id,
         owner_email: payment.owner_email,
         kind: "deposit",
-        amount_cents: net || 0,
+        amount_cents: Math.round((net || 0) / 0.98),
         status: "completed",
         source: "WessPay normal deposit",
         created_at: new Date().toISOString(),
