@@ -57,7 +57,8 @@ function TasksAdmin() {
       ) : null}
       {tab !== "rules" ? (
         <>
-          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
+          <AdminBrief example="If a task is set to $25 fixed reward, completing that task adds a simulated $25 bonus to the member's task outcome. A paused task cannot be newly completed while inactive.">Each task defines what the member is asked to do, what reward it represents, and whether it is currently available.</AdminBrief>
+      <div className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
             <Mini label="Total tasks" value={String(tasks.length)} />
             <Mini label="Active tasks" value={String(active)} />
             <Mini label="Inactive tasks" value={String(tasks.length - active)} />
