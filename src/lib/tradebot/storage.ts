@@ -1660,9 +1660,18 @@ export const saveDeskStateFn = createServerFn({ method: "POST" })
     if (!saved) {
       const pgSql = await getPostgresSql();
       if (pgSql) {
+        const existingRows = await pgSql<{ data: unknown }>`
+          SELECT data FROM tradebot_desk_states WHERE owner_key = ${ownerKey} LIMIT 1
+        `;
+        const existing = parseJsonData<StoredDeskData>(existingRows[0]?.data);
+        if (existing) {
+          if (Array.isArray(existing.assignedWithdrawalTasks)) parsed.assignedWithdrawalTasks = existing.assignedWithdrawalTasks;
+          if (existing.withdrawalReceipts) parsed.withdrawalReceipts = existing.withdrawalReceipts;
+          if (existing.pendingBonusTask !== undefined) parsed.pendingBonusTask = existing.pendingBonusTask;
+        }
         await pgSql`
           INSERT INTO tradebot_desk_states (owner_key, data, updated_at)
-          VALUES (${ownerKey}, ${data.json}::jsonb, now())
+          VALUES (${ownerKey}, ${JSON.stringify(parsed)}::jsonb, now())
           ON CONFLICT (owner_key) DO UPDATE SET
             data = EXCLUDED.data,
             updated_at = now()
