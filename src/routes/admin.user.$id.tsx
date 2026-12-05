@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { money, Pill, when } from "@/components/admin/bits";
+import { AdminBrief, money, Pill, when } from "@/components/admin/bits";
 import { useAdmin, type Vip } from "@/lib/admin/store";
 
 export const Route = createFileRoute("/admin/user/$id")({
@@ -49,6 +49,7 @@ function UserDetail() {
 
   return (
     <div>
+      <AdminBrief example="If you credit $50 to Withdrawable Balance, the member's withdrawable balance increases by exactly $50; changing their level changes which plan rules apply to that member.">Account actions here affect one member only. Review the preview before changing balances, status, level, or debug behavior.</AdminBrief>
       <p className="text-xs text-slate sm:text-sm">Users / User Detail</p>
       <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-4xl">User Detail</h1>
       <p className="mt-1 text-sm text-slate">Manage this registered member’s balances, status, and plan access.</p>
