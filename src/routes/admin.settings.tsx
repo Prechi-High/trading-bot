@@ -3,7 +3,8 @@ import { toast } from "sonner";
 import { useEffect, useState } from "react";
 import { activateTelegramMiniAppFn, getTelegramPlatformStatusFn, saveTelegramPlatformConfigFn } from "@/lib/telegram";
 import { AdminBrief, Field, inputClass } from "@/components/admin/bits";
-import { useAdmin } from "@/lib/admin/store";\nimport { getWessPayStatusFn, saveWessPayConfigFn, testWessPayConnectionFn } from "@/lib/tradebot/wesspay-server";
+import { useAdmin } from "@/lib/admin/store";
+import { getWessPayStatusFn, saveWessPayConfigFn, testWessPayConnectionFn } from "@/lib/tradebot/wesspay-server";
 
 export const Route = createFileRoute("/admin/settings")({
   component: SettingsAdmin,
