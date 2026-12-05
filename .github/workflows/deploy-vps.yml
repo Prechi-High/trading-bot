@@ -64,5 +64,15 @@ jobs:
               exit 1
             fi
 
+            echo "Checking the public domain is actually routed to this newly deployed process..."
+            PUBLIC_HTML="$(curl -fsS https://paypaypay.name.ng/ || true)"
+            if ! printf '%s' "$PUBLIC_HTML" | grep -q "Start with our configured welcome level"; then
+              echo "Public domain check failed: paypaypay.name.ng is not serving the current main-branch build."
+              echo "The local PM2 process is current, but the public domain appears to be routed to another/older service."
+              exit 1
+            fi
+
+            echo "Public domain verified: paypaypay.name.ng is serving the current production build."
+
             echo "VPS deployment verified: $ACTUAL_SHA"
           EOF
