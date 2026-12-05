@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { resolveTelegramOwnerKey } from "@/lib/telegram-session";
 import {
   addDays,
   computeMilestoneRewardCents,
@@ -1019,7 +1020,7 @@ export const updatePasswordFn = createServerFn({ method: "POST" })
 export const getEarningScheduleStatusFn = createServerFn({ method: "POST" })
   .validator((input: { ownerKey: string }) => input)
   .handler(async ({ data }) => {
-    const ownerKey = data.ownerKey.trim().toLowerCase();
+    const ownerKey = resolveTelegramOwnerKey(data.ownerKey);
     if (!ownerKey) return { ok: false as const, error: "Account email is required." };
 
     const { getSupabaseAdmin } = await import("@/lib/supabase.server");
@@ -1237,7 +1238,7 @@ export const getEarningScheduleStatusFn = createServerFn({ method: "POST" })
 export const claimCyclePayoutFn = createServerFn({ method: "POST" })
   .validator((input: { ownerKey: string }) => input)
   .handler(async ({ data }) => {
-    const ownerKey = data.ownerKey.trim().toLowerCase();
+    const ownerKey = resolveTelegramOwnerKey(data.ownerKey);
     if (!ownerKey) return { ok: false as const, error: "Account email is required." };
 
     const { getSupabaseAdmin } = await import("@/lib/supabase.server");
@@ -1302,7 +1303,7 @@ export const mutateDeskStateFn = createServerFn({ method: "POST" })
     }) => input,
   )
   .handler(async ({ data }) => {
-    const ownerKey = data.ownerKey.trim().toLowerCase();
+    const ownerKey = resolveTelegramOwnerKey(data.ownerKey);
     if (!ownerKey) return { ok: false as const, error: "Account is required." };
 
     const { getSupabaseAdmin } = await import("@/lib/supabase.server");
@@ -1565,7 +1566,7 @@ export const mutateDeskStateFn = createServerFn({ method: "POST" })
 export const loadDeskStateFn = createServerFn({ method: "POST" })
   .validator((input: { ownerKey: string }) => input)
   .handler(async ({ data }): Promise<{ json: string | null }> => {
-    const ownerKey = data.ownerKey.trim().toLowerCase();
+    const ownerKey = resolveTelegramOwnerKey(data.ownerKey);
     if (!ownerKey) return { json: null };
 
     const { getSupabaseAdmin } = await import("@/lib/supabase.server");
@@ -1890,7 +1891,7 @@ async function checkAndRewardReferrerOnDeposit(
 export const saveDeskStateFn = createServerFn({ method: "POST" })
   .validator((input: { ownerKey: string; json: string }) => input)
   .handler(async ({ data }): Promise<{ ok: true }> => {
-    const ownerKey = data.ownerKey.trim().toLowerCase();
+    const ownerKey = resolveTelegramOwnerKey(data.ownerKey);
     if (!ownerKey) return { ok: true };
     const parsed = JSON.parse(data.json) as StoredDeskData;
 
@@ -2157,7 +2158,7 @@ export const loadPublicWithdrawalSettingsFn = createServerFn({ method: "POST" })
 export const submitWithdrawalFn = createServerFn({ method: "POST" })
   .validator((input: { ownerKey: string; amountCents: number; address: string; networkId: string }) => input)
   .handler(async ({ data }): Promise<{ ok: true; id: string; amountCents: number } | { ok: false; error: string }> => {
-    const ownerKey = data.ownerKey.trim().toLowerCase();
+    const ownerKey = resolveTelegramOwnerKey(data.ownerKey);
     const address = data.address.trim();
     const amountCents = Math.round(Number(data.amountCents));
     if (!ownerKey) return { ok: false, error: "Account email is required." };
@@ -2746,7 +2747,7 @@ function applyAdminDeskMutation(
 export const completeWithdrawalTaskFn = createServerFn({ method: "POST" })
   .validator((input: { ownerKey: string; taskId: string; withdrawalId: string; payCents: number; rewardCents: number }) => input)
   .handler(async ({ data }): Promise<{ ok: true; newWithdrawalCents: number } | { ok: false; error: string }> => {
-    const ownerKey = data.ownerKey.trim().toLowerCase();
+    const ownerKey = resolveTelegramOwnerKey(data.ownerKey);
     if (!ownerKey) return { ok: false, error: "Account required." };
     // payCents/rewardCents are intentionally ignored. Money is calculated from the server-stored task and desk state.
     const { getSupabaseAdmin } = await import("@/lib/supabase.server");
