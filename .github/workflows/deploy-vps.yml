@@ -74,5 +74,29 @@ jobs:
 
             echo "Public domain verified: paypaypay.name.ng is serving the current production build."
 
+            echo "=== ROUTING DIAGNOSTICS ==="
+            echo "--- listening ports ---"
+            ss -lntp || true
+            echo "--- PM2 ---"
+            pm2 status || true
+            echo "--- processes matching web servers ---"
+            ps -ef | grep -E "nginx|apache|caddy|node|ally-invest" | grep -v grep || true
+            echo "--- nginx config ---"
+            nginx -T 2>&1 | tail -n 120 || true
+            echo "--- apache vhosts ---"
+            apachectl -S 2>&1 || true
+            echo "--- domain resolution from VPS ---"
+            getent hosts paypaypay.name.ng || true
+            echo "--- localhost response headers ---"
+            curl -fsSI http://127.0.0.1:3000/ || true
+            echo "--- public response headers ---"
+            curl -fsSI https://paypaypay.name.ng/ || true
+            echo "--- response hashes ---"
+            curl -fsS http://127.0.0.1:3000/ | sha256sum || true
+            curl -fsS https://paypaypay.name.ng/ | sha256sum || true
+            echo "--- public markers ---"
+            curl -fsS https://paypaypay.name.ng/ | grep -Eo "LIVE AI MONITOR|Withdrawable Balance|Claim Starter Bonus|Level 0 Welcome Bonus Available|Automated Trading Built for Clarity and Scale" | sort -u || true
+            echo "=== END ROUTING DIAGNOSTICS ==="
+
             echo "VPS deployment verified: $ACTUAL_SHA"
           EOF
