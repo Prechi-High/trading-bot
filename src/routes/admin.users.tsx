@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
+import { deleteTradebotUserFn } from "@/lib/tradebot/admin-delete.server";
 import { AdminBrief, money, Pill } from "@/components/admin/bits";
 import { useAdmin, type TaskState, type UserStatus, type Vip } from "@/lib/admin/store";
 
@@ -15,6 +17,8 @@ const PAGE = 10;
 function UsersAdmin() {
   const users = useAdmin((s) => s.users);
   const setSelectedUser = useAdmin((s) => s.setSelectedUser);
+  const hydrateFromServer = useAdmin((s) => s.hydrateFromServer);
+  const [deletingId, setDeletingId] = useState("");
   const { q } = Route.useSearch();
   const [query, setQuery] = useState(q);
   const [status, setStatus] = useState<"all" | UserStatus>("all");
@@ -42,6 +46,32 @@ function UsersAdmin() {
   const inactive = users.filter((user) => user.status === "Inactive").length;
   const withdrawable = users.reduce((sum, user) => sum + user.withdrawableCents, 0);
   const trading = users.reduce((sum, user) => sum + user.tradingCents, 0);
+
+  async function deleteUser(user: (typeof users)[number]) {
+    const confirmation = window.prompt(`Permanently delete ${user.name}? Type their email address to confirm: ${user.email}`);
+    if (confirmation === null) return;
+    if (confirmation.trim().toLowerCase() !== user.email.toLowerCase()) {
+      toast.error("The email confirmation did not match.");
+      return;
+    }
+    const adminDeletePassword = window.prompt("Enter the secure account-deletion password configured in Vercel:");
+    if (!adminDeletePassword) return;
+    setDeletingId(user.id);
+    try {
+      const result = await deleteTradebotUserFn({ data: { email: user.email, confirmation: confirmation.trim().toLowerCase(), adminDeletePassword } });
+      if (!result.ok) {
+        toast.error(result.error || "Could not delete this user.");
+        return;
+      }
+      await hydrateFromServer();
+      toast.success(`${user.name}'s account and associated records were deleted.`);
+      setSelectedUser("");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not delete this user.");
+    } finally {
+      setDeletingId("");
+    }
+  }
 
   function reset() {
     setQuery("");
@@ -112,7 +142,10 @@ function UsersAdmin() {
                   <p className="font-semibold">{user.name}</p>
                   <p className="break-all text-xs text-slate">{user.id} · {user.authProvider === "telegram" ? `Telegram ID: ${user.publicId}` : user.email}</p>
                 </div>
-                <Link to="/admin/user/$id" params={{ id: user.id }} onClick={() => setSelectedUser(user.id)} className="inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-full border border-brand px-3.5 py-1 text-sm font-semibold text-brand">View</Link>
+                <div className="flex shrink-0 items-center gap-2">
+                  <Link to="/admin/user/$id" params={{ id: user.id }} onClick={() => setSelectedUser(user.id)} className="inline-flex min-h-10 items-center whitespace-nowrap rounded-full border border-brand px-3.5 py-1 text-sm font-semibold text-brand">View</Link>
+                  <button type="button" disabled={deletingId === user.id} onClick={() => void deleteUser(user)} className="inline-flex min-h-10 items-center whitespace-nowrap rounded-full border border-danger/30 px-3.5 py-1 text-sm font-semibold text-danger disabled:opacity-50">{deletingId === user.id ? "Deleting…" : "Delete"}</button>
+                </div>
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-2 text-xs sm:text-sm">
                 <Pill tone={user.status === "Active" ? "green" : user.status === "Blocked" ? "red" : "slate"}>{user.status}</Pill>
