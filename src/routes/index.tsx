@@ -109,16 +109,17 @@ function Landing() {
         </div>
       </header>
 
-      <section id="home" className="mx-auto grid max-w-6xl items-center gap-8 px-4 py-10 sm:gap-12 sm:px-5 sm:py-16 lg:grid-cols-[1.05fr_0.95fr]">
+      <section id="home" className="bg-brand-deep text-white">
+        <div className="mx-auto grid max-w-6xl items-center gap-8 px-4 py-10 sm:gap-12 sm:px-5 sm:py-16 lg:grid-cols-[1.05fr_0.95fr]">
         <div className="animate-fade-up">
-          <div className="inline-flex items-center gap-2.5 text-xs font-semibold tracking-wider text-brand uppercase">
+          <div className="inline-flex items-center gap-2.5 text-xs font-semibold tracking-wider text-brand-soft uppercase">
             <AiSignalEqualizer active tone="brand" />
             <span>AI Trading Automation</span>
           </div>
           <h1 className="mt-4 font-display text-3xl leading-[1.08] font-semibold tracking-tight text-balance sm:mt-5 sm:text-5xl">
             Automated Trading Built for Clarity and Scale
           </h1>
-          <p className="mt-4 max-w-md text-sm leading-relaxed text-slate sm:text-base">
+          <p className="mt-4 max-w-md text-sm leading-relaxed text-white/75 sm:text-base">
             Start with our configured welcome level or unlock higher yield tiers. Activate a plan, let the bot operate, and track every return in real time.
           </p>
           <div className="mt-7 flex flex-col gap-2.5 sm:mt-8 sm:flex-row sm:flex-wrap sm:gap-3">
@@ -131,7 +132,7 @@ function Landing() {
             </Link>
             <Link
               to="/login"
-              className="btn-tactile inline-flex h-12 items-center justify-center rounded-xl border border-line bg-surface px-6 text-sm font-semibold whitespace-nowrap hover:border-brand/40"
+              className="btn-tactile inline-flex h-12 items-center justify-center rounded-xl border border-white/20 bg-white/10 px-6 text-sm font-semibold whitespace-nowrap text-white backdrop-blur-sm hover:border-white/40 hover:bg-white/15"
             >
               Log In
             </Link>
@@ -148,6 +149,7 @@ function Landing() {
         </div>
         <div className="animate-fade-up hidden md:block">
           <PreviewCard />
+        </div>
         </div>
       </section>
 
