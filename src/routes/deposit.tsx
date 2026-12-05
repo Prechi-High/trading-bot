@@ -6,6 +6,7 @@ import { Shell } from "@/components/desk/shell";
 import { money } from "@/lib/desk/model";
 import { useDesk } from "@/lib/desk/store";
 import { cn } from "@/lib/utils";
+import { createWessPayDepositFn, reconcileWessPayDepositFn } from "@/lib/tradebot/wesspay-server";
 
 export const Route = createFileRoute("/deposit")({
   component: DepositPage,
@@ -21,18 +22,48 @@ function DepositPage() {
   const [method, setMethod] = useState<(typeof METHODS)[number]>("Direct Deposit");
   const [dollars, setDollars] = useState("100");
   const [done, setDone] = useState(false);
+  const [payment, setPayment] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
   const deposited = ledger.filter((entry) => entry.kind === "deposit" && entry.status !== "rejected");
   const total = deposited.reduce((sum, entry) => sum + entry.amountCents, 0);
 
   async function submit() {
     const cents = Math.round(Number(dollars || 0) * 100);
-    const result = await addFunds(cents, method);
-    if (!result.ok) {
-      toast.error(result.error);
+    if (!Number.isFinite(cents) || cents < 1000) {
+      toast.error("Minimum deposit is $10.00.");
       return;
     }
-    setDone(true);
-    toast.success(`${money(cents)} added to your trading balance`);
+    setBusy(true);
+    try {
+      const ownerKey = useDesk.getState().profile.email;
+      const result = await createWessPayDepositFn({ data: { ownerKey, purpose: "normal_deposit", expectedAmountCents: cents } });
+      if (!result.ok) { toast.error(result.error); return; }
+      setPayment(result.payment);
+      setDone(false);
+      toast.success("Deposit address generated. Send the exact amount shown.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not create deposit.");
+    } finally { setBusy(false); }
+  }
+
+  async function refreshPayment() {
+    if (!payment?.provider_track_id) return;
+    setBusy(true);
+    try {
+      const ownerKey = useDesk.getState().profile.email;
+      const result = await reconcileWessPayDepositFn({ data: { ownerKey, trackId: payment.provider_track_id } });
+      if (!result.ok) { toast.error(result.error); return; }
+      setPayment(result.payment);
+      if (result.status === "credited") {
+        await useDesk.getState().hydrateFromServer(ownerKey);
+        setDone(true);
+        toast.success("Deposit confirmed and credited.");
+      } else {
+        toast.message("No confirmed credit yet. The payment remains pending.");
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not refresh payment.");
+    } finally { setBusy(false); }
   }
 
   return (
@@ -53,6 +84,25 @@ function DepositPage() {
             <h2 className="text-3xl font-semibold">Add Funds Securely</h2>
             <p className="mt-2 max-w-sm text-sm text-white/80">Enter an amount to credit your trading balance and unlock higher trading plans.</p>
           </article>
+          {payment ? (
+            <article className="card-surface surface-panel rounded-3xl border-2 border-brand bg-surface p-4 sm:p-5">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="font-semibold">Payment destination</h2>
+                <span className="rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand">{payment.status || "pending"}</span>
+              </div>
+              <p className="mt-2 text-xs text-slate">Send your deposit on <span className="font-semibold">{String(payment.network || "TRON").toUpperCase()}</span> using the specified asset. Do not send a different asset or network.</p>
+              <div className="mt-3 rounded-2xl border border-line bg-brand-mist p-3">
+                <p className="text-[11px] text-slate">Deposit address</p>
+                <p className="mt-1 break-all font-mono text-sm font-semibold">{payment.address || "Address is still being allocated…"}</p>
+                {payment.address ? <button type="button" onClick={() => void navigator.clipboard?.writeText(payment.address)} className="mt-2 h-10 rounded-xl border border-brand px-3 text-xs font-semibold text-brand">Copy address</button> : null}
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                <p className="rounded-xl border border-line p-3"><span className="block text-slate">Expected</span><span className="font-mono font-semibold">{money(payment.expected_amount_cents || cents)}</span></p>
+                <p className="rounded-xl border border-line p-3"><span className="block text-slate">Reference</span><span className="font-mono font-semibold">{payment.order_id || payment.id}</span></p>
+              </div>
+              <button type="button" disabled={busy} onClick={() => void refreshPayment()} className="mt-3 h-11 w-full rounded-xl bg-brand text-sm font-semibold text-surface disabled:opacity-50">{busy ? "Checking…" : "I've sent the payment · Check status"}</button>
+            </article>
+          ) : null}
           <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-4 sm:p-5">
             <h2 className="flex items-center gap-2 font-semibold"><Layers className="size-4 text-brand" /> Deposit Details</h2>
             <p className="text-xs text-slate sm:text-sm">Choose a deposit method and enter the amount.</p>
@@ -75,7 +125,7 @@ function DepositPage() {
             <div className="mt-3 rounded-2xl surface-soft p-3.5 sm:mt-4 sm:p-4">
               <p className="text-xs text-slate">Selected Method</p>
               <p className="text-sm font-semibold sm:text-base">{method}</p>
-              <p className="text-xs text-success sm:text-sm">Instant balance update · Recorded to ledger</p>
+              <p className="text-xs text-success sm:text-sm">{payment ? "Blockchain verification required · Recorded to payment ledger" : "WessPay payment · Server-side verification"}</p>
             </div>
             <label className="mt-4 block text-sm font-semibold">
               Amount
@@ -108,9 +158,10 @@ function DepositPage() {
             <button
               type="button"
               onClick={submit}
+              disabled={busy}
               className="btn-tactile mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand font-semibold whitespace-nowrap text-surface shadow-sm hover:bg-brand-deep hover:shadow-md hover:shadow-brand/20"
             >
-              <Check className="size-4" /> Confirm Deposit
+              <Check className="size-4" /> {busy ? "Preparing…" : payment ? "Regenerate Deposit" : "Get Deposit Address"}
             </button>
           </article>
         </div>
