@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Field, inputClass } from "@/components/admin/bits";
+import { AdminBrief, Field, inputClass } from "@/components/admin/bits";
 import { useAdmin, type AdminReferralConfig } from "@/lib/admin/store";
 import { formatReferralRewardLabel, type ReferralMilestone } from "@/lib/desk/model";
 import { cn } from "@/lib/utils";
@@ -60,6 +60,7 @@ function AdminReferralPage() {
       </p>
 
       <div className="mt-5">
+        <AdminBrief example={draftConfig.rewardType === "percentage" ? `If the referred user deposits $100 and the rate is ${draftConfig.rewardValue}%, the referrer earns ${(100 * draftConfig.rewardValue / 100).toFixed(2)}.` : `If the configured fixed reward is ${draftConfig.rewardValue.toFixed(2)}, each qualifying referral earns that amount.`}>The main commission rule determines what a referrer earns from a qualifying referral. Milestones below add additional tiered rewards.</AdminBrief>
         <article className="rounded-3xl border border-line bg-surface p-5 shadow-sm">
           <div className="flex items-center justify-between gap-3">
             <div>
@@ -140,6 +141,7 @@ function AdminReferralPage() {
             className="w-full max-w-md rounded-3xl border border-line bg-surface p-6 shadow-2xl"
           >
             <h3 className="text-lg font-semibold">Configure Referral Milestone</h3>
+            <AdminBrief example={editingMilestone.rewardType === "percentage" ? `At ${editingMilestone.value}% on a $100 referred-user deposit, the milestone reward is ${(100 * editingMilestone.value / 100).toFixed(2)}.` : `A fixed ${editingMilestone.value} reward is recorded when the selected payment timing is met.`}>This preview shows exactly what the milestone setting means before you save it.</AdminBrief>
             <div className="mt-4 space-y-3">
               <label className="block text-sm font-medium">
                 Milestone Name
