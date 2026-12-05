@@ -91,14 +91,14 @@ function validateTelegramInitData(raw: string, botToken: string, configBotUserna
   if (!hashMatches && signature) {
     try {
       const botId = botToken.split(":", 1)[0];
-      if (/^\\d+$/.test(botId)) {
+      if (/^\d+$/.test(botId)) {
         const publicKeyHex = "e7bf03a2fa4602af4580703d88dda5bb59f32ed8b02a56c187fe7d34caed242d";
         const spki = Buffer.concat([
           Buffer.from("302a300506032b6570032100", "hex"),
           Buffer.from(publicKeyHex, "hex"),
         ]);
         const publicKey = createPublicKey({ key: spki, format: "der", type: "spki" });
-        const signedData = `${botId}:WebAppData\\n${checkString}`;
+        const signedData = `${botId}:WebAppData\n${checkString}`;
         const signatureBytes = Buffer.from(signature, "base64url");
         signatureMatches = verifySignature(
           null,
