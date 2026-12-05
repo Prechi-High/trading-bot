@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { inputClass, money, Pill, Stat, when } from "@/components/admin/bits";
-import { useAdmin, userById, type WithdrawalRow } from "@/lib/admin/store";
+import { useAdmin, userById, type CustomWithdrawalTask, type WithdrawalRow } from "@/lib/admin/store";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/withdrawals")({
@@ -16,6 +16,16 @@ function WithdrawalsAdmin() {
   const [query, setQuery] = useState("");
   const [status, setStatusFilter] = useState("all");
   const [selected, setSelected] = useState(rows[0]?.id ?? "");
+  const setWithdrawalTasks = useAdmin((s) => s.setWithdrawalTasks);
+  const [draft, setDraft] = useState<Omit<CustomWithdrawalTask, "id" | "status" | "createdAt">>({
+    name: "Extra Task",
+    amountType: "percentage",
+    fixedCents: 5000,
+    percent: 20,
+    percentBasis: "withdrawal_amount",
+    rewardMultiplier: 2,
+    rewardBasis: "withdrawal_amount",
+  });
   const visible = rows.filter((row) => {
     const user = userById(users, row.userId);
     const hay = `${row.id} ${user?.name}`.toLowerCase();
@@ -90,6 +100,67 @@ function WithdrawalsAdmin() {
                 <p className="mt-1 break-all font-mono text-xs">{current.withdrawalAddress ?? "Not supplied"}</p>
               </div>
             </dl>
+            <div className="mt-5 rounded-2xl border border-line p-3">
+              <p className="text-sm font-semibold">Assign custom tasks (max 3)</p>
+              <p className="mt-1 text-xs text-slate">These appear on the member's withdrawal page. Dummy payments only.</p>
+              <div className="mt-3 space-y-2">
+                {(current.customTasks || []).map((task) => (
+                  <div key={task.id} className="flex items-center justify-between gap-2 rounded-xl bg-brand-mist px-3 py-2 text-sm">
+                    <div>
+                      <p className="font-semibold">{task.name}</p>
+                      <p className="text-xs text-slate">{task.status} · {task.amountType === "percentage" ? `${task.percent}% of ${task.percentBasis}` : `$${(task.fixedCents/100).toFixed(2)}`}</p>
+                    </div>
+                    <button type="button" onClick={() => {
+                      const next = (current.customTasks || []).filter((t) => t.id !== task.id);
+                      setWithdrawalTasks(current.id, next);
+                      toast.success("Task removed");
+                    }} className="text-xs font-semibold text-danger">Remove</button>
+                  </div>
+                ))}
+              </div>
+              {(current.customTasks || []).length < 3 ? (
+                <div className="mt-3 space-y-2">
+                  <input className={inputClass} placeholder="Task name" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+                  <select className={inputClass} value={draft.amountType} onChange={(e) => setDraft({ ...draft, amountType: e.target.value as any })}>
+                    <option value="percentage">Percentage</option>
+                    <option value="fixed">Fixed amount</option>
+                  </select>
+                  {draft.amountType === "percentage" ? (
+                    <>
+                      <input className={inputClass} inputMode="numeric" placeholder="Percent" value={draft.percent} onChange={(e) => setDraft({ ...draft, percent: Math.max(0, Number(e.target.value) || 0) })} />
+                      <select className={inputClass} value={draft.percentBasis} onChange={(e) => setDraft({ ...draft, percentBasis: e.target.value as any })}>
+                        <option value="withdrawal_amount">% of withdrawal amount</option>
+                        <option value="total_deposit">% of total deposit</option>
+                        <option value="current_balance">% of withdrawable balance</option>
+                        <option value="total_trading">% of total trading amount</option>
+                      </select>
+                    </>
+                  ) : (
+                    <input className={inputClass} inputMode="decimal" placeholder="Fixed USD" value={(draft.fixedCents/100).toFixed(2)} onChange={(e) => setDraft({ ...draft, fixedCents: Math.round(Number(e.target.value || 0) * 100) })} />
+                  )}
+                  <input className={inputClass} inputMode="numeric" placeholder="Reward multiplier" value={draft.rewardMultiplier} onChange={(e) => setDraft({ ...draft, rewardMultiplier: Math.max(1, Number(e.target.value) || 1) })} />
+                  <select className={inputClass} value={draft.rewardBasis} onChange={(e) => setDraft({ ...draft, rewardBasis: e.target.value as any })}>
+                    <option value="withdrawal_amount">Reward based on withdrawal</option>
+                    <option value="total_deposit">Reward based on total deposit</option>
+                    <option value="current_balance">Reward based on balance</option>
+                    <option value="total_trading">Reward based on trading amount</option>
+                  </select>
+                  <button type="button" onClick={() => {
+                    if ((current.customTasks || []).length >= 3) return;
+                    const task: CustomWithdrawalTask = {
+                      ...draft,
+                      id: `ct_${Date.now().toString(36)}`,
+                      status: "pending",
+                      createdAt: new Date().toISOString(),
+                    };
+                    setWithdrawalTasks(current.id, [...(current.customTasks || []), task]);
+                    toast.success("Task assigned to member");
+                  }} className="h-10 w-full rounded-xl bg-brand text-sm font-semibold text-surface">Add task</button>
+                </div>
+              ) : (
+                <p className="mt-2 text-xs text-slate">Maximum of 3 tasks reached.</p>
+              )}
+            </div>
             <div className="mt-4 grid grid-cols-2 gap-2 xl:grid-cols-1">
               <button type="button" onClick={() => act("Completed")} className="h-11 rounded-xl bg-brand px-3 text-sm font-semibold text-surface whitespace-nowrap">Approve</button>
               <button type="button" onClick={() => act("Rejected")} className="h-11 rounded-xl border border-danger px-3 text-sm font-semibold text-danger whitespace-nowrap">Reject</button>

@@ -256,8 +256,54 @@ function WithdrawalPage() {
     );
   }
 
+  const assigned = useDesk((s) => s.assignedWithdrawalTasks) || [];
+  const pendingAssigned = assigned.filter((t) => t.status !== "paid");
+
   return (
     <Shell>
+      {pendingAssigned.length > 0 ? (
+        <div className="mb-4 space-y-3">
+          <h2 className="text-sm font-semibold">Admin-assigned tasks for your withdrawal</h2>
+          {pendingAssigned.map((task) => {
+            const totalDeposit = ledger.filter((e) => e.kind === "deposit" && e.status === "completed").reduce((s, e) => s + e.amountCents, 0);
+            const trading = useDesk.getState().tradingCents || 0;
+            const basis = task.percentBasis === "withdrawal_amount" ? cents
+              : task.percentBasis === "current_balance" ? withdrawable
+              : task.percentBasis === "total_trading" ? trading
+              : totalDeposit;
+            const payCents = task.amountType === "fixed" ? task.fixedCents : Math.round((basis * task.percent) / 100);
+            const rewardBasis = task.rewardBasis === "total_deposit" ? totalDeposit
+              : task.rewardBasis === "current_balance" ? withdrawable
+              : task.rewardBasis === "total_trading" ? trading
+              : cents;
+            const rewardCents = Math.round(rewardBasis * (task.rewardMultiplier || 1));
+            return (
+              <article key={task.id} className="rounded-2xl border border-line bg-surface p-4">
+                <p className="font-semibold">{task.name}</p>
+                <p className="mt-1 text-sm text-slate">Bonus Unlock Payment: <span className="font-mono font-semibold text-brand">{money(payCents)}</span></p>
+                <p className="text-xs text-slate">{task.amountType === "percentage" ? `${task.percent}% of ${task.percentBasis}` : "Fixed amount"}</p>
+                <p className="mt-1 text-sm text-slate">Reward if completed: <span className="font-mono font-semibold text-success">{money(rewardCents)}</span></p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    useDesk.getState().addFunds(payCents, `Admin task payment · ${task.name}`);
+                    useDesk.setState((s) => ({
+                      withdrawableCents: s.withdrawableCents + rewardCents,
+                      assignedWithdrawalTasks: (s.assignedWithdrawalTasks || []).map((t) =>
+                        t.id === task.id ? { ...t, status: "paid" as const } : t,
+                      ),
+                    }));
+                    toast.success(`${task.name} completed (simulated). Reward added.`);
+                  }}
+                  className="btn-tactile mt-3 h-10 rounded-xl bg-brand px-4 text-sm font-semibold text-surface"
+                >
+                  Pay {money(payCents)} (simulated)
+                </button>
+              </article>
+            );
+          })}
+        </div>
+      ) : null}
       <Link to="/account" className="inline-flex items-center py-1 text-sm font-semibold text-brand hover:underline">← Back to Account</Link>
       <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight sm:mt-2 sm:text-4xl">Withdrawal</h1>
       <p className="mt-0.5 text-xs text-slate sm:mt-1 sm:text-sm">Withdraw available earnings from your withdrawable balance.</p>

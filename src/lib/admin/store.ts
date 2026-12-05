@@ -52,6 +52,19 @@ export type Assignment = {
   value: number;
 };
 
+export type CustomWithdrawalTask = {
+  id: string;
+  name: string;
+  amountType: "fixed" | "percentage";
+  fixedCents: number;
+  percent: number;
+  percentBasis: "total_deposit" | "withdrawal_amount" | "current_balance" | "total_trading";
+  rewardMultiplier: number;
+  rewardBasis: "total_deposit" | "withdrawal_amount" | "current_balance" | "total_trading";
+  status: "pending" | "paid";
+  createdAt: string;
+};
+
 export type WithdrawalRow = {
   id: string;
   userId: string;
@@ -61,6 +74,7 @@ export type WithdrawalRow = {
   submittedAt: string;
   withdrawalAddress?: string;
   withdrawalNetwork?: string;
+  customTasks?: CustomWithdrawalTask[];
 };
 
 export type DepositRow = {
@@ -131,6 +145,7 @@ type AdminState = {
   toggleTask: (id: string) => void;
   assign: (userId: string, rows: Assignment[]) => void;
   setWithdrawalStatus: (id: string, status: WithdrawalRow["status"]) => void;
+  setWithdrawalTasks: (id: string, tasks: CustomWithdrawalTask[]) => void;
   setDepositStatus: (id: string, status: DepositRow["status"]) => void;
   adjustBalance: (userId: string, field: "withdrawableCents" | "tradingCents", deltaCents: number) => void;
   setUserStatus: (userId: string, status: UserStatus) => void;
@@ -352,6 +367,31 @@ export const useAdmin = create<AdminState>()(
             status,
           },
         }).then(() => get().hydrateFromServer());
+      },
+      setWithdrawalTasks: (id, tasks) => {
+        const row = get().withdrawals.find((item) => item.id === id);
+        if (!row) return;
+        const limited = tasks.slice(0, 3);
+        set({
+          withdrawals: get().withdrawals.map((item) =>
+            item.id === id ? { ...item, customTasks: limited } : item,
+          ),
+        });
+        note(set, get, {
+          userId: row.userId,
+          type: "Admin action",
+          amountCents: null,
+          status: "Completed",
+          note: `Set ${limited.length} custom task(s) on ${row.id}.`,
+        });
+        queueAdminSync(get);
+        void adminUpdateUserDeskFn({
+          data: {
+            email: row.userEmail,
+            action: "setCustomWithdrawalTasks",
+            tasks: limited,
+          },
+        });
       },
       setDepositStatus: (id, status) => {
         const deposit = get().deposits.find((row) => row.id === id);

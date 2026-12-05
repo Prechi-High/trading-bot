@@ -38,6 +38,18 @@ type StoredDeskData = {
   vipOverride?: string;
   debugEarningEnabled?: boolean;
   debugEarningIntervalSeconds?: number;
+  assignedWithdrawalTasks?: Array<{
+    id: string;
+    name: string;
+    amountType: "fixed" | "percentage";
+    fixedCents: number;
+    percent: number;
+    percentBasis: string;
+    rewardMultiplier: number;
+    rewardBasis: string;
+    status: "pending" | "paid";
+    createdAt: string;
+  }>;
 };
 
 type PgSql = {
@@ -2231,7 +2243,7 @@ export const loadAdminSnapshotFn = createServerFn({ method: "POST" }).handler(
 function applyAdminDeskMutation(
   desk: StoredDeskData,
   data: {
-    action: "adjustBalance" | "setStatus" | "setVip" | "setDepositStatus" | "setWithdrawalStatus" | "setEarningDebug";
+    action: "adjustBalance" | "setStatus" | "setVip" | "setDepositStatus" | "setWithdrawalStatus" | "setEarningDebug" | "setCustomWithdrawalTasks";
     field?: "withdrawableCents" | "tradingCents";
     deltaCents?: number;
     status?: string;
@@ -2239,6 +2251,7 @@ function applyAdminDeskMutation(
     ledgerId?: string;
     debugEnabled?: boolean;
     debugIntervalSeconds?: number;
+    tasks?: unknown[];
   },
   now: string,
 ) {
@@ -2303,6 +2316,8 @@ function applyAdminDeskMutation(
       }
       return { ...entry, status: targetStatus };
     });
+  } else if (data.action === "setCustomWithdrawalTasks") {
+    desk.assignedWithdrawalTasks = Array.isArray(data.tasks) ? data.tasks.slice(0, 3) : [];
   }
 }
 
@@ -2310,7 +2325,7 @@ export const adminUpdateUserDeskFn = createServerFn({ method: "POST" })
   .validator(
     (input: {
       email: string;
-      action: "adjustBalance" | "setStatus" | "setVip" | "setDepositStatus" | "setWithdrawalStatus" | "setEarningDebug";
+      action: "adjustBalance" | "setStatus" | "setVip" | "setDepositStatus" | "setWithdrawalStatus" | "setEarningDebug" | "setCustomWithdrawalTasks";
       field?: "withdrawableCents" | "tradingCents";
       deltaCents?: number;
       status?: string;
@@ -2318,6 +2333,7 @@ export const adminUpdateUserDeskFn = createServerFn({ method: "POST" })
       ledgerId?: string;
       debugEnabled?: boolean;
       debugIntervalSeconds?: number;
+      tasks?: unknown[];
     }) => input,
   )
   .handler(async ({ data }): Promise<{ ok: boolean; error?: string }> => {

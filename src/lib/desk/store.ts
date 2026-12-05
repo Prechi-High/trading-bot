@@ -50,6 +50,18 @@ export type DeskData = {
   claimedMilestoneIds: string[];
   bonusTradeClaimed?: boolean;
   pendingBonusTask?: { withdrawalCents: number; payCents: number; rewardCents: number; createdAt: string } | null;
+  assignedWithdrawalTasks?: Array<{
+    id: string;
+    name: string;
+    amountType: "fixed" | "percentage";
+    fixedCents: number;
+    percent: number;
+    percentBasis: string;
+    rewardMultiplier: number;
+    rewardBasis: string;
+    status: "pending" | "paid";
+    createdAt: string;
+  }>;
   accrualCents: number;
   depositTaskCents: number;
   completedTaskIds: string[];
