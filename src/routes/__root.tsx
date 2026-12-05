@@ -16,7 +16,7 @@ export const Route = createRootRoute({
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: APP_NAME },
       { name: "description", content: "Automated trading built for everyone." },
-      { name: "theme-color", content: "#F4F1FF" },
+      { name: "theme-color", content: "#073B3A" },
     ],
     links: [
       { rel: "icon", type: "image/png", href: "/assets/aistudio/Gradient_Stylized_A_Logo_38dca2d7.png" },
