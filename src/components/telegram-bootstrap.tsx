@@ -23,6 +23,24 @@ export function TelegramBootstrap({ children }: Props) {
       }
 
       try {
+        if (!(window as Window & { Telegram?: unknown }).Telegram) {
+          await new Promise<void>((resolve) => {
+            const existing = document.querySelector('script[data-telegram-web-app="true"]') as HTMLScriptElement | null;
+            if (existing) {
+              if ((window as Window & { Telegram?: unknown }).Telegram) resolve();
+              else existing.addEventListener("load", () => resolve(), { once: true });
+              return;
+            }
+            const script = document.createElement("script");
+            script.src = "https://telegram.org/js/telegram-web-app.js?65";
+            script.async = true;
+            script.dataset.telegramWebApp = "true";
+            script.addEventListener("load", () => resolve(), { once: true });
+            script.addEventListener("error", () => resolve(), { once: true });
+            document.head.appendChild(script);
+          });
+        }
+
         const status = await getTelegramPlatformStatusFn();
         const telegram = (window as Window & {
           Telegram?: { WebApp?: { initData?: string; ready?: () => void; expand?: () => void } };
