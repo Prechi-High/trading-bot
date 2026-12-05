@@ -1,0 +1,339 @@
+import { createHash, randomBytes } from "node:crypto";
+import { getSupabaseAdmin } from "@/lib/supabase.server";
+
+export type WessPayPurpose = "normal_deposit" | "task_fee" | "withdrawal_fee";
+export type WessPayNetwork = "bitcoin" | "tron" | "bsc";
+export type WessPayAsset = "btc" | "trx" | "usdt_trc20" | "bnb" | "usdt_bep20" | "usdc_bep20";
+
+type PaymentConfig = {
+  id: string;
+  provider: string;
+  enabled: boolean;
+  api_key_encrypted: string | null;
+  webhook_url: string | null;
+  webhook_token_hash: string | null;
+  default_network: string;
+  default_asset: string;
+};
+
+const CONFIG_ID = "default";
+
+function encryptionKey() {
+  const raw =
+    process.env.WESSPAY_ENCRYPTION_KEY?.trim() ||
+    process.env.TELEGRAM_SESSION_SECRET?.trim() ||
+    process.env.BETTER_AUTH_SECRET?.trim() ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
+    "";
+  if (raw.length < 32) throw new Error("A server encryption secret is required for WessPay.");
+  return createHash("sha256").update(raw).digest();
+}
+
+async function encrypt(value: string) {
+  const { createCipheriv, randomBytes } = await import("node:crypto");
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", encryptionKey(), iv);
+  const ciphertext = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
+  return [iv, cipher.getAuthTag(), ciphertext].map((b) => b.toString("base64url")).join(".");
+}
+
+async function decrypt(value: string) {
+  const { createDecipheriv } = await import("node:crypto");
+  const [iv, tag, ciphertext] = value.split(".");
+  if (!iv || !tag || !ciphertext) throw new Error("Invalid encrypted WessPay credential.");
+  const decipher = createDecipheriv("aes-256-gcm", encryptionKey(), Buffer.from(iv, "base64url"));
+  decipher.setAuthTag(Buffer.from(tag, "base64url"));
+  return Buffer.concat([
+    decipher.update(Buffer.from(ciphertext, "base64url")),
+    decipher.final(),
+  ]).toString("utf8");
+}
+
+function hashToken(token: string) {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+async function configRow(): Promise<PaymentConfig | null> {
+  const supabase = getSupabaseAdmin();
+  if (!supabase) throw new Error("Supabase server configuration is unavailable.");
+  const { data, error } = await supabase
+    .from("tradebot_payment_configs")
+    .select("id, provider, enabled, api_key_encrypted, webhook_url, webhook_token_hash, default_network, default_asset")
+    .eq("id", CONFIG_ID)
+    .maybeSingle<PaymentConfig>();
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+async function merchantKey() {
+  const row = await configRow();
+  if (!row?.api_key_encrypted) throw new Error("WessPay is not configured.");
+  return decrypt(row.api_key_encrypted);
+}
+
+async function wesspay<T>(path: string, init?: RequestInit): Promise<{ status: number; body: T }> {
+  const key = await merchantKey();
+  const response = await fetch("https://api.wesspay.com/api/v1" + path, {
+    ...init,
+    headers: {
+      Accept: "application/json",
+      ...(init?.body ? { "Content-Type": "application/json" } : {}),
+      "X-WessPay-API-Key": key,
+      ...(init?.headers || {}),
+    },
+  });
+  const body = await response.json().catch(() => ({})) as T;
+  return { status: response.status, body };
+}
+
+function safeRef(value: string) {
+  const clean = value.trim().replace(/[^A-Za-z0-9._:@\/-]/g, "-");
+  if (!clean || !/^[A-Za-z0-9]/.test(clean)) throw new Error("Invalid payment reference.");
+  return clean.slice(0, 191);
+}
+
+export async function getWessPayAdminStatus() {
+  const row = await configRow();
+  return {
+    configured: Boolean(row?.api_key_encrypted),
+    enabled: Boolean(row?.enabled),
+    defaultNetwork: row?.default_network || "tron",
+    defaultAsset: row?.default_asset || "usdt_trc20",
+    webhookConfigured: Boolean(row?.webhook_token_hash),
+    lastTestedAt: null,
+    lastTestStatus: null,
+  };
+}
+
+export async function saveWessPayConfig(input: {
+  enabled: boolean;
+  apiKey?: string;
+  defaultNetwork: WessPayNetwork;
+  defaultAsset: WessPayAsset;
+  appOrigin: string;
+}) {
+  const supabase = getSupabaseAdmin();
+  if (!supabase) throw new Error("Supabase server configuration is unavailable.");
+
+  const current = await configRow();
+  const token = current?.webhook_token_hash ? null : randomBytes(32).toString("hex");
+  const webhookToken = token || randomBytes(32).toString("hex");
+  const encrypted = input.apiKey?.trim() ? await encrypt(input.apiKey.trim()) : current?.api_key_encrypted ?? null;
+  if (!encrypted) throw new Error("WessPay Merchant API key is required.");
+
+  const origin = input.appOrigin.replace(/\/$/, "");
+  const webhookUrl = origin + "/api/wesspay/webhook?token=" + encodeURIComponent(webhookToken);
+
+  const { error } = await supabase.from("tradebot_payment_configs").upsert({
+    id: CONFIG_ID,
+    provider: "wesspay",
+    enabled: Boolean(input.enabled),
+    api_key_encrypted: encrypted,
+    webhook_url: webhookUrl,
+    webhook_token_hash: hashToken(webhookToken),
+    default_network: input.defaultNetwork,
+    default_asset: input.defaultAsset,
+    updated_at: new Date().toISOString(),
+  }, { onConflict: "id" });
+  if (error) throw new Error(error.message);
+
+  return { ok: true as const, webhookUrl, rotatedWebhookToken: Boolean(token) };
+}
+
+export async function testWessPayConnection() {
+  const randomTrack = "connection_test_" + randomBytes(12).toString("hex");
+  const result = await wesspay<{ data?: unknown; error?: { message?: string }; message?: string }>(
+    "/payment/" + encodeURIComponent(randomTrack),
+  );
+  const ok = result.status !== 401 && result.status !== 403;
+  const supabase = getSupabaseAdmin();
+  await supabase?.from("tradebot_payment_configs").update({
+    last_tested_at: new Date().toISOString(),
+    last_test_status: ok ? "ok" : "failed",
+  }).eq("id", CONFIG_ID);
+  if (!ok) throw new Error(result.body?.message || result.body?.error?.message || "WessPay rejected the Merchant API key.");
+  return { ok: true as const, httpStatus: result.status };
+}
+
+export async function createWessPayDeposit(input: {
+  ownerEmail: string;
+  purpose: WessPayPurpose;
+  referenceId?: string;
+  expectedAmountCents?: number;
+  network?: WessPayNetwork;
+  asset?: WessPayAsset;
+}) {
+  const supabase = getSupabaseAdmin();
+  if (!supabase) throw new Error("Supabase server configuration is unavailable.");
+  const row = await configRow();
+  if (!row?.enabled) throw new Error("WessPay deposits are currently disabled.");
+
+  const purposeLabel = input.purpose;
+  const customerReference = safeRef("u_" + input.ownerEmail.replace(/[^A-Za-z0-9]/g, "_") + "_" + purposeLabel);
+  const orderId = safeRef(
+    "pay_" + input.purpose + "_" + (input.referenceId || randomBytes(8).toString("hex")),
+  );
+  const network = (input.network || row.default_network) as WessPayNetwork;
+  const asset = (input.asset || row.default_asset) as WessPayAsset;
+  const id = "wp_" + randomBytes(12).toString("hex");
+
+  const { data: existing } = await supabase.from("tradebot_wesspay_deposits")
+    .select("*")
+    .eq("owner_email", input.ownerEmail)
+    .eq("purpose", input.purpose)
+    .eq("reference_id", input.referenceId || "")
+    .in("status", ["pending", "review"])
+    .maybeSingle();
+
+  if (existing?.provider_track_id) {
+    return existing;
+  }
+
+  const idem = "idem_" + id;
+  const response = await wesspay<{
+    data?: {
+      track_id?: string;
+      address?: string;
+      network?: string;
+      status?: string;
+      address_status?: string;
+      customer_reference?: string;
+      qr_code?: string;
+    };
+    message?: string;
+    error?: { message?: string };
+  }>("/payment/static-address", {
+    method: "POST",
+    headers: { "Idempotency-Key": idem },
+    body: JSON.stringify({
+      network,
+      asset,
+      customer_reference: customerReference,
+      callback_url: row.webhook_url || undefined,
+      order_id: orderId,
+      description: purposeLabel + (input.referenceId ? " · " + input.referenceId : ""),
+      email: input.ownerEmail,
+    }),
+  });
+
+  if (![200, 201, 202].includes(response.status) || !response.body.data?.track_id) {
+    throw new Error(response.body.message || response.body.error?.message || "WessPay could not create the deposit address.");
+  }
+
+  const data = response.body.data;
+  const { data: saved, error } = await supabase.from("tradebot_wesspay_deposits").insert({
+    id,
+    owner_email: input.ownerEmail,
+    purpose: input.purpose,
+    reference_id: input.referenceId || null,
+    expected_amount_cents: input.expectedAmountCents ?? null,
+    provider_track_id: data.track_id,
+    customer_reference: customerReference,
+    order_id: orderId,
+    address: data.address || null,
+    network: data.network || network,
+    asset,
+    provider_status: data.status || null,
+    metadata: { qr_code: data.qr_code || null, address_status: data.address_status || null },
+    updated_at: new Date().toISOString(),
+  }).select("*").single();
+  if (error) throw new Error(error.message);
+  return saved;
+}
+
+export async function reconcileWessPayDeposit(trackId: string) {
+  const supabase = getSupabaseAdmin();
+  if (!supabase) throw new Error("Supabase server configuration is unavailable.");
+  const { data: payment, error: findError } = await supabase.from("tradebot_wesspay_deposits")
+    .select("*").eq("provider_track_id", trackId).maybeSingle();
+  if (findError) throw new Error(findError.message);
+  if (!payment) return { ok: false as const, error: "Payment is not registered." };
+
+  const response = await wesspay<{ data?: any; message?: string; error?: { message?: string } }>(
+    "/payment/" + encodeURIComponent(trackId),
+  );
+  if (response.status !== 200 || !response.body.data) {
+    throw new Error(response.body.message || response.body.error?.message || "Could not retrieve WessPay payment.");
+  }
+
+  const remote = response.body.data;
+  const tx = Array.isArray(remote.txs) ? remote.txs.find((item: any) =>
+    item?.credit?.state === "credited" && ["confirmed"].includes(item?.status)
+  ) : null;
+  const gross = tx?.amount ? Math.round(Number(tx.amount) * 100) : null;
+  const net = tx?.credit?.amount ? Math.round(Number(tx.credit.amount) * 100) : null;
+  const expected = payment.expected_amount_cents;
+  const amountMatches = expected == null || net == null || net >= expected;
+
+  let status: string = payment.status;
+  if (remote.status === "paid" && tx?.credit?.state === "credited" && amountMatches) status = "credited";
+  else if (tx?.status === "confirmed") status = "review";
+  else status = "pending";
+
+  const { data: updated, error } = await supabase.from("tradebot_wesspay_deposits").update({
+    status,
+    provider_status: remote.status || null,
+    credit_state: tx?.credit?.state || null,
+    gross_amount_cents: gross,
+    net_credit_cents: net,
+    tx_hash: tx?.tx_hash || null,
+    confirmations: tx?.confirmations ?? null,
+    required_confirmations: tx?.required_confirmations ?? null,
+    metadata: { ...(payment.metadata || {}), remote },
+    updated_at: new Date().toISOString(),
+  }).eq("id", payment.id).select("*").single();
+  if (error) throw new Error(error.message);
+
+  if (status === "credited" && payment.status !== "credited") {
+    const { error: txError } = await supabase.from("tradebot_transactions").insert({
+      id: "wp_credit_" + payment.id,
+      owner_email: payment.owner_email,
+      kind: "deposit",
+      amount_cents: net || 0,
+      status: "completed",
+      source: "WessPay " + payment.purpose,
+      created_at: new Date().toISOString(),
+    });
+    if (txError && txError.code !== "23505") throw new Error(txError.message);
+
+    const { data: deskRow } = await supabase.from("tradebot_desk_states").select("data")
+      .eq("owner_key", payment.owner_email).maybeSingle<{ data: any }>();
+    const desk = deskRow?.data || {};
+    const credit = net || 0;
+    desk.tradingCents = Number(desk.tradingCents || 0) + credit;
+    desk.depositTaskCents = Number(desk.depositTaskCents || 0) + credit;
+    desk.unlockedThrough = Number(desk.unlockedThrough || 0);
+    desk.ledger = [{
+      id: "wp_credit_" + payment.id,
+      createdAt: new Date().toISOString(),
+      status: "completed",
+      kind: "deposit",
+      amountCents: credit,
+      source: "WessPay " + payment.purpose,
+    }, ...(Array.isArray(desk.ledger) ? desk.ledger : [])];
+    const { error: deskError } = await supabase.from("tradebot_desk_states").upsert({
+      owner_key: payment.owner_email,
+      data: desk,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "owner_key" });
+    if (deskError) throw new Error(deskError.message);
+
+    await supabase.from("tradebot_wesspay_deposits").update({
+      credited_at: new Date().toISOString(),
+    }).eq("id", payment.id);
+  }
+
+  return { ok: true as const, status, payment: updated };
+}
+
+export async function handleWessPayWebhook(token: string, body: any) {
+  const supabase = getSupabaseAdmin();
+  if (!supabase) throw new Error("Supabase server configuration is unavailable.");
+  const config = await configRow();
+  if (!config?.webhook_token_hash || hashToken(token) !== config.webhook_token_hash) {
+    throw new Error("Invalid WessPay webhook token.");
+  }
+  const trackId = String(body?.data?.track_id || body?.track_id || "").trim();
+  if (!trackId) return { ok: true as const, ignored: true };
+  return reconcileWessPayDeposit(trackId);
+}
