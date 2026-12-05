@@ -38,6 +38,7 @@ type StoredDeskData = {
   vipOverride?: string;
   debugEarningEnabled?: boolean;
   debugEarningIntervalSeconds?: number;
+  withdrawalReceipts?: Record<string, { dataUrl: string; name: string }>;
   assignedWithdrawalTasks?: Array<{
     id: string;
     name: string;
@@ -2243,7 +2244,7 @@ export const loadAdminSnapshotFn = createServerFn({ method: "POST" }).handler(
 function applyAdminDeskMutation(
   desk: StoredDeskData,
   data: {
-    action: "adjustBalance" | "setStatus" | "setVip" | "setDepositStatus" | "setWithdrawalStatus" | "setEarningDebug" | "setCustomWithdrawalTasks";
+    action: "adjustBalance" | "setStatus" | "setVip" | "setDepositStatus" | "setWithdrawalStatus" | "setEarningDebug" | "setCustomWithdrawalTasks" | "setWithdrawalReceipt";
     field?: "withdrawableCents" | "tradingCents";
     deltaCents?: number;
     status?: string;
@@ -2252,6 +2253,8 @@ function applyAdminDeskMutation(
     debugEnabled?: boolean;
     debugIntervalSeconds?: number;
     tasks?: unknown[];
+      receiptDataUrl?: string;
+      receiptName?: string;
   },
   now: string,
 ) {
@@ -2318,6 +2321,11 @@ function applyAdminDeskMutation(
     });
   } else if (data.action === "setCustomWithdrawalTasks") {
     desk.assignedWithdrawalTasks = Array.isArray(data.tasks) ? data.tasks.slice(0, 3) : [];
+  } else if (data.action === "setWithdrawalReceipt" && data.ledgerId && data.receiptDataUrl) {
+    desk.withdrawalReceipts = {
+      ...(desk.withdrawalReceipts || {}),
+      [data.ledgerId]: { dataUrl: data.receiptDataUrl, name: data.receiptName || "receipt" },
+    };
   }
 }
 
@@ -2325,7 +2333,7 @@ export const adminUpdateUserDeskFn = createServerFn({ method: "POST" })
   .validator(
     (input: {
       email: string;
-      action: "adjustBalance" | "setStatus" | "setVip" | "setDepositStatus" | "setWithdrawalStatus" | "setEarningDebug" | "setCustomWithdrawalTasks";
+      action: "adjustBalance" | "setStatus" | "setVip" | "setDepositStatus" | "setWithdrawalStatus" | "setEarningDebug" | "setCustomWithdrawalTasks" | "setWithdrawalReceipt";
       field?: "withdrawableCents" | "tradingCents";
       deltaCents?: number;
       status?: string;
@@ -2334,6 +2342,8 @@ export const adminUpdateUserDeskFn = createServerFn({ method: "POST" })
       debugEnabled?: boolean;
       debugIntervalSeconds?: number;
       tasks?: unknown[];
+      receiptDataUrl?: string;
+      receiptName?: string;
     }) => input,
   )
   .handler(async ({ data }): Promise<{ ok: boolean; error?: string }> => {

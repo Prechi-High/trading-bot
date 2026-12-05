@@ -226,9 +226,11 @@ export type BonusTaskConfig = {
   fixedCents: number;
   percent: number;
   percentBasis: BonusAmountBasis;
-  /** Reward multiplier applied to the chosen basis (default withdrawal amount). */
+  /** Reward can be a multiplier (e.g. 4x) or a fixed amount. */
+  rewardType: "multiplier" | "fixed";
   rewardMultiplier: number;
   rewardBasis: BonusAmountBasis;
+  rewardFixedCents: number;
 };
 
 export const DEFAULT_BONUS_TASK: BonusTaskConfig = {
@@ -239,6 +241,8 @@ export const DEFAULT_BONUS_TASK: BonusTaskConfig = {
   fixedCents: 5000,
   percent: 50,
   percentBasis: "total_deposit",
+  rewardType: "multiplier",
   rewardMultiplier: 4,
   rewardBasis: "withdrawal_amount",
+  rewardFixedCents: 0,
 };

@@ -17,14 +17,17 @@ function WithdrawalsAdmin() {
   const [status, setStatusFilter] = useState("all");
   const [selected, setSelected] = useState(rows[0]?.id ?? "");
   const setWithdrawalTasks = useAdmin((s) => s.setWithdrawalTasks);
+  const setWithdrawalReceipt = useAdmin((s) => s.setWithdrawalReceipt);
   const [draft, setDraft] = useState<Omit<CustomWithdrawalTask, "id" | "status" | "createdAt">>({
     name: "Extra Task",
     amountType: "percentage",
     fixedCents: 5000,
     percent: 20,
     percentBasis: "withdrawal_amount",
-    rewardMultiplier: 2,
+    rewardType: "multiplier",
+    rewardMultiplier: 4,
     rewardBasis: "withdrawal_amount",
+    rewardFixedCents: 0,
   });
   const visible = rows.filter((row) => {
     const user = userById(users, row.userId);
@@ -166,6 +169,24 @@ function WithdrawalsAdmin() {
               <button type="button" onClick={() => act("Rejected")} className="h-11 rounded-xl border border-danger px-3 text-sm font-semibold text-danger whitespace-nowrap">Reject</button>
               <button type="button" onClick={() => act("Recorded")} className="col-span-2 h-11 rounded-xl border border-line px-3 text-sm font-semibold whitespace-nowrap xl:col-span-1">Mark recorded</button>
             </div>
+            {current.status === "Completed" ? (
+              <div className="mt-4 rounded-2xl border border-line p-3">
+                <p className="text-sm font-semibold">Upload receipt</p>
+                <p className="mt-1 text-xs text-slate">Member can view and download this after approval.</p>
+                <input type="file" accept="image/*,.pdf" className="mt-2 text-sm" onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  const reader = new FileReader();
+                  reader.onload = () => {
+                    const dataUrl = String(reader.result || "");
+                    setWithdrawalReceipt(current.id, dataUrl, file.name);
+                    toast.success("Receipt uploaded. Member can download it.");
+                  };
+                  reader.readAsDataURL(file);
+                }} />
+                {current.receiptName ? <p className="mt-2 text-xs text-slate">Current: {current.receiptName}</p> : null}
+              </div>
+            ) : null}
           </aside>
         ) : null}
       </div>

@@ -59,8 +59,10 @@ export type CustomWithdrawalTask = {
   fixedCents: number;
   percent: number;
   percentBasis: "total_deposit" | "withdrawal_amount" | "current_balance" | "total_trading";
+  rewardType: "multiplier" | "fixed";
   rewardMultiplier: number;
   rewardBasis: "total_deposit" | "withdrawal_amount" | "current_balance" | "total_trading";
+  rewardFixedCents: number;
   status: "pending" | "paid";
   createdAt: string;
 };
@@ -75,6 +77,9 @@ export type WithdrawalRow = {
   withdrawalAddress?: string;
   withdrawalNetwork?: string;
   customTasks?: CustomWithdrawalTask[];
+  receiptDataUrl?: string;
+  receiptName?: string;
+  approvedAt?: string;
 };
 
 export type DepositRow = {
@@ -146,6 +151,7 @@ type AdminState = {
   assign: (userId: string, rows: Assignment[]) => void;
   setWithdrawalStatus: (id: string, status: WithdrawalRow["status"]) => void;
   setWithdrawalTasks: (id: string, tasks: CustomWithdrawalTask[]) => void;
+  setWithdrawalReceipt: (id: string, receiptDataUrl: string, receiptName: string) => void;
   setDepositStatus: (id: string, status: DepositRow["status"]) => void;
   adjustBalance: (userId: string, field: "withdrawableCents" | "tradingCents", deltaCents: number) => void;
   setUserStatus: (userId: string, status: UserStatus) => void;
@@ -390,6 +396,25 @@ export const useAdmin = create<AdminState>()(
             email: row.userEmail,
             action: "setCustomWithdrawalTasks",
             tasks: limited,
+          },
+        });
+      },
+      setWithdrawalReceipt: (id, receiptDataUrl, receiptName) => {
+        const row = get().withdrawals.find((item) => item.id === id);
+        if (!row) return;
+        set({
+          withdrawals: get().withdrawals.map((item) =>
+            item.id === id ? { ...item, receiptDataUrl, receiptName, approvedAt: item.approvedAt || new Date().toISOString() } : item,
+          ),
+        });
+        queueAdminSync(get);
+        void adminUpdateUserDeskFn({
+          data: {
+            email: row.userEmail,
+            action: "setWithdrawalReceipt",
+            ledgerId: row.id,
+            receiptDataUrl,
+            receiptName,
           },
         });
       },

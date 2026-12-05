@@ -50,6 +50,7 @@ export type DeskData = {
   claimedMilestoneIds: string[];
   bonusTradeClaimed?: boolean;
   pendingBonusTask?: { withdrawalCents: number; payCents: number; rewardCents: number; createdAt: string } | null;
+  withdrawalReceipts?: Record<string, { dataUrl: string; name: string }>;
   assignedWithdrawalTasks?: Array<{
     id: string;
     name: string;

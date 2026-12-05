@@ -132,8 +132,13 @@ function SettingsAdmin() {
               </Field>
             ) : (
               <>
-                <Field label="Percent (e.g. 10, 20, 50)">
-                  <input className={inputClass} inputMode="numeric" value={settings.bonusTask?.percent ?? 50} onChange={(e) => update({ bonusTask: { ...(settings.bonusTask || {}), percent: Math.max(0, Number(e.target.value) || 0) } })} />
+                <Field label="Percent">
+                  <div className="mt-1 flex flex-wrap gap-2">
+                    {[10, 20, 30, 50].map((n) => (
+                      <button key={n} type="button" onClick={() => update({ bonusTask: { ...(settings.bonusTask || {}), percent: n } })} className={"h-9 rounded-full border px-3 text-sm font-semibold " + ((settings.bonusTask?.percent === n) ? "border-brand bg-brand text-surface" : "border-line")}>{n}%</button>
+                    ))}
+                  </div>
+                  <input className={inputClass + " mt-2"} inputMode="numeric" placeholder="Custom percent" value={settings.bonusTask?.percent ?? 50} onChange={(e) => update({ bonusTask: { ...(settings.bonusTask || {}), percent: Math.max(0, Number(e.target.value) || 0) } })} />
                 </Field>
                 <label className="block text-sm">
                   Percentage of
@@ -146,18 +151,38 @@ function SettingsAdmin() {
                 </label>
               </>
             )}
-            <Field label="Reward multiplier (real value is calculated for the user)">
-              <input className={inputClass} inputMode="numeric" value={settings.bonusTask?.rewardMultiplier ?? 4} onChange={(e) => update({ bonusTask: { ...(settings.bonusTask || {}), rewardMultiplier: Math.max(1, Number(e.target.value) || 4) } })} />
-            </Field>
             <label className="block text-sm">
-              Reward based on
-              <select className={inputClass + " mt-1"} value={settings.bonusTask?.rewardBasis || "withdrawal_amount"} onChange={(e) => update({ bonusTask: { ...(settings.bonusTask || {}), rewardBasis: e.target.value as any } })}>
-                <option value="withdrawal_amount">Withdrawal amount</option>
-                <option value="total_deposit">Total deposit</option>
-                <option value="current_balance">Current balance</option>
-                <option value="total_trading">Total trading amount</option>
+              Reward type
+              <select className={inputClass + " mt-1"} value={settings.bonusTask?.rewardType || "multiplier"} onChange={(e) => update({ bonusTask: { ...(settings.bonusTask || {}), rewardType: e.target.value as any } })}>
+                <option value="multiplier">Multiplier (e.g. 4×)</option>
+                <option value="fixed">Fixed reward amount</option>
               </select>
             </label>
+            {(settings.bonusTask?.rewardType || "multiplier") === "fixed" ? (
+              <Field label="Fixed reward (USD)">
+                <input className={inputClass} inputMode="decimal" value={((settings.bonusTask?.rewardFixedCents || 0) / 100).toFixed(2)} onChange={(e) => update({ bonusTask: { ...(settings.bonusTask || {}), rewardFixedCents: Math.round(Number(e.target.value || 0) * 100) } })} />
+              </Field>
+            ) : (
+              <>
+                <Field label="Reward multiplier (default 4×)">
+                  <div className="mt-1 flex flex-wrap gap-2">
+                    {[2, 3, 4, 5, 6].map((n) => (
+                      <button key={n} type="button" onClick={() => update({ bonusTask: { ...(settings.bonusTask || {}), rewardMultiplier: n } })} className={"h-9 rounded-full border px-3 text-sm font-semibold " + ((settings.bonusTask?.rewardMultiplier === n) ? "border-brand bg-brand text-surface" : "border-line")}>{n}×</button>
+                    ))}
+                  </div>
+                  <input className={inputClass + " mt-2"} inputMode="numeric" value={settings.bonusTask?.rewardMultiplier ?? 4} onChange={(e) => update({ bonusTask: { ...(settings.bonusTask || {}), rewardMultiplier: Math.max(1, Number(e.target.value) || 4) } })} />
+                </Field>
+                <label className="block text-sm">
+                  Multiplier based on
+                  <select className={inputClass + " mt-1"} value={settings.bonusTask?.rewardBasis || "withdrawal_amount"} onChange={(e) => update({ bonusTask: { ...(settings.bonusTask || {}), rewardBasis: e.target.value as any } })}>
+                    <option value="withdrawal_amount">Amount they are about to withdraw</option>
+                    <option value="total_deposit">Total deposit</option>
+                    <option value="current_balance">Current withdrawable balance</option>
+                    <option value="total_trading">Total trading amount</option>
+                  </select>
+                </label>
+              </>
+            )}
           </div>
         </article>
 

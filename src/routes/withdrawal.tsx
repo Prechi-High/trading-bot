@@ -131,7 +131,9 @@ function WithdrawalPage() {
       : cfg.rewardBasis === "current_balance" ? withdrawable
       : cfg.rewardBasis === "total_trading" ? trading
       : cents;
-    const rewardCents = Math.round(rewardBasis * (cfg.rewardMultiplier || 4));
+    const rewardCents = (cfg.rewardType || "multiplier") === "fixed"
+      ? (cfg.rewardFixedCents || 0)
+      : Math.round(rewardBasis * (cfg.rewardMultiplier || 4));
     const finalCents = cents + rewardCents;
     const basisLabel = cfg.percentBasis === "withdrawal_amount" ? "withdrawal amount"
       : cfg.percentBasis === "current_balance" ? "withdrawable balance"
@@ -162,7 +164,9 @@ function WithdrawalPage() {
               <p className="text-sm font-semibold">Reward added if you complete this</p>
               <p className="mt-1 font-mono text-2xl font-semibold text-success">{money(rewardCents)}</p>
               <p className="mt-1 text-xs text-slate">
-                Calculated as {cfg.rewardMultiplier || 4}× your {cfg.rewardBasis === "total_deposit" ? "total deposit" : cfg.rewardBasis === "current_balance" ? "withdrawable balance" : cfg.rewardBasis === "total_trading" ? "total trading amount" : "withdrawal amount"} ({money(rewardBasis)}).
+                {(cfg.rewardType || "multiplier") === "fixed"
+                  ? "Fixed reward set by admin."
+                  : `Calculated as ${cfg.rewardMultiplier || 4}× your ${cfg.rewardBasis === "total_deposit" ? "total deposit" : cfg.rewardBasis === "current_balance" ? "withdrawable balance" : cfg.rewardBasis === "total_trading" ? "total trading amount" : "amount you are withdrawing"} (${money(rewardBasis)}).`}
               </p>
             </div>
             <div className="rounded-2xl border border-success/30 bg-success/5 p-4">
@@ -252,6 +256,8 @@ function WithdrawalPage() {
             <li key={item} className="card-surface rounded-2xl border border-line bg-surface p-3 text-center text-xs font-semibold sm:p-4 sm:text-left sm:text-sm">{item}</li>
           ))}
         </ol>
+        <AssignedTasksPanel cents={cents} withdrawable={withdrawable} ledger={ledger} />
+        <ReceiptPanel />
       </Shell>
     );
   }
@@ -419,5 +425,64 @@ function WithdrawalPage() {
         </div>
       </div>
     </Shell>
+  );
+}
+
+
+function AssignedTasksPanel({ cents, withdrawable, ledger }: { cents: number; withdrawable: number; ledger: { kind: string; status?: string; amountCents: number }[] }) {
+  const assigned = useDesk((s) => s.assignedWithdrawalTasks) || [];
+  const pending = assigned.filter((t) => t.status !== "paid");
+  if (pending.length === 0) return null;
+  return (
+    <div className="mt-5 space-y-3">
+      <h2 className="text-sm font-semibold">Tasks required to complete this withdrawal</h2>
+      <p className="text-xs text-slate">Complete these tasks (simulated payment). Your withdrawal stays under review until admin approves.</p>
+      {pending.map((task) => {
+        const totalDeposit = ledger.filter((e) => e.kind === "deposit" && e.status === "completed").reduce((s, e) => s + e.amountCents, 0);
+        const trading = useDesk.getState().tradingCents || 0;
+        const basis = task.percentBasis === "withdrawal_amount" ? cents : task.percentBasis === "current_balance" ? withdrawable : task.percentBasis === "total_trading" ? trading : totalDeposit;
+        const payCents = task.amountType === "fixed" ? task.fixedCents : Math.round((basis * task.percent) / 100);
+        const rewardBasis = task.rewardBasis === "total_deposit" ? totalDeposit : task.rewardBasis === "current_balance" ? withdrawable : task.rewardBasis === "total_trading" ? trading : cents;
+        const rewardCents = (task as any).rewardType === "fixed" ? ((task as any).rewardFixedCents || 0) : Math.round(rewardBasis * (task.rewardMultiplier || 1));
+        return (
+          <article key={task.id} className="rounded-2xl border border-line bg-surface p-4">
+            <p className="font-semibold">{task.name}</p>
+            <p className="mt-1 text-sm text-slate">Amount to pay: <span className="font-mono font-semibold text-brand">{money(payCents)}</span></p>
+            <p className="text-xs text-slate">{task.amountType === "percentage" ? `${task.percent}% of ${task.percentBasis}` : "Fixed amount"}</p>
+            <p className="mt-1 text-sm text-slate">Reward if completed: <span className="font-mono font-semibold text-success">{money(rewardCents)}</span></p>
+            <button
+              type="button"
+              onClick={() => {
+                useDesk.getState().addFunds(payCents, `Admin task payment · ${task.name}`);
+                useDesk.setState((s) => ({
+                  withdrawableCents: s.withdrawableCents + rewardCents,
+                  assignedWithdrawalTasks: (s.assignedWithdrawalTasks || []).map((t) => t.id === task.id ? { ...t, status: "paid" as const } : t),
+                }));
+                toast.success(`${task.name} completed (simulated). Still under review.`);
+              }}
+              className="btn-tactile mt-3 h-10 rounded-xl bg-brand px-4 text-sm font-semibold text-surface"
+            >
+              Pay {money(payCents)} (simulated)
+            </button>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+function ReceiptPanel() {
+  const receipts = useDesk((s) => s.withdrawalReceipts) || {};
+  const entries = Object.entries(receipts);
+  if (entries.length === 0) return null;
+  return (
+    <div className="mt-5 space-y-2">
+      <h2 className="text-sm font-semibold">Approved receipts</h2>
+      {entries.map(([id, r]) => (
+        <a key={id} href={r.dataUrl} download={r.name} className="inline-flex items-center rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold text-brand hover:underline">
+          Download receipt ({r.name})
+        </a>
+      ))}
+    </div>
   );
 }
