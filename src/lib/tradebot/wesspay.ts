@@ -169,7 +169,7 @@ export async function createWessPayDeposit(input: {
   if (!row?.enabled) throw new Error("WessPay deposits are currently disabled.");
 
   const purposeLabel = input.purpose;
-  const customerReference = safeRef("u_" + input.ownerEmail.replace(/[^A-Za-z0-9]/g, "_") + "_" + purposeLabel);
+  const customerReference = safeRef("u_" + input.ownerEmail.replace(/[^A-Za-z0-9]/g, "_") + "_" + purposeLabel + (input.referenceId ? "_" + input.referenceId : ""));
   const orderId = safeRef(
     "pay_" + input.purpose + "_" + (input.referenceId || randomBytes(8).toString("hex")),
   );
