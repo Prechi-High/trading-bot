@@ -186,16 +186,31 @@ function HomePage() {
     return list.filter((m) => m.status === "active").sort((a, b) => a.count - b.count);
   }, [referralConfig?.milestones]);
   const claimedIds = Array.isArray(claimedMilestoneIds) ? claimedMilestoneIds : [];
-  const nextMilestone =
-    activeMilestones.find((m) => !claimedIds.includes(m.id)) ??
-    activeMilestones[activeMilestones.length - 1] ??
-    null;
-  const allMilestonesClaimed =
-    activeMilestones.length > 0 && activeMilestones.every((m) => claimedIds.includes(m.id));
+  // Each milestone starts fresh after the previous one's requirement is met.
+  let consumed = 0;
+  let completedCount = 0;
+  let currentMilestone = activeMilestones[0] ?? null;
+  let currentProgress = 0;
+  for (const m of activeMilestones) {
+    const progress = Math.max(0, activeReferralsCount - consumed);
+    if (progress >= m.count) {
+      completedCount += 1;
+      consumed += m.count;
+    } else {
+      currentMilestone = m;
+      currentProgress = progress;
+      break;
+    }
+  }
+  if (completedCount === activeMilestones.length && activeMilestones.length > 0) {
+    currentMilestone = null;
+  }
+  const nextMilestone = currentMilestone;
+  const allMilestonesClaimed = completedCount === activeMilestones.length && activeMilestones.length > 0;
   const refGoalCount = nextMilestone?.count ?? 1;
   const refGoalPct = allMilestonesClaimed
     ? 100
-    : Math.min(100, Math.round((activeReferralsCount / Math.max(1, refGoalCount)) * 100));
+    : Math.min(100, Math.round((currentProgress / Math.max(1, refGoalCount)) * 100));
 
   async function handleCollectDaily() {
     if (collectingEarning) return;
@@ -592,13 +607,13 @@ function HomePage() {
             <p className="mt-3 text-xl font-semibold tabular-nums sm:mt-4 sm:text-2xl">
               {nextMilestone ? (
                 <>
-                  {activeReferralsCount} of {nextMilestone.count}{" "}
-                  <span className="text-sm font-medium text-slate sm:text-base">active</span>
+                  {currentProgress} of {nextMilestone.count}{" "}
+                  <span className="text-sm font-medium text-slate sm:text-base">this milestone</span>
                 </>
               ) : (
                 <>
-                  {activeReferralsCount}{" "}
-                  <span className="text-sm font-medium text-slate sm:text-base">active referrals</span>
+                  {completedCount}{" "}
+                  <span className="text-sm font-medium text-slate sm:text-base">milestones completed</span>
                 </>
               )}
             </p>
@@ -611,13 +626,13 @@ function HomePage() {
             {allMilestonesClaimed ? (
               <span className="font-semibold text-success">All Milestone Tiers Claimed</span>
             ) : nextMilestone ? (
-              activeReferralsCount >= nextMilestone.count ? (
+              currentProgress >= nextMilestone.count ? (
                 <span className="font-semibold text-brand">
-                  Unlocked · {formatReferralRewardLabel(nextMilestone.rewardType, nextMilestone.value)}
+                  {completedCount} completed · Unlocked {formatReferralRewardLabel(nextMilestone.rewardType, nextMilestone.value)}
                 </span>
               ) : (
                 <span>
-                  {nextMilestone.title} ·{" "}
+                  {completedCount > 0 ? `${completedCount} completed · ` : ""}{nextMilestone.title} ·{" "}
                   <span className="font-semibold tabular-nums">
                     {formatReferralRewardLabel(nextMilestone.rewardType, nextMilestone.value)}
                   </span>

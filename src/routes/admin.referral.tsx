@@ -242,10 +242,33 @@ function AdminReferralPage() {
                   <option value="percentage">Percentage of Activated Level Amount (%)</option>
                 </select>
               </label>
+              {editingMilestone.rewardType === "percentage" ? (
+                <label className="block text-sm font-medium">
+                  Percentage based on
+                  <select
+                    value={editingMilestone.percentBasis || "user_deposit"}
+                    onChange={(e) => setEditingMilestone({ ...editingMilestone, percentBasis: e.target.value as any })}
+                    className="mt-1 h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm"
+                  >
+                    <option value="user_deposit">User's deposit</option>
+                  </select>
+                </label>
+              ) : null}
+              <label className="block text-sm font-medium">
+                When is the reward paid?
+                <select
+                  value={editingMilestone.rewardTiming || "first_deposit"}
+                  onChange={(e) => setEditingMilestone({ ...editingMilestone, rewardTiming: e.target.value as any })}
+                  className="mt-1 h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm"
+                >
+                  <option value="first_deposit">Only on the referred user's first deposit</option>
+                  <option value="every_deposit">On every deposit by the referred user</option>
+                </select>
+              </label>
               <label className="block text-sm font-medium">
                 {editingMilestone.rewardType === "fixed"
-                  ? "Fixed Bonus Amount ($)"
-                  : "Bonus Percentage of Activated Level (%)"}
+                  ? "Fixed amount per referral ($)"
+                  : "Percentage of the referred user's deposit (%)"}
                 <input
                   type="number"
                   min={0}

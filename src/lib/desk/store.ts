@@ -607,7 +607,6 @@ export const useDesk = create<DeskState>()(
         const targetIndex = activeMilestones.findIndex((m) => m.id === target.id);
         const consumedBeforeTarget = activeMilestones
           .slice(0, Math.max(0, targetIndex))
-          .filter((m) => claimedIds.includes(m.id))
           .reduce((sum, m) => sum + m.count, 0);
         const milestoneProgress = Math.max(0, activeReferrals.length - consumedBeforeTarget);
 

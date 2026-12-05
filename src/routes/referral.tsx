@@ -83,11 +83,12 @@ function ReferralPage() {
     const map = new Map<string, number>();
     let consumed = 0;
     for (const milestone of activeMilestones) {
-      map.set(milestone.id, Math.max(0, activeCount - consumed));
-      if (claimedSet.has(milestone.id)) consumed += milestone.count;
+      const progress = Math.max(0, activeCount - consumed);
+      map.set(milestone.id, Math.min(progress, milestone.count));
+      if (progress >= milestone.count) consumed += milestone.count;
     }
     return map;
-  }, [activeCount, activeMilestones, claimedSet]);
+  }, [activeCount, activeMilestones]);
 
   const nextMilestonePct = useMemo(() => {
     if (!nextMilestone || nextMilestone.count <= 0) return 0;

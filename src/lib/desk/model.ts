@@ -85,10 +85,14 @@ export type ReferralMilestone = {
   rewardType: "fixed" | "percentage";
   value: number;
   status: "active" | "inactive";
+  /** For percentage rewards: what the percent is calculated from. */
+  percentBasis?: "user_deposit";
+  /** When the per-referral reward is paid. */
+  rewardTiming?: "first_deposit" | "every_deposit";
 };
 
 export const DEFAULT_REFERRAL_MILESTONES: ReferralMilestone[] = [
-  { id: "milestone_1", count: 1, title: "Starter Network", rewardType: "fixed", value: 10, status: "active" },
+  { id: "milestone_1", count: 1, title: "Starter Network", rewardType: "fixed", value: 10, status: "active", percentBasis: "user_deposit", rewardTiming: "first_deposit" },
   { id: "milestone_3", count: 3, title: "Growth Builder", rewardType: "fixed", value: 25, status: "active" },
   { id: "milestone_5", count: 5, title: "Partner Tier", rewardType: "fixed", value: 50, status: "active" },
   { id: "milestone_10", count: 10, title: "VIP Ambassador", rewardType: "fixed", value: 120, status: "active" },
