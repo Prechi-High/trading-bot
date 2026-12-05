@@ -53,6 +53,12 @@ function injectHeadStreaming(response: Response, host: string): Response {
   );
   const headers = new Headers(response.headers);
   headers.delete("content-length");
+  // Never let a browser/proxy keep an old app document around. The app shell
+  // contains hashed assets, so a fresh HTML document is the authoritative
+  // pointer to the current client bundle.
+  headers.set("cache-control", "no-store, max-age=0, must-revalidate");
+  headers.set("pragma", "no-cache");
+  headers.set("expires", "0");
   return new Response(transformed, {
     status: response.status,
     statusText: response.statusText,
