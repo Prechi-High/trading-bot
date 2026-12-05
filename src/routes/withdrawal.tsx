@@ -20,6 +20,7 @@ function WithdrawalPage() {
   const unlockedThrough = useDesk((s) => s.unlockedThrough);
   const ledger = useDesk((s) => s.ledger);
   const withdraw = useDesk((s) => s.withdraw);
+  const assigned = useDesk((s) => s.assignedWithdrawalTasks) || [];
   const [dollars, setDollars] = useState("50");
   const [address, setAddress] = useState("");
   const [networkId, setNetworkId] = useState("");
@@ -262,7 +263,6 @@ function WithdrawalPage() {
     );
   }
 
-    const assigned = useDesk((s) => s.assignedWithdrawalTasks) || [];
   const pendingAssigned = assigned.filter((t) => t.status !== "paid");
   const pendingWithdrawal = ledger.find((e) => e.kind === "withdrawal" && e.status === "pending");
 
