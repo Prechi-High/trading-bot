@@ -21,6 +21,8 @@ export type TaskState = "Completed" | "In Progress" | "Not Started" | "Suspended
 
 export type AdminUser = {
   id: string;
+  publicId?: string;
+  authProvider?: "email" | "telegram";
   name: string;
   email: string;
   status: UserStatus;
