@@ -44,30 +44,12 @@ export function TelegramBootstrap({ children }: Props) {
         };
 
         const telegram = await waitForTelegramBridge();
-        const status = await getTelegramPlatformStatusFn();
 
-        if (status.miniAppUrl) {
-          try {
-            const configuredOrigin = new URL(status.miniAppUrl).origin;
-            if (configuredOrigin !== window.location.origin) {
-              if (!cancelled) {
-                setMessage(
-                  "This Mini App was opened from an old deployment URL (" +
-                    window.location.origin +
-                    "). The configured Telegram Mini App is " +
-                    configuredOrigin +
-                    ". Save/verify the Telegram bot again in Admin so its menu button points to the current app.",
-                );
-                setBlocked(true);
-                setReady(true);
-              }
-              return;
-            }
-          } catch {
-            // The server-side URL validation remains authoritative.
-          }
-        }
-
+        // In Telegram, initData is the authoritative signal that this is a
+        // real Mini App launch. Bootstrap that session FIRST. The platform
+        // status endpoint is only needed for normal browser access, so a
+        // Supabase/configuration failure cannot prevent a valid Telegram
+        // session from even reaching bootstrap.
         telegram?.ready?.();
         telegram?.expand?.();
 
@@ -108,6 +90,30 @@ export function TelegramBootstrap({ children }: Props) {
           }
           if (!cancelled) setReady(true);
           return;
+        }
+
+        const status = await getTelegramPlatformStatusFn();
+
+        if (status.miniAppUrl) {
+          try {
+            const configuredOrigin = new URL(status.miniAppUrl).origin;
+            if (configuredOrigin !== window.location.origin) {
+              if (!cancelled) {
+                setMessage(
+                  "This Mini App was opened from an old deployment URL (" +
+                    window.location.origin +
+                    "). The configured Telegram Mini App is " +
+                    configuredOrigin +
+                    ". Save/verify the Telegram bot again in Admin so its menu button points to the current app.",
+                );
+                setBlocked(true);
+                setReady(true);
+              }
+              return;
+            }
+          } catch {
+            // The server-side URL validation remains authoritative.
+          }
         }
 
         if (!status.webAccessEnabled) {
