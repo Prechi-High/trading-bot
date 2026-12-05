@@ -56,8 +56,47 @@ export function readTelegramSession() {
   }
 }
 
-export function resolveTelegramOwnerKey(requestedOwnerKey: string) {
-  return readTelegramSession()?.email?.trim().toLowerCase() || requestedOwnerKey.trim().toLowerCase();
+export async function resolveTelegramOwnerKey(requestedOwnerKey: string) {
+  const telegramSession = readTelegramSession();
+  if (telegramSession?.email) return telegramSession.email.trim().toLowerCase();
+
+  const { getSupabaseAdmin } = await import("@/lib/supabase.server");
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    const { data } = await supabase
+      .from("tradebot_platform_config")
+      .select("web_access_enabled")
+      .eq("id", "default")
+      .maybeSingle<{ web_access_enabled: boolean }>();
+    if (data?.web_access_enabled === false) {
+      throw new Error("This application is currently available only inside the Telegram Mini App.");
+    }
+    return requestedOwnerKey.trim().toLowerCase();
+  }
+
+  const databaseUrl = process.env.DATABASE_URL?.trim();
+  if (databaseUrl) {
+    const { Pool } = await import("pg");
+    const pool = new Pool({
+      connectionString: databaseUrl,
+      ...( /localhost|127\\.0\\.1/.test(databaseUrl) || /sslmode=disable/i.test(databaseUrl)
+        ? {}
+        : { ssl: { rejectUnauthorized: false } }),
+    });
+    try {
+      const result = await pool.query<{ web_access_enabled: boolean }>(
+        "select web_access_enabled from tradebot_platform_config where id = $1 limit 1",
+        ["default"],
+      );
+      if (result.rows[0]?.web_access_enabled === false) {
+        throw new Error("This application is currently available only inside the Telegram Mini App.");
+      }
+    } finally {
+      await pool.end();
+    }
+  }
+
+  return requestedOwnerKey.trim().toLowerCase();
 }
 
 export function getTelegramEncryptionKey() {
