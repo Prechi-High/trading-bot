@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Bot, ChartColumn, Check, ChevronRight, Crown, Gem, Layers, Lock, RefreshCw, Shield, TrendingUp, Wallet, Zap } from "lucide-react";
 import { AiSignalEqualizer } from "@/components/desk/ai-visuals";
+import { useEffect } from "react";
 import { Shell } from "@/components/desk/shell";
 import { DEFAULT_LEVELS, dailyIncome, money, rangeLabel, rateLabel, type Level } from "@/lib/desk/model";
 import { useDesk } from "@/lib/desk/store";
@@ -39,6 +40,11 @@ function AutoTradePage() {
   const available = useDesk((s) => s.withdrawableCents);
   const trading = useDesk((s) => s.tradingCents);
   const levels = useDesk((s) => (s.levels?.length ? s.levels : DEFAULT_LEVELS));
+  const loadLevels = useDesk((s) => s.loadLevels);
+
+  useEffect(() => {
+    void loadLevels();
+  }, [loadLevels]);
 
   return (
     <Shell>
@@ -85,11 +91,11 @@ function AutoTradePage() {
       <h2 className="mt-6 text-lg font-semibold sm:mt-8 sm:text-xl">Available Trading Plans</h2>
       <p className="text-xs text-slate sm:text-sm">Upgrade your trading level to earn higher daily returns.</p>
       <div className="mt-3 grid gap-3 sm:mt-4 sm:gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {levels.map((level) => {
+        {levels.filter((level) => level.status !== "Inactive").sort((a, b) => a.id - b.id).map((level, index) => {
           const isRunning = cycle?.status === "active" && cycle.level === level.id;
           const isEligible = level.status !== "Inactive" && (level.id === 0 || level.id <= unlocked || trading >= level.minCents);
           const state = isRunning ? "active" : isEligible ? "available" : "locked";
-          const Icon = ICONS[level.id % ICONS.length] ?? Layers;
+          const Icon = ICONS[index % ICONS.length] ?? Layers;
           return (
             <article
               key={level.id}
@@ -105,7 +111,7 @@ function AutoTradePage() {
                   </span>
                   <div>
                     <h3 className="font-semibold">{level.name}</h3>
-                    <p className="text-xs text-slate">{BLURB[level.id] ?? "Automated trading tier."}</p>
+                    <p className="text-xs text-slate">{level.tier ? `${level.tier} trading tier.` : "Automated trading tier."}</p>
                   </div>
                 </div>
                 <Status state={state} />
