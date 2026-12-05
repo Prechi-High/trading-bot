@@ -272,7 +272,7 @@ function HomePage() {
         <div className="mb-4 rounded-2xl border border-orange-300 bg-orange-50 px-4 py-3 text-sm text-orange-900">
           Earnings are paused while your withdrawal bonus task is pending. Days continue to count, but daily income will not be credited until the task is cleared.
         </div>
-      )}
+      ) : null}
       {(useDesk.getState().assignedWithdrawalTasks || []).some((t) => t.status !== "paid") ? (
         <div className="mb-4 rounded-2xl border border-brand/40 bg-brand-mist px-4 py-3 text-sm">
           You have admin-assigned tasks waiting on your withdrawal. Open Withdrawal to complete them.
