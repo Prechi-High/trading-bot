@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { useEffect, useState } from "react";
 import { activateTelegramMiniAppFn, getTelegramPlatformStatusFn, saveTelegramPlatformConfigFn } from "@/lib/telegram";
 import { AdminBrief, Field, inputClass } from "@/components/admin/bits";
-import { useAdmin } from "@/lib/admin/store";
+import { useAdmin } from "@/lib/admin/store";\nimport { getWessPayStatusFn, saveWessPayConfigFn, testWessPayConnectionFn } from "@/lib/tradebot/wesspay-server";
 
 export const Route = createFileRoute("/admin/settings")({
   component: SettingsAdmin,
@@ -22,6 +22,22 @@ function SettingsAdmin() {
   const [telegramUrl, setTelegramUrl] = useState("");
   const [telegramButtonText, setTelegramButtonText] = useState("Open Ally Invest");
   const [telegramBusy, setTelegramBusy] = useState(false);
+  const [wessPayStatus, setWessPayStatus] = useState<Awaited<ReturnType<typeof getWessPayStatusFn>> | null>(null);
+  const [wessPayKey, setWessPayKey] = useState("");
+  const [wessPayEnabled, setWessPayEnabled] = useState(false);
+  const [wessPayNetwork, setWessPayNetwork] = useState<"bitcoin" | "tron" | "bsc">("tron");
+  const [wessPayAsset, setWessPayAsset] = useState<"btc" | "trx" | "usdt_trc20" | "bnb" | "usdt_bep20" | "usdc_bep20">("usdt_trc20");
+  const [wessPayBusy, setWessPayBusy] = useState(false);
+  const [wessPayAdminPassword, setWessPayAdminPassword] = useState("");
+
+  useEffect(() => {
+    void getWessPayStatusFn().then((status) => {
+      setWessPayStatus(status);
+      setWessPayEnabled(status.enabled);
+      setWessPayNetwork(status.defaultNetwork as typeof wessPayNetwork);
+      setWessPayAsset(status.defaultAsset as typeof wessPayAsset);
+    }).catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     void getTelegramPlatformStatusFn().then((status) => {
@@ -131,6 +147,73 @@ function SettingsAdmin() {
       <p className="text-xs text-slate sm:text-sm">System / Platform Settings</p>
       <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-4xl">Platform Settings</h1>
       <p className="mt-1 text-sm text-slate">Rules for this preview. Payment networks and provider API keys are not used.</p>
+      <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5 lg:col-span-2">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand">Payments</p>
+            <h2 className="mt-1 font-semibold">WessPay</h2>
+            <p className="mt-1 text-sm text-slate">Server-side Merchant API integration. The API key is encrypted before it is stored in Supabase and never sent to the browser after saving.</p>
+          </div>
+          <span className={"inline-flex w-fit rounded-full px-3 py-1 text-xs font-semibold " + (wessPayStatus?.configured ? "bg-success/10 text-success" : "bg-slate/10 text-slate")}>{wessPayStatus?.configured ? "Configured" : "Not configured"}</span>
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <Field label="WessPay Merchant API key">
+            <input className={inputClass} type="password" value={wessPayKey} onChange={(e) => setWessPayKey(e.target.value)} placeholder={wessPayStatus?.configured ? "Saved — paste a new key to rotate" : "Paste Merchant API key"} autoComplete="off" />
+          </Field>
+          <Field label="Admin authorization password">
+            <input className={inputClass} type="password" value={wessPayAdminPassword} onChange={(e) => setWessPayAdminPassword(e.target.value)} placeholder="Required for payment settings" autoComplete="off" />
+          </Field>
+          <Field label="Default network">
+            <select className={inputClass} value={wessPayNetwork} onChange={(e) => {
+              const value = e.target.value as typeof wessPayNetwork;
+              setWessPayNetwork(value);
+              if (value === "tron") setWessPayAsset("usdt_trc20");
+              if (value === "bsc") setWessPayAsset("usdt_bep20");
+              if (value === "bitcoin") setWessPayAsset("btc");
+            }}>
+              <option value="tron">TRON</option><option value="bsc">BSC</option><option value="bitcoin">Bitcoin</option>
+            </select>
+          </Field>
+          <Field label="Default asset">
+            <select className={inputClass} value={wessPayAsset} onChange={(e) => setWessPayAsset(e.target.value as typeof wessPayAsset)}>
+              {wessPayNetwork === "tron" ? <><option value="usdt_trc20">USDT TRC20</option><option value="trx">TRX</option></> : null}
+              {wessPayNetwork === "bsc" ? <><option value="usdt_bep20">USDT BEP20</option><option value="usdc_bep20">USDC BEP20</option><option value="bnb">BNB</option></> : null}
+              {wessPayNetwork === "bitcoin" ? <option value="btc">BTC</option> : null}
+            </select>
+          </Field>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <label className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line px-3 text-sm font-semibold">
+            <input type="checkbox" checked={wessPayEnabled} onChange={(e) => setWessPayEnabled(e.target.checked)} />
+            Enable WessPay deposits
+          </label>
+          <button type="button" disabled={wessPayBusy || !wessPayAdminPassword} onClick={async () => {
+            setWessPayBusy(true);
+            try {
+              const result = await testWessPayConnectionFn({ data: { adminPassword: wessPayAdminPassword } });
+              if (!result.ok) { toast.error(result.error); return; }
+              toast.success("WessPay Merchant API key accepted.");
+              setWessPayStatus(await getWessPayStatusFn());
+            } catch (error) { toast.error(error instanceof Error ? error.message : "Connection test failed."); }
+            finally { setWessPayBusy(false); }
+          }} className="h-11 rounded-xl border border-brand px-4 text-sm font-semibold text-brand disabled:opacity-40">Test Connection</button>
+          <button type="button" disabled={wessPayBusy || !wessPayAdminPassword || (!wessPayKey.trim() && !wessPayStatus?.configured)} onClick={async () => {
+            setWessPayBusy(true);
+            try {
+              const result = await saveWessPayConfigFn({ data: {
+                adminPassword: wessPayAdminPassword, enabled: wessPayEnabled, apiKey: wessPayKey.trim(),
+                defaultNetwork: wessPayNetwork, defaultAsset: wessPayAsset, appOrigin: window.location.origin,
+              }});
+              if (!result.ok) { toast.error(result.error); return; }
+              setWessPayKey("");
+              setWessPayStatus(await getWessPayStatusFn());
+              toast.success("WessPay settings saved securely.");
+            } catch (error) { toast.error(error instanceof Error ? error.message : "Could not save WessPay settings."); }
+            finally { setWessPayBusy(false); }
+          }} className="h-11 rounded-xl bg-brand px-4 text-sm font-semibold text-surface disabled:opacity-40">Save WessPay</button>
+        </div>
+        <p className="mt-3 text-xs text-slate">Webhook: {wessPayStatus?.webhookConfigured ? "configured" : "generated when you save"} · Purpose-specific payments are stored server-side so normal deposits and task/withdrawal fees cannot be mixed.</p>
+      </article>
       <div className="mt-4 grid gap-4 sm:mt-5 lg:grid-cols-2">
       <article className="rounded-3xl border border-brand/30 bg-brand-mist p-4 sm:p-5 lg:col-span-2">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
