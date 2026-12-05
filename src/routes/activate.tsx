@@ -38,8 +38,8 @@ function ActivatePage() {
   const inRange = Number.isFinite(cents) && cents >= level.minCents && (level.maxCents == null || cents <= level.maxCents);
   const covered = cents <= trading;
 
-  function submit() {
-    const result = activate(level.id, cents);
+  async function submit() {
+    const result = await activate(level.id, cents);
     if (!result.ok) {
       toast.error(result.error);
       return;
