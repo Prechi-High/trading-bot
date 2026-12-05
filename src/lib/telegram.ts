@@ -1,98 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getCookie, setCookie } from "@tanstack/react-start/server";
-import { createHmac, createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, createCipheriv, createDecipheriv, randomBytes, timingSafeEqual } from "node:crypto";
+import { getTelegramEncryptionKey, readTelegramSession, resolveTelegramOwnerKey, setTelegramSession } from "@/lib/telegram-session";
 import { getSupabaseAdmin } from "@/lib/supabase.server";
 import { registerAccountFn, loadDeskStateFn } from "@/lib/tradebot/storage";
-
-const TELEGRAM_SESSION_COOKIE = "__Host-telegram-session";
-const SESSION_MAX_AGE = 60 * 60 * 24 * 7;
-const INIT_DATA_MAX_AGE = 60 * 60 * 24;
-
-type TelegramUser = {
-  id: number | string;
-  first_name?: string;
-  last_name?: string;
-  username?: string;
-  language_code?: string;
-  photo_url?: string;
-  is_premium?: boolean;
-};
-
-type TelegramInit = {
-  user: TelegramUser;
-  authDate: number;
-  startParam?: string;
-};
-
-type PlatformConfig = {
-  web_access_enabled: boolean;
-  telegram_enabled: boolean;
-  bot_username: string | null;
-  mini_app_url: string | null;
-  menu_button_text: string;
-  bot_token_encrypted: string | null;
-};
-
-function sessionSecret() {
-  const secret = process.env.TELEGRAM_SESSION_SECRET?.trim() || process.env.BETTER_AUTH_SECRET?.trim();
-  if (!secret || secret.length < 32) {
-    throw new Error("Telegram session secret is not configured.");
-  }
-  return secret;
-}
-
-function encryptSecret(value: string) {
-  const key = createHash("sha256").update(sessionSecret()).digest();
-  const iv = randomBytes(12);
-  const cipher = require("node:crypto").createCipheriv("aes-256-gcm", key, iv);
-  const encrypted = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
-  const tag = cipher.getAuthTag();
-  return [iv, tag, encrypted].map((item) => item.toString("base64url")).join(".");
-}
-
-function decryptSecret(value: string) {
-  const [ivRaw, tagRaw, encryptedRaw] = value.split(".");
-  if (!ivRaw || !tagRaw || !encryptedRaw) throw new Error("Invalid encrypted Telegram token.");
-  const key = createHash("sha256").update(sessionSecret()).digest();
-  const crypto = require("node:crypto");
-  const decipher = crypto.createDecipheriv("aes-256-gcm", key, Buffer.from(ivRaw, "base64url"));
-  decipher.setAuthTag(Buffer.from(tagRaw, "base64url"));
-  return Buffer.concat([
-    decipher.update(Buffer.from(encryptedRaw, "base64url")),
-    decipher.final(),
-  ]).toString("utf8");
-}
-
-function signSession(payload: string) {
-  return createHmac("sha256", sessionSecret()).update(payload).digest("base64url");
-}
-
-function createSession(email: string, telegramUserId: string) {
-  const payload = Buffer.from(JSON.stringify({ email, telegramUserId, iat: Math.floor(Date.now() / 1000) })).toString("base64url");
-  return payload + "." + signSession(payload);
-}
-
-export function readTelegramSession() {
-  const raw = getCookie(TELEGRAM_SESSION_COOKIE);
-  if (!raw) return null;
-  const [payload, signature] = raw.split(".");
-  if (!payload || !signature) return null;
-  const expected = signSession(payload);
-  if (signature.length !== expected.length) return null;
-  if (!timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return null;
-  try {
-    const parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as {
-      email?: string;
-      telegramUserId?: string;
-      iat?: number;
-    };
-    if (!parsed.email || !parsed.telegramUserId || !parsed.iat) return null;
-    if (Math.floor(Date.now() / 1000) - parsed.iat > SESSION_MAX_AGE) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
-}
 
 function validateTelegramInitData(raw: string, botToken: string): TelegramInit {
   const params = new URLSearchParams(raw);
@@ -364,13 +275,7 @@ export const bootstrapTelegramFn = createServerFn({ method: "POST" })
     }
 
     const account = await upsertTelegramUser(init);
-    setCookie(TELEGRAM_SESSION_COOKIE, createSession(account.email, account.publicId), {
-      httpOnly: true,
-      secure: true,
-      sameSite: "lax",
-      path: "/",
-      maxAge: SESSION_MAX_AGE,
-    });
+    setTelegramSession(account.email, account.publicId);
 
     return {
       ok: true as const,
@@ -382,12 +287,3 @@ export const bootstrapTelegramFn = createServerFn({ method: "POST" })
     };
   });
 
-export async function resolveTelegramOwnerKey(requestedOwnerKey: string) {
-  const session = readTelegramSession();
-  if (session?.email) return session.email.trim().toLowerCase();
-  return requestedOwnerKey.trim().toLowerCase();
-}
-
-export async function isTelegramSessionActive() {
-  return Boolean(readTelegramSession());
-}
