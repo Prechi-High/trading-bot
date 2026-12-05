@@ -23,29 +23,22 @@ export function TelegramBootstrap({ children }: Props) {
       }
 
       try {
-        if (!(window as Window & { Telegram?: unknown }).Telegram) {
-          await new Promise<void>((resolve) => {
-            const existing = document.querySelector('script[data-telegram-web-app="true"]') as HTMLScriptElement | null;
-            if (existing) {
-              if ((window as Window & { Telegram?: unknown }).Telegram) resolve();
-              else existing.addEventListener("load", () => resolve(), { once: true });
-              return;
-            }
-            const script = document.createElement("script");
-            script.src = "https://telegram.org/js/telegram-web-app.js?65";
-            script.async = true;
-            script.dataset.telegramWebApp = "true";
-            script.addEventListener("load", () => resolve(), { once: true });
-            script.addEventListener("error", () => resolve(), { once: true });
-            document.head.appendChild(script);
-          });
-        }
+        // Telegram's official documentation requires telegram-web-app.js in the
+        // document head before the app scripts. The root route now does that
+        // statically; here we only wait briefly for the WebView bridge to hydrate.
+        const waitForTelegramBridge = async () => {
+          for (let attempt = 0; attempt < 20; attempt += 1) {
+            const webApp = (window as Window & {
+              Telegram?: { WebApp?: { initData?: string } };
+            }).Telegram?.WebApp;
+            if (webApp) return webApp;
+            await new Promise((resolve) => setTimeout(resolve, 100));
+          }
+          return undefined;
+        };
 
+        const telegram = await waitForTelegramBridge();
         const status = await getTelegramPlatformStatusFn();
-        const telegram = (window as Window & {
-          Telegram?: { WebApp?: { initData?: string; ready?: () => void; expand?: () => void } };
-        }).Telegram?.WebApp;
-
         // If Telegram is opening an old deployment URL, do not let that
         // obscure the real configuration problem as an auth/signature failure.
         if (status.miniAppUrl) {
