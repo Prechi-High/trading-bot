@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { money, Pill } from "@/components/admin/bits";
+import { AdminBrief, money, Pill } from "@/components/admin/bits";
 import { useAdmin, type TaskState, type UserStatus, type Vip } from "@/lib/admin/store";
 
 export const Route = createFileRoute("/admin/users")({
@@ -63,6 +63,7 @@ function UsersAdmin() {
 
   return (
     <div>
+      <AdminBrief example="Filtering by Active + a specific level narrows the list to members currently matching both conditions; opening View shows the member's balances and controls." >Use filters to find the right member, then open their detail page before making account-level changes.</AdminBrief>
       <p className="text-xs text-slate sm:text-sm">Users Management</p>
       <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-4xl">Users</h1>
       <p className="mt-1 text-sm text-slate">Registered member accounts synced from the database.</p>
