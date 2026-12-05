@@ -1,5 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import {
+  addDays,
+  computeMilestoneRewardCents,
+  DEFAULT_LEVELS,
+  dailyIncome,
+  levelById,
   type Cycle,
   type EarningSchedule,
   type LedgerEntry,
@@ -1282,6 +1287,279 @@ export const claimCyclePayoutFn = createServerFn({ method: "POST" })
       expired: Boolean(payload.expired),
       daysLeft: Number(payload.daysLeft ?? 0),
     };
+  });
+
+export const mutateDeskStateFn = createServerFn({ method: "POST" })
+  .validator(
+    (input: {
+      ownerKey: string;
+      action: "claimBonusTrade" | "activate" | "addFunds" | "claimMilestone" | "claimTask" | "creditDay" | "endCycle" | "checkIn";
+      levelId?: number;
+      amountCents?: number;
+      milestoneId?: string;
+      taskId?: string;
+      source?: string;
+    }) => input,
+  )
+  .handler(async ({ data }) => {
+    const ownerKey = data.ownerKey.trim().toLowerCase();
+    if (!ownerKey) return { ok: false as const, error: "Account is required." };
+
+    const { getSupabaseAdmin } = await import("@/lib/supabase.server");
+    const supabase = getSupabaseAdmin();
+    const now = new Date().toISOString();
+
+    const loadDesk = async () => {
+      if (supabase) {
+        const { data: row, error } = await supabase
+          .from("tradebot_desk_states")
+          .select("data")
+          .eq("owner_key", ownerKey)
+          .maybeSingle<{ data: unknown }>();
+        if (error) throw new Error(error.message);
+        const desk = parseJsonData<StoredDeskData>(row?.data);
+        if (!desk) throw new Error("Account state was not found.");
+        return desk;
+      }
+      const pgSql = await getPostgresSql();
+      if (!pgSql) throw new Error("Authoritative database is unavailable.");
+      const rows = await pgSql<{ data: unknown }>`
+        SELECT data FROM tradebot_desk_states WHERE owner_key = ${ownerKey} LIMIT 1
+      `;
+      const desk = parseJsonData<StoredDeskData>(rows[0]?.data);
+      if (!desk) throw new Error("Account state was not found.");
+      return desk;
+    };
+
+    const loadAdminConfig = async () => {
+      if (supabase) {
+        const { data: row, error } = await supabase
+          .from("tradebot_admin_states")
+          .select("data")
+          .eq("id", "default")
+          .maybeSingle<{ data: unknown }>();
+        if (!error) return parseJsonData<Record<string, unknown>>(row?.data) ?? {};
+      }
+      const pgSql = await getPostgresSql();
+      if (!pgSql) return {};
+      const rows = await pgSql<{ data: unknown }>`
+        SELECT data FROM tradebot_admin_states WHERE id = 'default' LIMIT 1
+      `;
+      return parseJsonData<Record<string, unknown>>(rows[0]?.data) ?? {};
+    };
+
+    try {
+      const desk = await loadDesk();
+      const admin = await loadAdminConfig();
+      const levels = Array.isArray(admin.levels) && admin.levels.length ? admin.levels as any[] : DEFAULT_LEVELS;
+      const save = async () => {
+        if (supabase) {
+          const { error } = await supabase.from("tradebot_desk_states").upsert(
+            { owner_key: ownerKey, data: desk, updated_at: now },
+            { onConflict: "owner_key" },
+          );
+          if (error) throw new Error(error.message);
+          await syncLedgerTransactionsSupabase(supabase, ownerKey, desk.ledger);
+        } else {
+          const pgSql = await getPostgresSql();
+          if (!pgSql) throw new Error("Authoritative database is unavailable.");
+          await pgSql`
+            INSERT INTO tradebot_desk_states (owner_key, data, updated_at)
+            VALUES (${ownerKey}, ${JSON.stringify(desk)}::jsonb, now())
+            ON CONFLICT (owner_key) DO UPDATE SET data = EXCLUDED.data, updated_at = now()
+          `;
+          await syncLedgerTransactionsPg(pgSql, ownerKey, desk.ledger);
+        }
+      };
+
+      if (desk.status === "Blocked" && data.action !== "checkIn") {
+        return { ok: false as const, error: "Your account is currently restricted." };
+      }
+
+      if (data.action === "addFunds") {
+        const amount = Math.round(Number(data.amountCents) || 0);
+        if (amount < 1000) return { ok: false as const, error: "Minimum deposit is $10.00." };
+        if (amount > 5_000_000) return { ok: false as const, error: "Maximum single deposit is $50,000." };
+        const nextTrading = (desk.tradingCents ?? 0) + amount;
+        const currentLevels = levels.length ? levels : DEFAULT_LEVELS;
+        const autoUnlocked = currentLevels.reduce(
+          (max: number, level: any) => nextTrading >= Number(level.minCents ?? 0) ? Math.max(max, Number(level.id)) : max,
+          Number(desk.unlockedThrough ?? 0),
+        );
+        desk.tradingCents = nextTrading;
+        desk.depositTaskCents = Math.min(50000, (desk.depositTaskCents ?? 0) + amount);
+        desk.unlockedThrough = autoUnlocked as LevelId;
+        desk.ledger = [{
+          id: `led_${Date.now().toString(36)}`,
+          createdAt: now,
+          status: "completed",
+          kind: "deposit",
+          amountCents: amount,
+          source: String(data.source || "Account Deposit"),
+        }, ...(desk.ledger ?? [])];
+        await save();
+        return { ok: true as const, amountCents: amount, json: JSON.stringify(desk) };
+      }
+
+      if (data.action === "claimBonusTrade") {
+        if (desk.bonusTradeClaimed) return { ok: false as const, error: "Level 0 Welcome Bonus Trade has already been claimed." };
+        if (desk.cycle?.status === "active") return { ok: false as const, error: "A trading cycle is currently running. Please wait for it to finish." };
+        const level0 = levels.find((l: any) => Number(l.id) === 0) ?? DEFAULT_LEVELS[0];
+        const giftCents = Math.max(0, Number(level0.bonusGiftCents ?? 1000));
+        desk.bonusTradeClaimed = true;
+        desk.tradingCents = (desk.tradingCents ?? 0) + giftCents;
+        desk.unlockedThrough = Math.max(Number(desk.unlockedThrough ?? 0), 0) as LevelId;
+        desk.ledger = [{
+          id: `led_${Date.now().toString(36)}`,
+          createdAt: now,
+          status: "completed",
+          kind: "deposit",
+          amountCents: giftCents,
+          source: `Level 0 Welcome Bonus Gift (${(giftCents / 100).toFixed(2)}) — ready for Auto Trade`,
+        }, ...(desk.ledger ?? [])];
+        await save();
+        return { ok: true as const, amountCents: giftCents, json: JSON.stringify(desk) };
+      }
+
+      if (data.action === "activate") {
+        const levelId = Number(data.levelId);
+        const amount = Math.round(Number(data.amountCents) || 0);
+        const level = levelById(levelId, levels as any);
+        const unlocked = level.id === 0 || level.id <= Number(desk.unlockedThrough ?? 0) || (desk.tradingCents ?? 0) >= level.minCents;
+        if (!unlocked) return { ok: false as const, error: "Deposit enough funds or complete the previous level to unlock this plan." };
+        const effectiveMax = level.id === 0 ? Math.max(level.maxCents ?? 0, level.bonusGiftCents ?? 0) : level.maxCents;
+        if (!Number.isFinite(amount) || amount <= 0) return { ok: false as const, error: "Enter an amount." };
+        if (amount < level.minCents || (effectiveMax != null && amount > effectiveMax)) return { ok: false as const, error: "Amount is outside this plan range." };
+        if (amount > (desk.tradingCents ?? 0)) return { ok: false as const, error: "Trading balance does not cover this amount." };
+        const started = new Date(now);
+        const cycle: Cycle = {
+          id: `cyc_${Date.now().toString(36)}`,
+          level: level.id,
+          amountCents: amount,
+          rateBps: level.rateBps,
+          startedAt: started.toISOString(),
+          endsAt: addDays(started, level.durationDays).toISOString(),
+          daysLeft: level.durationDays,
+          status: "active",
+        };
+        desk.tradingCents = (desk.tradingCents ?? 0) - amount;
+        desk.cycle = cycle;
+        desk.unlockedThrough = Math.max(Number(desk.unlockedThrough ?? 0), level.id) as LevelId;
+        desk.accrualCents = 0;
+        desk.ledger = [{
+          id: `led_${Date.now().toString(36)}`,
+          createdAt: now,
+          status: "completed",
+          kind: "activation",
+          amountCents: -amount,
+          source: `${level.name} started`,
+        }, ...(desk.ledger ?? [])];
+        await save();
+        return { ok: true as const, json: JSON.stringify(desk) };
+      }
+
+      if (data.action === "claimMilestone") {
+        const cfg = (admin.referralConfig ?? {}) as any;
+        const milestones = Array.isArray(cfg.milestones) && cfg.milestones.length ? cfg.milestones : [];
+        const active = milestones.filter((m: any) => m.status === "active").sort((a: any,b: any) => Number(a.count)-Number(b.count));
+        const claimedIds = Array.isArray(desk.claimedMilestoneIds) ? desk.claimedMilestoneIds : [];
+        const target = data.milestoneId ? active.find((m: any) => m.id === data.milestoneId) : active.find((m: any) => !claimedIds.includes(m.id));
+        if (!target) return { ok: false as const, error: "No eligible milestone found." };
+        if (claimedIds.includes(target.id)) return { ok: false as const, error: "This milestone reward has already been claimed." };
+        const activeReferrals = (desk.referrals ?? []).filter((r) => r.status === "active");
+        const targetIndex = active.findIndex((m: any) => m.id === target.id);
+        const consumedBefore = active.slice(0, Math.max(0, targetIndex)).reduce((sum: number, m: any) => sum + Number(m.count || 0), 0);
+        const progress = Math.max(0, activeReferrals.length - consumedBefore);
+        if (progress < Number(target.count || 0)) return { ok: false as const, error: `Requires ${target.count} additional active referral${Number(target.count) === 1 ? "" : "s"} for this milestone.` };
+        const fallbackLevelCents = desk.cycle?.amountCents || Number((levels.find((l: any) => Number(l.id) === 1)?.minCents) ?? 0);
+        const rewardCents = Math.max(0, computeMilestoneRewardCents(target, activeReferrals, fallbackLevelCents));
+        if (rewardCents <= 0) return { ok: false as const, error: "Reward amount is not configured yet." };
+        desk.milestoneClaimed = true;
+        desk.claimedMilestoneIds = [...claimedIds, target.id];
+        desk.withdrawableCents = (desk.withdrawableCents ?? 0) + rewardCents;
+        desk.ledger = [{
+          id: `led_${Date.now().toString(36)}`,
+          createdAt: now,
+          status: "completed",
+          kind: "referral",
+          amountCents: rewardCents,
+          source: `Milestone bonus: ${target.title}`,
+        }, ...(desk.ledger ?? [])];
+        await save();
+        return { ok: true as const, amountCents: rewardCents, title: target.title, json: JSON.stringify(desk) };
+      }
+
+      if (data.action === "claimTask") {
+        const taskId = String(data.taskId || "");
+        const claimed = Array.isArray(desk.completedTaskIds) ? desk.completedTaskIds : [];
+        if (claimed.includes(taskId)) return { ok: false as const, error: "Task reward already claimed." };
+        const hasActivated = Boolean(desk.cycle) || (desk.ledger ?? []).some((e) => e.kind === "activation");
+        const referrals = (desk.referrals ?? []).filter((r) => r.status === "active").length;
+        const depositTask = Number(desk.depositTaskCents ?? 0);
+        const defs: Record<string, { eligible: boolean; rewardCents: number; source: string }> = {
+          volume: { eligible: hasActivated, rewardCents: 2000, source: "Task Bonus: Trading Activation" },
+          referral: { eligible: referrals >= 3, rewardCents: 1500, source: "Task Bonus: 3 Referrals" },
+          deposit: { eligible: depositTask >= 50000, rewardCents: 2500, source: "Task Bonus: Deposit Level Up" },
+        };
+        const def = defs[taskId];
+        if (!def) return { ok: false as const, error: "Task not found." };
+        if (!def.eligible) return { ok: false as const, error: "Complete the task target first before claiming." };
+        desk.completedTaskIds = [...claimed, taskId];
+        desk.tradingCents = (desk.tradingCents ?? 0) + def.rewardCents;
+        desk.ledger = [{
+          id: `led_${Date.now().toString(36)}`,
+          createdAt: now,
+          status: "completed",
+          kind: "deposit",
+          amountCents: def.rewardCents,
+          source: def.source,
+        }, ...(desk.ledger ?? [])];
+        await save();
+        return { ok: true as const, amountCents: def.rewardCents, source: def.source, json: JSON.stringify(desk) };
+      }
+
+      if (data.action === "creditDay") {
+        if (!desk.cycle || desk.cycle.status !== "active") return { ok: false as const, error: "No cycle is running." };
+        const income = dailyIncome(desk.cycle.amountCents, desk.cycle.rateBps);
+        const daysLeft = desk.cycle.daysLeft - 1;
+        const expired = daysLeft <= 0;
+        desk.withdrawableCents = (desk.withdrawableCents ?? 0) + income;
+        desk.accrualCents = 0;
+        desk.unlockedThrough = (expired ? Math.max(Number(desk.unlockedThrough ?? 0), desk.cycle.level + 1) : Number(desk.unlockedThrough ?? 0)) as LevelId;
+        desk.cycle = expired ? { ...desk.cycle, status: "expired", daysLeft: 0 } : { ...desk.cycle, daysLeft };
+        desk.ledger = [{
+          id: `led_${Date.now().toString(36)}`,
+          createdAt: now,
+          status: "completed",
+          kind: "income",
+          amountCents: income,
+          source: `${levelById(desk.cycle.level, levels as any).name} daily income`,
+        }, ...(desk.ledger ?? [])];
+        await save();
+        return { ok: true as const, income, expired, json: JSON.stringify(desk) };
+      }
+
+      if (data.action === "endCycle") {
+        if (!desk.cycle || desk.cycle.status !== "active") return { ok: false as const, error: "No cycle is running." };
+        desk.cycle = { ...desk.cycle, status: "expired", daysLeft: 0 };
+        desk.accrualCents = 0;
+        desk.unlockedThrough = Math.max(Number(desk.unlockedThrough ?? 0), desk.cycle.level + 1) as LevelId;
+        await save();
+        return { ok: true as const, json: JSON.stringify(desk) };
+      }
+
+      if (data.action === "checkIn") {
+        const today = now.slice(0, 10);
+        if (desk.checkedInDate === today) return { ok: false as const, error: "Already checked in today." };
+        desk.checkedInDate = today;
+        await save();
+        return { ok: true as const, json: JSON.stringify(desk) };
+      }
+
+      return { ok: false as const, error: "Unsupported server mutation." };
+    } catch (error) {
+      return { ok: false as const, error: error instanceof Error ? error.message : "Authoritative update failed." };
+    }
   });
 
 export const loadDeskStateFn = createServerFn({ method: "POST" })
