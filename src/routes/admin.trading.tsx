@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { when } from "@/components/admin/bits";
+import { AdminBrief, when } from "@/components/admin/bits";
 import { useAdmin, type AdminLevel } from "@/lib/admin/store";
 import { claimCyclePayoutFn } from "@/lib/tradebot/storage";
 
@@ -66,6 +66,7 @@ function TradingAdmin() {
       <p className="text-xs text-slate sm:text-sm">Trading / Trading Levels</p>
       <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-4xl">Trading Levels</h1>
       <p className="mt-1 text-sm text-slate">Configure plan deposit ranges, daily rates, and cycle durations.</p>
+      <AdminBrief example={`For example, a ${draft.rateBps / 100}% daily rate on $1,000 produces about ${(1000 * draft.rateBps / 10000).toFixed(2)} per earning event before the cycle ends.`}>This page controls what each trading level costs, earns, how long it runs, and when earnings settle. The preview below uses the currently selected level.</AdminBrief>
       <div className="mt-4 flex flex-wrap gap-2">
         <button
           type="button"
@@ -117,6 +118,7 @@ function TradingAdmin() {
           </div>
           <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5">
             <h2 className="text-lg font-semibold sm:text-xl">{draft.name} Configuration</h2>
+            <div className="mt-3"><AdminBrief example={`A ${draft.name} plan with a ${draft.minCents == null ? "no minimum" : "$" + (draft.minCents / 100).toLocaleString()}'}${draft.maxCents == null ? "" : " to $" + (draft.maxCents / 100).toLocaleString()} and ${draft.rateBps / 100}% rate runs for ${draft.durationDays} days.`}>Changing these fields changes the plan members see and the earning math used by active cycles.</AdminBrief></div>
             <p className="text-sm text-slate">{draft.tier || draft.name}</p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <label className="text-sm font-medium">Plan Name
@@ -198,7 +200,8 @@ function GeneralEarningSettings() {
   const update = (patch: Partial<typeof schedule>) => updateSettings({ globalEarningSchedule: { ...schedule, ...patch } });
   return (
     <div className="mt-4 rounded-3xl border border-line bg-surface p-4 sm:p-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <AdminBrief example={schedule.enabled ? `With a ${schedule.frequency} schedule at ${timeLabel(schedule.payoutTimeWAT || "13:00")} WAT, an eligible $1,000 account gets an earning event at that configured cadence.` : "No global schedule is applied; levels use their own schedules."}>The General Schedule is a shared timing rule for levels that opt into it.</AdminBrief>
+      <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div><h2 className="text-lg font-semibold sm:text-xl">General Earning Schedule</h2><p className="mt-1 text-sm text-slate">One server-enforced schedule for all active levels. Levels can opt out and use their own schedule.</p></div>
         <label className="flex items-center gap-3 text-sm font-semibold"><input type="checkbox" checked={schedule.enabled} onChange={(event) => update({ enabled: event.target.checked })} /> Enable General Schedule</label>
       </div>
