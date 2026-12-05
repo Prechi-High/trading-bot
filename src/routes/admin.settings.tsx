@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
+import { useEffect, useState } from "react";
+import { activateTelegramMiniAppFn, getTelegramPlatformStatusFn, saveTelegramPlatformConfigFn } from "@/lib/telegram";
 import { AdminBrief, Field, inputClass } from "@/components/admin/bits";
 import { useAdmin } from "@/lib/admin/store";
 
@@ -14,6 +16,93 @@ function SettingsAdmin() {
   const save = useAdmin((s) => s.saveSettings);
   const reset = useAdmin((s) => s.resetSettings);
   const dirty = JSON.stringify(settings) !== JSON.stringify(saved);
+
+  const [telegramStatus, setTelegramStatus] = useState<Awaited<ReturnType<typeof getTelegramPlatformStatusFn>> | null>(null);
+  const [telegramToken, setTelegramToken] = useState("");
+  const [telegramUrl, setTelegramUrl] = useState("");
+  const [telegramButtonText, setTelegramButtonText] = useState("Open Ally Invest");
+  const [telegramBusy, setTelegramBusy] = useState(false);
+
+  useEffect(() => {
+    void getTelegramPlatformStatusFn().then((status) => {
+      setTelegramStatus(status);
+      setTelegramUrl(status.miniAppUrl || window.location.origin);
+      setTelegramButtonText(status.menuButtonText || "Open Ally Invest");
+    });
+  }, []);
+
+  async function saveTelegram() {
+    setTelegramBusy(true);
+    try {
+      const result = await saveTelegramPlatformConfigFn({
+        data: {
+          webAccessEnabled: telegramStatus?.webAccessEnabled ?? true,
+          miniAppUrl: telegramUrl.trim() || window.location.origin,
+          menuButtonText: telegramButtonText.trim() || "Open Ally Invest",
+          botToken: telegramToken.trim() || undefined,
+        },
+      });
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      setTelegramToken("");
+      const status = await getTelegramPlatformStatusFn();
+      setTelegramStatus(status);
+      toast.success(status.botUsername ? `Telegram bot @${status.botUsername} verified and saved.` : "Telegram settings saved.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save Telegram settings.");
+    } finally {
+      setTelegramBusy(false);
+    }
+  }
+
+  async function activateTelegram() {
+    setTelegramBusy(true);
+    try {
+      const result = await activateTelegramMiniAppFn({
+        data: {
+          miniAppUrl: telegramUrl.trim() || window.location.origin,
+          menuButtonText: telegramButtonText.trim() || "Open Ally Invest",
+        },
+      });
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      const status = await getTelegramPlatformStatusFn();
+      setTelegramStatus(status);
+      toast.success(`Telegram Mini App activated for @${result.botUsername}.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not activate Telegram Mini App.");
+    } finally {
+      setTelegramBusy(false);
+    }
+  }
+
+  async function toggleWebAccess(enabled: boolean) {
+    setTelegramBusy(true);
+    try {
+      const result = await saveTelegramPlatformConfigFn({
+        data: {
+          webAccessEnabled: enabled,
+          miniAppUrl: telegramUrl.trim() || window.location.origin,
+          menuButtonText: telegramButtonText.trim() || "Open Ally Invest",
+        },
+      });
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      const status = await getTelegramPlatformStatusFn();
+      setTelegramStatus(status);
+      toast.success(enabled ? "Web access enabled." : "Web access disabled. Telegram Mini App users remain allowed.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update web access.");
+    } finally {
+      setTelegramBusy(false);
+    }
+  }
 
   function updateNetwork(index: number, patch: Partial<(typeof settings.withdrawalNetworks)[number]>) {
     update({
@@ -43,6 +132,48 @@ function SettingsAdmin() {
       <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-4xl">Platform Settings</h1>
       <p className="mt-1 text-sm text-slate">Rules for this preview. Payment networks and provider API keys are not used.</p>
       <div className="mt-4 grid gap-4 sm:mt-5 lg:grid-cols-2">
+      <article className="rounded-3xl border border-brand/30 bg-brand-mist p-4 sm:p-5 lg:col-span-2">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand">Platform access</p>
+            <h2 className="mt-1 font-semibold">Telegram Mini App</h2>
+            <p className="mt-1 text-sm text-slate">Telegram users authenticate from signed init data. Web access can remain enabled during testing and be switched off later without changing the Mini App.</p>
+          </div>
+          <span className={"inline-flex w-fit rounded-full px-3 py-1 text-xs font-semibold " + (telegramStatus?.telegramEnabled ? "bg-success/10 text-success" : "bg-slate/10 text-slate")}>
+            {telegramStatus?.telegramEnabled ? "Telegram active" : "Telegram not active"}
+          </span>
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <Field label="Bot token (stored encrypted on the server)">
+            <input className={inputClass} type="password" value={telegramToken} onChange={(e) => setTelegramToken(e.target.value)} placeholder={telegramStatus?.configured ? "Token already saved — paste a new one to replace it" : "Paste BotFather bot token"} autoComplete="off" />
+          </Field>
+          <Field label="Mini App URL">
+            <input className={inputClass} value={telegramUrl} onChange={(e) => setTelegramUrl(e.target.value)} placeholder="https://your-app.example.com" />
+          </Field>
+          <Field label="Telegram menu button text">
+            <input className={inputClass} value={telegramButtonText} onChange={(e) => setTelegramButtonText(e.target.value)} maxLength={64} />
+          </Field>
+          <div className="rounded-2xl border border-line bg-surface p-3">
+            <p className="text-xs font-semibold text-slate">Current bot</p>
+            <p className="mt-1 font-semibold">{telegramStatus?.botUsername ? "@" + telegramStatus.botUsername : "Not configured"}</p>
+            <p className="mt-1 text-xs text-slate">The token is never sent back to the browser after saving.</p>
+          </div>
+        </div>
+        <div className="mt-4 rounded-2xl border border-line bg-surface p-3 text-sm">
+          <p className="font-semibold">How this works</p>
+          <p className="mt-1 text-slate">Telegram opens the app with signed init data. The server verifies it, creates or finds the Telegram user, creates the normal trading account state, and starts a server-side session. No email/password form is required.</p>
+          <p className="mt-2 text-xs text-slate">Telegram's official Mini App flow requires server-side validation of initData; initDataUnsafe must not be trusted directly. The Activate button configures the bot's menu button to open this URL.</p>
+        </div>
+        <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+          <button type="button" disabled={telegramBusy} onClick={saveTelegram} className="h-11 rounded-xl border border-brand px-4 text-sm font-semibold text-brand disabled:opacity-50">{telegramBusy ? "Saving..." : "Save & Verify Bot"}</button>
+          <button type="button" disabled={telegramBusy || !telegramStatus?.configured} onClick={activateTelegram} className="h-11 rounded-xl bg-brand px-4 text-sm font-semibold text-surface disabled:opacity-50">{telegramBusy ? "Activating..." : "Activate Mini App"}</button>
+          <button type="button" disabled={telegramBusy} onClick={() => toggleWebAccess(!(telegramStatus?.webAccessEnabled ?? true))} className={"h-11 rounded-xl border px-4 text-sm font-semibold disabled:opacity-50 " + ((telegramStatus?.webAccessEnabled ?? true) ? "border-danger text-danger" : "border-success text-success")}>
+            {(telegramStatus?.webAccessEnabled ?? true) ? "Disable Web Access" : "Enable Web Access"}
+          </button>
+        </div>
+        <AdminBrief example={(telegramStatus?.webAccessEnabled ?? true) ? "Web users can still open the normal site while you test Telegram. Turning this off makes the user application require Telegram init data." : "Normal browser access is blocked. A user who opens the app inside Telegram is verified and admitted automatically."}>This is the platform switch. Keep Web Access enabled while testing; when you are ready for Telegram-only access, disable it here.</AdminBrief>
+      </article>
+
         <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <h2 className="font-semibold">Withdrawal minimum</h2>
           <p className="mb-3 text-sm text-slate">Smallest play-money amount a member can remove from the balance.</p>
