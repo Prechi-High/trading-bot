@@ -1907,14 +1907,35 @@ export const saveDeskStateFn = createServerFn({ method: "POST" })
         .maybeSingle<{ data: unknown }>();
       const existing = parseJsonData<StoredDeskData>(existingRow?.data);
       if (existing) {
-        if (Array.isArray(existing.assignedWithdrawalTasks)) {
-          parsed.assignedWithdrawalTasks = existing.assignedWithdrawalTasks;
-        }
-        if (existing.withdrawalReceipts) {
-          parsed.withdrawalReceipts = existing.withdrawalReceipts;
-        }
-        if (existing.pendingBonusTask !== undefined) {
-          parsed.pendingBonusTask = existing.pendingBonusTask;
+        // The browser is a reader of financial state, not the authority over it.
+        // Preserve all server-owned fields so a stale/modified client snapshot
+        // cannot overwrite balances, ledger entries, cycles, rewards or admin state.
+        const authoritative = [
+          "withdrawableCents",
+          "tradingCents",
+          "unlockedThrough",
+          "cycle",
+          "ledger",
+          "referrals",
+          "milestoneClaimed",
+          "claimedMilestoneIds",
+          "bonusTradeClaimed",
+          "depositTaskCents",
+          "completedTaskIds",
+          "checkedInDate",
+          "status",
+          "vipOverride",
+          "debugEarningEnabled",
+          "debugEarningIntervalSeconds",
+          "referralConfig",
+          "pendingBonusTask",
+          "withdrawalReceipts",
+          "assignedWithdrawalTasks",
+        ] as const;
+        for (const key of authoritative) {
+          if (existing[key] !== undefined) {
+            (parsed as any)[key] = existing[key];
+          }
         }
       }
     }
@@ -1943,9 +1964,31 @@ export const saveDeskStateFn = createServerFn({ method: "POST" })
         `;
         const existing = parseJsonData<StoredDeskData>(existingRows[0]?.data);
         if (existing) {
-          if (Array.isArray(existing.assignedWithdrawalTasks)) parsed.assignedWithdrawalTasks = existing.assignedWithdrawalTasks;
-          if (existing.withdrawalReceipts) parsed.withdrawalReceipts = existing.withdrawalReceipts;
-          if (existing.pendingBonusTask !== undefined) parsed.pendingBonusTask = existing.pendingBonusTask;
+          const authoritative = [
+            "withdrawableCents",
+            "tradingCents",
+            "unlockedThrough",
+            "cycle",
+            "ledger",
+            "referrals",
+            "milestoneClaimed",
+            "claimedMilestoneIds",
+            "bonusTradeClaimed",
+            "depositTaskCents",
+            "completedTaskIds",
+            "checkedInDate",
+            "status",
+            "vipOverride",
+            "debugEarningEnabled",
+            "debugEarningIntervalSeconds",
+            "referralConfig",
+            "pendingBonusTask",
+            "withdrawalReceipts",
+            "assignedWithdrawalTasks",
+          ] as const;
+          for (const key of authoritative) {
+            if (existing[key] !== undefined) (parsed as any)[key] = existing[key];
+          }
         }
         await pgSql`
           INSERT INTO tradebot_desk_states (owner_key, data, updated_at)
