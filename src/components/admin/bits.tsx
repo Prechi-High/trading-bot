@@ -39,3 +39,29 @@ export function Field({ label, children }: { label: string; children: React.Reac
 }
 
 export const inputClass = "h-11 w-full rounded-xl border border-line bg-surface px-3 text-base outline-none focus:border-brand sm:text-sm";
+
+export function AdminBrief({
+  title = "How this works",
+  children,
+  example,
+}: {
+  title?: string;
+  children: React.ReactNode;
+  example: React.ReactNode;
+}) {
+  return (
+    <aside className="rounded-2xl border border-brand/20 bg-brand-mist/60 p-3.5 sm:p-4">
+      <div className="flex items-start gap-3">
+        <div className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-bold text-surface">i</div>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-ink">{title}</p>
+          <div className="mt-1 text-xs leading-relaxed text-slate">{children}</div>
+          <div className="mt-2 rounded-xl border border-brand/15 bg-surface/80 p-2.5 text-xs leading-relaxed">
+            <span className="font-semibold text-brand">Example preview:</span>{" "}{example}
+          </div>
+        </div>
+      </div>
+    </aside>
+  );
+}
+
