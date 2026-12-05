@@ -1,5 +1,5 @@
-import { createHmac, createCipheriv, createDecipheriv, randomBytes, timingSafeEqual, createPublicKey, verify as verifySignature } from "node:crypto";
-import { registerAccountFn, loadDeskStateFn } from "@/lib/tradebot/storage";
+import { createHmac, createCipheriv, createDecipheriv, randomBytes, timingSafeEqual, createPublicKey, verify as verifySignature, scryptSync } from "node:crypto";
+import { getSupabaseAdmin } from "@/lib/supabase.server";
 import { getTelegramEncryptionKey, readTelegramSession, setTelegramSession } from "@/lib/telegram-session";
 
 const INIT_DATA_MAX_AGE = 60 * 60 * 24;
@@ -216,6 +216,11 @@ async function saveConfig(patch: Partial<PlatformConfig>) {
 }
 
 async function upsertTelegramUser(input: TelegramInit) {
+  const supabase = getSupabaseAdmin();
+  if (!supabase) {
+    throw new Error("Supabase server configuration is unavailable.");
+  }
+
   const id = String(input.user.id);
   const first = (input.user.first_name || "Telegram").trim();
   const last = (input.user.last_name || "").trim();
@@ -223,49 +228,87 @@ async function upsertTelegramUser(input: TelegramInit) {
   const syntheticEmail = `tg_${id}@telegram.local`;
   const now = new Date().toISOString();
 
-  const databaseUrl = process.env.DATABASE_URL?.trim();
-  const supabase = databaseUrl ? null : (await import("@/lib/supabase.server")).getSupabaseAdmin();
-  let email: string | null = null;
+  // Telegram bootstrap must be self-contained. Do not call the generic
+  // account server functions here: those are themselves server functions
+  // and can create a second server-function boundary during Vercel SSR.
+  const { data: mapped, error: mapError } = await supabase
+    .from("tradebot_telegram_users")
+    .select("account_email")
+    .eq("telegram_user_id", id)
+    .maybeSingle<{ account_email: string }>();
+
+  if (mapError) throw new Error(`Telegram account lookup failed: ${mapError.message}`);
+
+  let email = mapped?.account_email || syntheticEmail;
   let deskJson = "";
 
-  if (supabase) {
-    const { data: mapped } = await supabase
-      .from("tradebot_telegram_users")
-      .select("account_email")
-      .eq("telegram_user_id", id)
-      .maybeSingle<{ account_email: string }>();
-    email = mapped?.account_email ?? null;
-  } else {
-    const pool = await getPgPool();
-    if (!pool) throw new Error("Authoritative database is unavailable.");
-    try {
-      const mapped = await pool.query<{ account_email: string }>(
-        "select account_email from tradebot_telegram_users where telegram_user_id = $1 limit 1",
-        [id],
-      );
-      email = mapped.rows[0]?.account_email ?? null;
-    } finally {
-      await pool.end();
-    }
-  }
-
-  if (!email) {
+  if (!mapped?.account_email) {
     const password = randomBytes(32).toString("base64url") + "Aa1!";
-    const result = await registerAccountFn({
-      data: { first, last, email: syntheticEmail, password, referralCode: input.startParam },
-    });
-    if (!result.ok) {
-      if (!/already exists/i.test(result.error)) throw new Error(result.error);
-      email = syntheticEmail;
-      const existing = await loadDeskStateFn({ data: { ownerKey: syntheticEmail } });
-      deskJson = existing.json || "";
-    } else {
-      email = result.account.email;
-      deskJson = result.deskJson;
+    const salt = randomBytes(16).toString("hex");
+    const passwordHash = `${salt}:${scryptSync(password, salt, 64).toString("hex")}`;
+    const referralCode = `TG${id}`;
+
+    const { data: existingAccount, error: accountLookupError } = await supabase
+      .from("tradebot_accounts")
+      .select("email")
+      .eq("email", syntheticEmail)
+      .maybeSingle<{ email: string }>();
+
+    if (accountLookupError) {
+      throw new Error(`Telegram account check failed: ${accountLookupError.message}`);
     }
+
+    if (!existingAccount) {
+      const { error: accountError } = await supabase.from("tradebot_accounts").insert({
+        email: syntheticEmail,
+        first_name: first,
+        last_name: last,
+        password_hash: passwordHash,
+        referral_code: referralCode,
+        referred_by: input.startParam || null,
+        created_at: now,
+        updated_at: now,
+      });
+      if (accountError) {
+        throw new Error(`Telegram account creation failed: ${accountError.message}`);
+      }
+    }
+
+    const freshDesk = {
+      profile: { name: name || "Trader", email: syntheticEmail, code: referralCode },
+      withdrawableCents: 0,
+      tradingCents: 0,
+      unlockedThrough: 0,
+      cycle: null,
+      ledger: [],
+      referrals: [],
+      milestoneClaimed: false,
+      claimedMilestoneIds: [],
+      bonusTradeClaimed: false,
+      accrualCents: 0,
+      depositTaskCents: 0,
+      completedTaskIds: [],
+      checkedInDate: null,
+      joinedAt: now,
+      status: "Active",
+    };
+
+    const { error: deskError } = await supabase.from("tradebot_desk_states").upsert(
+      { owner_key: syntheticEmail, data: freshDesk, updated_at: now },
+      { onConflict: "owner_key" },
+    );
+    if (deskError) throw new Error(`Telegram desk initialization failed: ${deskError.message}`);
+    deskJson = JSON.stringify(freshDesk);
   } else {
-    const existing = await loadDeskStateFn({ data: { ownerKey: email } });
-    deskJson = existing.json || "";
+    const { data: deskRow, error: deskError } = await supabase
+      .from("tradebot_desk_states")
+      .select("data")
+      .eq("owner_key", email)
+      .maybeSingle<{ data: unknown }>();
+    if (deskError) throw new Error(`Telegram desk lookup failed: ${deskError.message}`);
+    if (deskRow?.data) {
+      deskJson = typeof deskRow.data === "string" ? deskRow.data : JSON.stringify(deskRow.data);
+    }
   }
 
   const row = {
@@ -282,27 +325,11 @@ async function upsertTelegramUser(input: TelegramInit) {
     last_auth_at: new Date(input.authDate * 1000).toISOString(),
   };
 
-  if (supabase) {
-    const { error } = await supabase.from("tradebot_telegram_users").upsert(row, { onConflict: "telegram_user_id" });
-    if (error) throw new Error(error.message);
-  } else {
-    const pool = await getPgPool();
-    if (!pool) throw new Error("Authoritative database is unavailable.");
-    try {
-      await pool.query(
-        `insert into tradebot_telegram_users
-          (telegram_user_id, account_email, username, first_name, last_name, photo_url, language_code, is_premium, allows_write_to_pm, updated_at, last_auth_at)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-         on conflict (telegram_user_id) do update set
-           account_email=excluded.account_email, username=excluded.username, first_name=excluded.first_name,
-           last_name=excluded.last_name, photo_url=excluded.photo_url, language_code=excluded.language_code,
-           is_premium=excluded.is_premium, allows_write_to_pm=excluded.allows_write_to_pm,
-           updated_at=excluded.updated_at, last_auth_at=excluded.last_auth_at`,
-        [row.telegram_user_id,row.account_email,row.username,row.first_name,row.last_name,row.photo_url,row.language_code,row.is_premium,row.allows_write_to_pm,row.updated_at,row.last_auth_at],
-      );
-    } finally {
-      await pool.end();
-    }
+  const { error: telegramUserError } = await supabase
+    .from("tradebot_telegram_users")
+    .upsert(row, { onConflict: "telegram_user_id" });
+  if (telegramUserError) {
+    throw new Error(`Telegram user persistence failed: ${telegramUserError.message}`);
   }
 
   return { email, deskJson, publicId: id, username: input.user.username || null, name };
