@@ -25,7 +25,6 @@ export const Route = createRootRoute({
       { rel: "preconnect", href: "https://telegram.org" },
       { rel: "manifest", href: "/__grok/manifest.webmanifest" },
       { rel: "apple-touch-icon", href: "/assets/aistudio/Gradient_Stylized_A_Logo_38dca2d7.png" },
-      { rel: "script", href: "https://telegram.org/js/telegram-web-app.js?65" },
       {
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap",
