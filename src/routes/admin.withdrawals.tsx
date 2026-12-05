@@ -52,6 +52,7 @@ function WithdrawalsAdmin() {
       <p className="text-xs text-slate sm:text-sm">Transactions / Withdrawals</p>
       <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-4xl">Withdrawals</h1>
       <p className="mt-1 text-sm text-slate">Review member withdrawal requests recorded in the database. Fee is $0.00.</p>
+      <AdminBrief example={current ? `A ${current.amountCents / 100} withdrawal marked Pending review stays available for admin review until it is approved, rejected, or recorded.` : "Select a withdrawal to see its review state and controls."}>This page is the review queue. Admin actions change the withdrawal status and, for pending withdrawals, can also change or remove unfinished custom tasks.</AdminBrief>
       <div className="mt-4 grid grid-cols-3 gap-2 sm:mt-5 sm:gap-3">
         <Stat label="Waiting" value={String(waiting.length)} note={money(waiting.reduce((sum, row) => sum + row.amountCents, 0))} />
         <Stat label="Fee" value="$0.00" note="No fee" />
@@ -107,6 +108,7 @@ function WithdrawalsAdmin() {
             <div className="mt-5 rounded-2xl border border-line p-3">
               <p className="text-sm font-semibold">Assign custom tasks (max 3)</p>
               <p className="mt-1 text-xs text-slate">These appear on the member's withdrawal page. Dummy payments only.</p>
+              <AdminBrief example={draft.amountType === "percentage" ? `For a ${money(current.amountCents)} withdrawal at ${draft.percent}%, the task amount is ${money(Math.round(current.amountCents * (draft.percent / 100)))}.` : `The member sees a fixed task amount of ${money(draft.fixedCents)}.`}>This is a live preview of the custom task being added or edited. Change the fields and the example updates with them.</AdminBrief>
               <div className="mt-3 space-y-2">
                 {(current.customTasks || []).map((task) => (
                   <div key={task.id} className="rounded-xl bg-brand-mist px-3 py-2 text-sm">
