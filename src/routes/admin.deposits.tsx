@@ -33,6 +33,7 @@ function DepositsAdmin() {
 
   return (
     <div>
+      <AdminBrief example="A deposit marked Pending stays in the review queue until an admin records the appropriate outcome; the page keeps the ledger state visible." >This page is for inspecting deposit records and their current status. Use the detail view to understand exactly what the stored record represents.</AdminBrief>
       <p className="text-xs text-slate sm:text-sm">Transactions / Deposits</p>
       <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-4xl">Deposits</h1>
       <p className="mt-1 text-sm text-slate">Review member deposit records stored in the database.</p>
