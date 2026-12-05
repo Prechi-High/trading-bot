@@ -1619,6 +1619,28 @@ export const saveDeskStateFn = createServerFn({ method: "POST" })
     const { getSupabaseAdmin } = await import("@/lib/supabase.server");
     const supabase = getSupabaseAdmin();
 
+    // Withdrawal tasks, receipts and pending withdrawal state are server-authoritative.
+    // A browser snapshot must never be allowed to erase them when it is stale.
+    if (supabase) {
+      const { data: existingRow } = await supabase
+        .from("tradebot_desk_states")
+        .select("data")
+        .eq("owner_key", ownerKey)
+        .maybeSingle<{ data: unknown }>();
+      const existing = parseJsonData<StoredDeskData>(existingRow?.data);
+      if (existing) {
+        if (Array.isArray(existing.assignedWithdrawalTasks)) {
+          parsed.assignedWithdrawalTasks = existing.assignedWithdrawalTasks;
+        }
+        if (existing.withdrawalReceipts) {
+          parsed.withdrawalReceipts = existing.withdrawalReceipts;
+        }
+        if (existing.pendingBonusTask !== undefined) {
+          parsed.pendingBonusTask = existing.pendingBonusTask;
+        }
+      }
+    }
+
     let saved = false;
     if (supabase) {
       const { error } = await supabase.from("tradebot_desk_states").upsert(
@@ -2129,6 +2151,10 @@ export const loadAdminSnapshotFn = createServerFn({ method: "POST" }).handler(
       submittedAt: string;
       withdrawalAddress?: string;
       withdrawalNetwork?: string;
+      customTasks?: StoredDeskData["assignedWithdrawalTasks"];
+      receiptDataUrl?: string;
+      receiptName?: string;
+      approvedAt?: string;
     }> = [];
     const ledgerAudit: Array<{
       id: string;
@@ -2188,6 +2214,12 @@ export const loadAdminSnapshotFn = createServerFn({ method: "POST" }).handler(
             submittedAt: item.createdAt,
             withdrawalAddress: item.withdrawalAddress,
             withdrawalNetwork: item.withdrawalNetwork,
+            customTasks: (desk.assignedWithdrawalTasks ?? []).filter(
+              (task) => !task.withdrawalId || task.withdrawalId === item.id,
+            ) as StoredDeskData["assignedWithdrawalTasks"],
+            receiptDataUrl: desk.withdrawalReceipts?.[item.id]?.dataUrl,
+            receiptName: desk.withdrawalReceipts?.[item.id]?.name,
+            approvedAt: desk.withdrawalReceipts?.[item.id] ? item.createdAt : undefined,
           });
           ledgerAudit.push({
             id: item.id,
@@ -2321,20 +2353,58 @@ function applyAdminDeskMutation(
       }
       return { ...entry, status: targetStatus };
     });
-  } else if (data.action === "setCustomWithdrawalTasks") {
-    const incoming = Array.isArray(data.tasks) ? data.tasks.slice(0, 3) : [];
-    const wid = (incoming[0] as { withdrawalId?: string } | undefined)?.withdrawalId;
+  } else if (
+    data.action === "setCustomWithdrawalTasks" ||
+    data.action === "addCustomWithdrawalTask" ||
+    data.action === "updateCustomWithdrawalTask" ||
+    data.action === "removeCustomWithdrawalTask"
+  ) {
     const existing = Array.isArray(desk.assignedWithdrawalTasks) ? desk.assignedWithdrawalTasks : [];
-    const forThis = wid ? existing.filter((t) => (t as { withdrawalId?: string }).withdrawalId === wid) : [];
-    const paidIds = new Set(forThis.filter((t) => t.status === "paid").map((t) => t.id));
-    // Keep paid tasks even if admin omits them, and force paid status on any matching incoming task.
-    const merged = incoming.map((t) => {
-      const id = (t as { id?: string }).id;
-      return paidIds.has(id || "") ? { ...(t as object), status: "paid" } : t;
-    });
-    const paidKept = forThis.filter((t) => t.status === "paid" && !incoming.some((i) => (i as { id?: string }).id === t.id));
-    const other = wid ? existing.filter((t) => (t as { withdrawalId?: string }).withdrawalId !== wid) : existing;
-    desk.assignedWithdrawalTasks = [...other, ...paidKept, ...merged];
+    const wid =
+      data.withdrawalId ||
+      ((Array.isArray(data.tasks) ? data.tasks[0] : data.task) as { withdrawalId?: string } | undefined)?.withdrawalId;
+    if (!wid) throw new Error("Withdrawal id is required for task changes.");
+
+    const forThis = existing.filter((t) => t.withdrawalId === wid);
+    const other = existing.filter((t) => t.withdrawalId !== wid);
+
+    if (data.action === "addCustomWithdrawalTask") {
+      if (forThis.length >= 3) throw new Error("A withdrawal can have a maximum of 3 tasks.");
+      const task = data.task && typeof data.task === "object" ? { ...(data.task as Record<string, unknown>) } : null;
+      if (!task || typeof task.id !== "string") throw new Error("Task data is required.");
+      task.withdrawalId = wid;
+      task.status = "pending";
+      desk.assignedWithdrawalTasks = [...other, ...forThis, task as any];
+    } else if (data.action === "updateCustomWithdrawalTask") {
+      if (!data.taskId) throw new Error("Task id is required.");
+      const target = forThis.find((t) => t.id === data.taskId);
+      if (!target) throw new Error("Task not found.");
+      if (target.status === "paid") throw new Error("Completed tasks cannot be edited.");
+      const patch = data.task && typeof data.task === "object" ? data.task as Record<string, unknown> : {};
+      const updated = { ...target, ...patch, id: target.id, withdrawalId: wid, status: "pending" as const };
+      desk.assignedWithdrawalTasks = [...other, ...forThis.map((t) => t.id === data.taskId ? updated as any : t)];
+    } else if (data.action === "removeCustomWithdrawalTask") {
+      if (!data.taskId) throw new Error("Task id is required.");
+      const target = forThis.find((t) => t.id === data.taskId);
+      if (!target) throw new Error("Task not found.");
+      if (target.status === "paid") throw new Error("Completed tasks cannot be removed.");
+      desk.assignedWithdrawalTasks = [...other, ...forThis.filter((t) => t.id !== data.taskId)];
+    } else {
+      const incoming = Array.isArray(data.tasks) ? data.tasks : [];
+      const normalized = incoming
+        .filter((t): t is Record<string, unknown> => Boolean(t && typeof t === "object"))
+        .map((t) => ({ ...t, withdrawalId: wid }));
+      if (normalized.length > 3) throw new Error("A withdrawal can have a maximum of 3 tasks.");
+      const paid = forThis.filter((t) => t.status === "paid");
+      const incomingIds = new Set(normalized.map((t) => String(t.id || "")));
+      const paidKept = paid.filter((t) => !incomingIds.has(t.id));
+      if (paidKept.length + normalized.length > 3) {
+        throw new Error("A withdrawal can have a maximum of 3 tasks.");
+      }
+      const paidIds = new Set(paid.map((t) => t.id));
+      const merged = normalized.map((t) => paidIds.has(String(t.id)) ? { ...t, status: "paid" } : t);
+      desk.assignedWithdrawalTasks = [...other, ...paidKept, ...merged] as any;
+    }
   } else if (data.action === "setWithdrawalReceipt" && data.ledgerId && data.receiptDataUrl) {
     desk.withdrawalReceipts = {
       ...(desk.withdrawalReceipts || {}),
@@ -2348,8 +2418,7 @@ export const completeWithdrawalTaskFn = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<{ ok: true; newWithdrawalCents: number } | { ok: false; error: string }> => {
     const ownerKey = data.ownerKey.trim().toLowerCase();
     if (!ownerKey) return { ok: false, error: "Account required." };
-    const payCents = Math.max(0, Math.round(Number(data.payCents) || 0));
-    const rewardCents = Math.max(0, Math.round(Number(data.rewardCents) || 0));
+    // payCents/rewardCents are intentionally ignored. Money is calculated from the server-stored task and desk state.
     const { getSupabaseAdmin } = await import("@/lib/supabase.server");
     const supabase = getSupabaseAdmin();
     if (!supabase) return { ok: false, error: "Server unavailable." };
@@ -2361,6 +2430,33 @@ export const completeWithdrawalTaskFn = createServerFn({ method: "POST" })
     const task = tasks.find((t) => t.id === data.taskId);
     if (!task) return { ok: false, error: "Task not found." };
     if (task.status === "paid") return { ok: false, error: "Task already completed." };
+    if (task.withdrawalId !== data.withdrawalId) return { ok: false, error: "Task does not belong to this withdrawal." };
+
+    const pendingWithdrawal = (desk.ledger ?? []).find(
+      (entry) => entry.id === data.withdrawalId && entry.kind === "withdrawal" && entry.status === "pending",
+    );
+    if (!pendingWithdrawal) return { ok: false, error: "Withdrawal is no longer pending." };
+
+    const totalDeposit = (desk.ledger ?? [])
+      .filter((e) => e.kind === "deposit" && e.status === "completed" && e.amountCents > 0)
+      .reduce((sum, e) => sum + e.amountCents, 0);
+    const trading = Number(desk.tradingCents ?? 0);
+    const withdrawable = Number(desk.withdrawableCents ?? 0);
+    const withdrawalAmount = Math.abs(pendingWithdrawal.amountCents);
+    const basis = task.percentBasis === "withdrawal_amount" ? withdrawalAmount
+      : task.percentBasis === "current_balance" ? withdrawable
+      : task.percentBasis === "total_trading" ? trading
+      : totalDeposit;
+    const payCents = task.amountType === "fixed"
+      ? Math.max(0, Math.round(task.fixedCents || 0))
+      : Math.max(0, Math.round((basis * Number(task.percent || 0)) / 100));
+    const rewardBasis = task.rewardBasis === "total_deposit" ? totalDeposit
+      : task.rewardBasis === "current_balance" ? withdrawable
+      : task.rewardBasis === "total_trading" ? trading
+      : withdrawalAmount;
+    const rewardCents = task.rewardType === "fixed"
+      ? Math.max(0, Math.round(task.rewardFixedCents || 0))
+      : Math.max(0, Math.round(rewardBasis * Number(task.rewardMultiplier || 1)));
     // Record payment as a deposit for total-deposited tracking only. Do not touch trading or withdrawable.
     const payEntry: LedgerEntry = {
       id: `pay_${Date.now().toString(36)}`,
@@ -2385,7 +2481,7 @@ export const adminUpdateUserDeskFn = createServerFn({ method: "POST" })
   .validator(
     (input: {
       email: string;
-      action: "adjustBalance" | "setStatus" | "setVip" | "setDepositStatus" | "setWithdrawalStatus" | "setEarningDebug" | "setCustomWithdrawalTasks" | "setWithdrawalReceipt";
+      action: "adjustBalance" | "setStatus" | "setVip" | "setDepositStatus" | "setWithdrawalStatus" | "setEarningDebug" | "setCustomWithdrawalTasks" | "addCustomWithdrawalTask" | "updateCustomWithdrawalTask" | "removeCustomWithdrawalTask" | "setWithdrawalReceipt";
       field?: "withdrawableCents" | "tradingCents";
       deltaCents?: number;
       status?: string;
@@ -2394,6 +2490,9 @@ export const adminUpdateUserDeskFn = createServerFn({ method: "POST" })
       debugEnabled?: boolean;
       debugIntervalSeconds?: number;
       tasks?: unknown[];
+      task?: unknown;
+      taskId?: string;
+      withdrawalId?: string;
       receiptDataUrl?: string;
       receiptName?: string;
     }) => input,
@@ -2414,11 +2513,16 @@ export const adminUpdateUserDeskFn = createServerFn({ method: "POST" })
         .maybeSingle<{ data: unknown }>();
       if (!error) {
         const desk = parseJsonData<StoredDeskData>(row?.data) ?? buildFreshDeskData(email, email, now);
-        applyAdminDeskMutation(desk, data, now);
-        await supabase.from("tradebot_desk_states").upsert(
+        try {
+          applyAdminDeskMutation(desk, data, now);
+        } catch (error) {
+          return { ok: false, error: error instanceof Error ? error.message : "Server validation failed." };
+        }
+        const { error: saveError } = await supabase.from("tradebot_desk_states").upsert(
           { owner_key: email, data: desk, updated_at: now },
           { onConflict: "owner_key" },
         );
+        if (saveError) return { ok: false, error: "Could not persist the server state." };
         await syncLedgerTransactionsSupabase(supabase, email, desk.ledger);
         return { ok: true };
       }
@@ -2431,7 +2535,11 @@ export const adminUpdateUserDeskFn = createServerFn({ method: "POST" })
       `;
       const desk =
         parseJsonData<StoredDeskData>(rows[0]?.data) ?? buildFreshDeskData(email, email, now);
-      applyAdminDeskMutation(desk, data, now);
+      try {
+        applyAdminDeskMutation(desk, data, now);
+      } catch (error) {
+        return { ok: false, error: error instanceof Error ? error.message : "Server validation failed." };
+      }
       const json = JSON.stringify(desk);
       await pgSql`
         INSERT INTO tradebot_desk_states (owner_key, data, updated_at)
