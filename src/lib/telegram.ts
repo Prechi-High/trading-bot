@@ -156,7 +156,7 @@ async function getPgPool() {
 
 async function getConfig(): Promise<PlatformConfig> {
   const databaseUrl = process.env.DATABASE_URL?.trim();
-  const supabase = databaseUrl ? null : (await import("@/lib/supabase.server")).getSupabaseAdmin();
+  const supabase = databaseUrl ? null : (await import("@/lib/supabase.server")).(await import("@/lib/supabase.server")).getSupabaseAdmin();
   if (supabase) {
     const { data, error } = await supabase
       .from("tradebot_platform_config")
@@ -185,7 +185,7 @@ async function saveConfig(patch: Partial<PlatformConfig>) {
   const next = { ...current, ...patch };
   const now = new Date().toISOString();
   const databaseUrl = process.env.DATABASE_URL?.trim();
-  const supabase = databaseUrl ? null : (await import("@/lib/supabase.server")).getSupabaseAdmin();
+  const supabase = databaseUrl ? null : (await import("@/lib/supabase.server")).(await import("@/lib/supabase.server")).getSupabaseAdmin();
 
   if (supabase) {
     const { error } = await supabase
@@ -225,7 +225,7 @@ async function upsertTelegramUser(input: TelegramInit) {
   const now = new Date().toISOString();
 
   const databaseUrl = process.env.DATABASE_URL?.trim();
-  const supabase = databaseUrl ? null : getSupabaseAdmin();
+  const supabase = databaseUrl ? null : (await import("@/lib/supabase.server")).getSupabaseAdmin();
   let email: string | null = null;
   let deskJson = "";
 
