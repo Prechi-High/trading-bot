@@ -22,6 +22,7 @@ import {
   claimCyclePayoutFn,
   loadDeskStateFn,
   loadPublicLevelsFn,
+  mutateDeskStateFn,
   saveDeskStateFn,
   submitWithdrawalFn,
 } from "@/lib/tradebot/storage";
@@ -88,16 +89,16 @@ type DeskState = DeskData & {
   switchAccount: (account: { name: string; email: string; deskJson?: string }) => Promise<void>;
   logout: () => void;
   tickAccrual: () => void;
-  claimBonusTrade: () => { ok: true; amountCents: number } | { ok: false; error: string };
-  activate: (level: LevelId, amountCents: number) => { ok: true } | { ok: false; error: string };
+  claimBonusTrade: () => Promise<{ ok: true; amountCents: number } | { ok: false; error: string }>;
+  activate: (level: LevelId, amountCents: number) => Promise<{ ok: true } | { ok: false; error: string }>;
   claimScheduledEarning: () => Promise<{ ok: true; income: number; expired: boolean; daysLeft: number; withdrawableCents?: number } | { ok: false; error: string }>;
-  creditDay: () => { ok: true; income: number; expired: boolean } | { ok: false; error: string };
-  endCycle: () => { ok: true } | { ok: false; error: string };
-  addFunds: (amountCents: number, source?: string) => { ok: true } | { ok: false; error: string };
+  creditDay: () => Promise<{ ok: true; income: number; expired: boolean } | { ok: false; error: string }>;
+  endCycle: () => Promise<{ ok: true } | { ok: false; error: string }>;
+  addFunds: (amountCents: number, source?: string) => Promise<{ ok: true } | { ok: false; error: string }>;
   withdraw: (amountCents: number, address: string, networkId: string) => Promise<{ ok: true; id: string; amountCents: number } | { ok: false; error: string }>;
-  claimMilestone: (milestoneId?: string) => { ok: true; amountCents: number; title: string } | { ok: false; error: string };
-  claimTask: (taskId: string, rewardCents: number, source: string) => { ok: true } | { ok: false; error: string };
-  checkIn: () => { ok: true } | { ok: false; error: string };
+  claimMilestone: (milestoneId?: string) => Promise<{ ok: true; amountCents: number; title: string } | { ok: false; error: string }>;
+  claimTask: (taskId: string, rewardCents: number, source: string) => Promise<{ ok: true } | { ok: false; error: string }>;
+  checkIn: () => Promise<{ ok: true } | { ok: false; error: string }>;
 };
 
 export function emptyDeskData(name = "", email = ""): DeskData {
@@ -169,6 +170,17 @@ function normalizeDeskData(parsed: Partial<DeskData>, fallbackName = "", fallbac
         : 86400,
     referralConfig: parsed.referralConfig ?? base.referralConfig,
   };
+}
+
+async function authoritativeMutation(
+  get: () => DeskState,
+  action: Parameters<typeof mutateDeskStateFn>[0]["data"]["action"],
+  extra: Record<string, unknown> = {},
+) {
+  const ownerKey = get().profile.email;
+  const result = await mutateDeskStateFn({ data: { ownerKey, action, ...extra } as any });
+  if (result.ok && result.json) get().applyServerDesk(result.json);
+  return result;
 }
 
 function pushLedger(
@@ -378,78 +390,14 @@ export const useDesk = create<DeskState>()(
           accrualAt: now,
         });
       },
-      claimBonusTrade: () => {
-        const state = get();
-        if (state.status === "Blocked") {
-          return { ok: false, error: "Your account is currently restricted." };
-        }
-        if (state.bonusTradeClaimed) {
-          return { ok: false, error: "Level 0 Welcome Bonus Trade has already been claimed." };
-        }
-        if (state.cycle && state.cycle.status === "active") {
-          return { ok: false, error: "A trading cycle is currently running. Please wait for it to finish." };
-        }
-        const currentLevels = state.levels?.length ? state.levels : DEFAULT_LEVELS;
-        const level0 = currentLevels.find((l) => l.id === 0) ?? DEFAULT_LEVELS[0];
-        const giftCents = level0.bonusGiftCents ?? 1000;
-        set({
-          bonusTradeClaimed: true,
-          tradingCents: state.tradingCents + giftCents,
-          unlockedThrough: Math.max(state.unlockedThrough, 0) as LevelId,
-          ledger: pushLedger(state.ledger, {
-            kind: "deposit",
-            amountCents: giftCents,
-            source: `Level 0 Welcome Bonus Gift (${(giftCents / 100).toFixed(2)}) — ready for Auto Trade`,
-          }),
-        });
-        syncDeskNow(get);
-        return { ok: true, amountCents: giftCents };
+      claimBonusTrade: async () => {
+        const result = await authoritativeMutation(get, "claimBonusTrade");
+        if (!result.ok) return result;
+        return { ok: true, amountCents: Number(result.amountCents || 0) };
       },
-      activate: (levelId, amountCents) => {
-        const state = get();
-        if (state.status === "Blocked") {
-          return { ok: false, error: "Your account is currently restricted." };
-        }
-        const currentLevels = state.levels?.length ? state.levels : DEFAULT_LEVELS;
-        const level = levelById(levelId, currentLevels);
-        const unlocked = level.id === 0 || level.id <= state.unlockedThrough || state.tradingCents >= level.minCents;
-        if (!unlocked) {
-          return { ok: false, error: "Deposit enough funds or complete the previous level to unlock this plan." };
-        }
-        if (!Number.isFinite(amountCents) || amountCents <= 0) {
-          return { ok: false, error: "Enter an amount." };
-        }
-        const effectiveMaxCents = level.id === 0 ? Math.max(level.maxCents ?? 0, level.bonusGiftCents ?? 0) : level.maxCents;
-        if (amountCents < level.minCents || (effectiveMaxCents != null && amountCents > effectiveMaxCents)) {
-          return { ok: false, error: "Amount is outside this plan range." };
-        }
-        if (amountCents > state.tradingCents) {
-          return { ok: false, error: "Trading balance does not cover this amount." };
-        }
-        const started = new Date();
-        const cycle: Cycle = {
-          id: uid("cyc"),
-          level: level.id,
-          amountCents,
-          rateBps: level.rateBps,
-          startedAt: started.toISOString(),
-          endsAt: addDays(started, level.durationDays).toISOString(),
-          daysLeft: level.durationDays,
-          status: "active",
-        };
-        set({
-          tradingCents: state.tradingCents - amountCents,
-          cycle,
-          unlockedThrough: Math.max(state.unlockedThrough, level.id) as LevelId,
-          accrualCents: 0,
-          accrualAt: Date.now(),
-          ledger: pushLedger(state.ledger, {
-            kind: "activation",
-            amountCents: -amountCents,
-            source: `${level.name} started`,
-          }),
-        });
-        syncDeskNow(get);
+      activate: async (levelId, amountCents) => {
+        const result = await authoritativeMutation(get, "activate", { levelId, amountCents });
+        if (!result.ok) return result;
         return { ok: true };
       },
       claimScheduledEarning: async () => {
@@ -533,33 +481,9 @@ export const useDesk = create<DeskState>()(
         syncDeskNow(get);
         return { ok: true };
       },
-      addFunds: (amountCents, source = "Account Deposit") => {
-        const state = get();
-        if (state.status === "Blocked") {
-          return { ok: false, error: "Your account is currently restricted." };
-        }
-        if (!Number.isFinite(amountCents) || amountCents < 1000) {
-          return { ok: false, error: "Minimum deposit is $10.00." };
-        }
-        if (amountCents > 5_000_000) return { ok: false, error: "Maximum single deposit is $50,000." };
-        const nextTrading = state.tradingCents + amountCents;
-        const task = Math.min(50000, state.depositTaskCents + amountCents);
-        const currentLevels = get().levels?.length ? get().levels : DEFAULT_LEVELS;
-        const autoUnlocked = currentLevels.reduce<number>(
-          (maxLvl, lvl) => (nextTrading >= lvl.minCents ? Math.max(maxLvl, lvl.id) : maxLvl),
-          state.unlockedThrough,
-        ) as LevelId;
-        set({
-          tradingCents: nextTrading,
-          depositTaskCents: task,
-          unlockedThrough: autoUnlocked,
-          ledger: pushLedger(state.ledger, {
-            kind: "deposit",
-            amountCents,
-            source,
-          }),
-        });
-        syncDeskNow(get);
+      addFunds: async (amountCents, source = "Account Deposit") => {
+        const result = await authoritativeMutation(get, "addFunds", { amountCents, source });
+        if (!result.ok) return result;
         return { ok: true };
       },
       withdraw: async (amountCents, address, networkId) => {
@@ -580,86 +504,19 @@ export const useDesk = create<DeskState>()(
         await get().hydrateFromServer(state.profile.email);
         return result;
       },
-      claimMilestone: (milestoneId) => {
-        const state = get();
-        if (state.status === "Blocked") {
-          return { ok: false, error: "Your account is currently restricted." };
-        }
-        const activeMilestones = (state.referralConfig?.milestones ?? DEFAULT_REFERRAL_MILESTONES)
-          .filter((m) => m.status === "active")
-          .sort((a, b) => a.count - b.count);
-        const claimedIds = Array.isArray(state.claimedMilestoneIds) ? state.claimedMilestoneIds : [];
-        const target = milestoneId
-          ? activeMilestones.find((m) => m.id === milestoneId)
-          : activeMilestones.find((m) => !claimedIds.includes(m.id));
-        if (!target) {
-          return { ok: false, error: "No eligible milestone found." };
-        }
-        if (claimedIds.includes(target.id)) {
-          return { ok: false, error: "This milestone reward has already been claimed." };
-        }
-        const activeReferrals = state.referrals.filter((r) => r.status === "active");
-
-        // Milestones consume referral slots progressively. A 1-referral milestone
-        // uses the first referral; the next 3-referral milestone therefore starts
-        // at 0/3 after that claim and reaches 3/3 only after three additional
-        // active referrals.
-        const targetIndex = activeMilestones.findIndex((m) => m.id === target.id);
-        const consumedBeforeTarget = activeMilestones
-          .slice(0, Math.max(0, targetIndex))
-          .reduce((sum, m) => sum + m.count, 0);
-        const milestoneProgress = Math.max(0, activeReferrals.length - consumedBeforeTarget);
-
-        if (milestoneProgress < target.count) {
-          return {
-            ok: false,
-            error: `Requires ${target.count} additional active referral${target.count === 1 ? "" : "s"} for this milestone.`,
-          };
-        }
-        const currentLevels = state.levels?.length ? state.levels : DEFAULT_LEVELS;
-        const fallbackLevelCents = state.cycle?.amountCents || levelById(1, currentLevels).minCents;
-        const rewardCents = computeMilestoneRewardCents(target, activeReferrals, fallbackLevelCents);
-        if (rewardCents <= 0) {
-          return { ok: false, error: "Reward amount is not configured yet." };
-        }
-        set({
-          milestoneClaimed: true,
-          claimedMilestoneIds: [...claimedIds, target.id],
-          withdrawableCents: state.withdrawableCents + rewardCents,
-          ledger: pushLedger(state.ledger, {
-            kind: "referral",
-            amountCents: rewardCents,
-            source: `Milestone bonus: ${target.title}`,
-          }),
-        });
-        syncDeskNow(get);
-        return { ok: true, amountCents: rewardCents, title: target.title };
+      claimMilestone: async (milestoneId) => {
+        const result = await authoritativeMutation(get, "claimMilestone", { milestoneId });
+        if (!result.ok) return result;
+        return { ok: true, amountCents: Number(result.amountCents || 0), title: String(result.title || "") };
       },
-      claimTask: (taskId, rewardCents, source) => {
-        const state = get();
-        if (state.completedTaskIds.includes(taskId)) {
-          return { ok: false, error: "Task reward already claimed." };
-        }
-        set({
-          completedTaskIds: [...state.completedTaskIds, taskId],
-          tradingCents: state.tradingCents + rewardCents,
-          ledger: pushLedger(state.ledger, {
-            kind: "deposit",
-            amountCents: rewardCents,
-            source,
-          }),
-        });
-        syncDeskNow(get);
+      claimTask: async (taskId) => {
+        const result = await authoritativeMutation(get, "claimTask", { taskId });
+        if (!result.ok) return result;
         return { ok: true };
       },
-      checkIn: () => {
-        const today = new Date().toISOString().slice(0, 10);
-        const state = get();
-        if (state.checkedInDate === today) {
-          return { ok: false, error: "Already checked in today." };
-        }
-        set({ checkedInDate: today });
-        syncDeskNow(get);
+      checkIn: async () => {
+        const result = await authoritativeMutation(get, "checkIn");
+        if (!result.ok) return result;
         return { ok: true };
       },
     }),
