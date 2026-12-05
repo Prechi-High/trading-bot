@@ -40,6 +40,7 @@ function AuditAdmin() {
 
   return (
     <div>
+      <AdminBrief example="A transaction row shows the event, amount, user, timestamp, and resulting state so an admin can trace what happened." >This page is the audit trail. It explains recorded activity rather than changing platform rules.</AdminBrief>
       <p className="text-xs text-slate sm:text-sm">Transactions / Audit</p>
       <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-4xl">Transactions & Audit</h1>
       <p className="mt-1 text-sm text-slate">Database ledger across all member deposits, withdrawals, bonuses, and admin actions.</p>
