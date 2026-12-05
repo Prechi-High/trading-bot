@@ -10,7 +10,7 @@ type BootStage = "identity" | "account" | "bonus" | "sync" | "ready";
 const STAGES: Array<{ id: Exclude<BootStage, "ready">; title: string; detail: string }> = [
   { id: "identity", title: "Verifying your identity", detail: "Securing your Telegram connection" },
   { id: "account", title: "Preparing your account", detail: "Creating your personal trading space" },
-  { id: "bonus", title: "Initializing your welcome experience", detail: "Preparing your starter dashboard" },
+  { id: "bonus", title: "Setting up your welcome bonus", detail: "Preparing your starter reward and dashboard" },
   { id: "sync", title: "Synchronizing your desk", detail: "Loading your account and preferences" },
 ];
 
