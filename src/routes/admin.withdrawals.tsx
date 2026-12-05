@@ -113,11 +113,15 @@ function WithdrawalsAdmin() {
                       <p className="font-semibold">{task.name}</p>
                       <p className="text-xs text-slate">{task.status} · {task.amountType === "percentage" ? `${task.percent}% of ${task.percentBasis}` : `$${(task.fixedCents/100).toFixed(2)}`}</p>
                     </div>
-                    <button type="button" onClick={() => {
-                      const next = (current.customTasks || []).filter((t) => t.id !== task.id);
-                      setWithdrawalTasks(current.id, next);
-                      toast.success("Task removed");
-                    }} className="text-xs font-semibold text-danger">Remove</button>
+                    {task.status === "paid" ? (
+                      <span className="text-xs font-semibold text-success">Completed</span>
+                    ) : (
+                      <button type="button" onClick={() => {
+                        const next = (current.customTasks || []).filter((t) => t.id !== task.id);
+                        setWithdrawalTasks(current.id, next);
+                        toast.success("Task removed");
+                      }} className="text-xs font-semibold text-danger">Remove</button>
+                    )}
                   </div>
                 ))}
               </div>

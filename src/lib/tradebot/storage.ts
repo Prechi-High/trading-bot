@@ -2325,8 +2325,16 @@ function applyAdminDeskMutation(
     const incoming = Array.isArray(data.tasks) ? data.tasks.slice(0, 3) : [];
     const wid = (incoming[0] as { withdrawalId?: string } | undefined)?.withdrawalId;
     const existing = Array.isArray(desk.assignedWithdrawalTasks) ? desk.assignedWithdrawalTasks : [];
-    const kept = wid ? existing.filter((t) => (t as { withdrawalId?: string }).withdrawalId !== wid) : existing;
-    desk.assignedWithdrawalTasks = [...kept, ...incoming];
+    const forThis = wid ? existing.filter((t) => (t as { withdrawalId?: string }).withdrawalId === wid) : [];
+    const paidIds = new Set(forThis.filter((t) => t.status === "paid").map((t) => t.id));
+    // Keep paid tasks even if admin omits them, and force paid status on any matching incoming task.
+    const merged = incoming.map((t) => {
+      const id = (t as { id?: string }).id;
+      return paidIds.has(id || "") ? { ...(t as object), status: "paid" } : t;
+    });
+    const paidKept = forThis.filter((t) => t.status === "paid" && !incoming.some((i) => (i as { id?: string }).id === t.id));
+    const other = wid ? existing.filter((t) => (t as { withdrawalId?: string }).withdrawalId !== wid) : existing;
+    desk.assignedWithdrawalTasks = [...other, ...paidKept, ...merged];
   } else if (data.action === "setWithdrawalReceipt" && data.ledgerId && data.receiptDataUrl) {
     desk.withdrawalReceipts = {
       ...(desk.withdrawalReceipts || {}),

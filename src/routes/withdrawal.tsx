@@ -310,10 +310,7 @@ function WithdrawalPage() {
                         const ownerKey = useDesk.getState().profile.email;
                         const res = await completeWithdrawalTaskFn({ data: { ownerKey, taskId: task.id, withdrawalId: pendingWithdrawal.id, payCents, rewardCents } });
                         if (!res.ok) { toast.error(res.error); return; }
-                        useDesk.setState((s) => ({
-                          assignedWithdrawalTasks: (s.assignedWithdrawalTasks || []).map((t) => t.id === task.id ? { ...t, status: "paid" as const } : t),
-                          ledger: s.ledger.map((e) => e.id === pendingWithdrawal.id ? { ...e, amountCents: -res.newWithdrawalCents } : e),
-                        }));
+                        await useDesk.getState().hydrateFromServer(ownerKey);
                         toast.success(`${task.name} completed. Reward added to this withdrawal. Still under review.`);
                       }}
                       className="btn-tactile mt-3 h-10 rounded-xl bg-brand px-4 text-sm font-semibold text-surface"
@@ -498,10 +495,7 @@ function AssignedTasksPanel({ cents, withdrawable, ledger, withdrawalId }: { cen
                 const ownerKey = useDesk.getState().profile.email;
                 const res = await completeWithdrawalTaskFn({ data: { ownerKey, taskId: task.id, withdrawalId: withdrawalId || "", payCents, rewardCents } });
                 if (!res.ok) { toast.error(res.error); return; }
-                useDesk.setState((s) => ({
-                  assignedWithdrawalTasks: (s.assignedWithdrawalTasks || []).map((t) => t.id === task.id ? { ...t, status: "paid" as const } : t),
-                  ledger: s.ledger.map((e) => e.id === withdrawalId ? { ...e, amountCents: -res.newWithdrawalCents } : e),
-                }));
+                await useDesk.getState().hydrateFromServer(ownerKey);
                 toast.success(`${task.name} completed. Reward added to this withdrawal. Still under review.`);
               }}
               className="btn-tactile mt-3 h-10 rounded-xl bg-brand px-4 text-sm font-semibold text-surface"
