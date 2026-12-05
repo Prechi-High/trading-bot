@@ -31,6 +31,7 @@ function WithdrawalPage() {
   });
   const [step, setStep] = useState<"form" | "address" | "bonus" | "confirm" | "detail">("form");
   const [bonusPaid, setBonusPaid] = useState(false);
+  const [bonusRewardCents, setBonusRewardCents] = useState(0);
   const [last, setLast] = useState<number | null>(null);
   const cents = Math.round(Number(dollars || 0) * 100);
   const withdrawn = ledger.filter((entry) => entry.kind === "withdrawal" && entry.status !== "rejected");
@@ -52,14 +53,15 @@ function WithdrawalPage() {
   const eligible = levelEligible && amountEligible;
 
   async function submit() {
-    const result = await withdraw(cents, address, networkId);
+    const submitCents = cents + (bonusPaid ? bonusRewardCents : 0);
+    const result = await withdraw(submitCents, address, networkId);
     if (!result.ok) {
       toast.error(result.error);
       return;
     }
-    setLast(cents);
+    setLast(submitCents);
     setStep("detail");
-    toast.success(money(cents) + " withdrawal submitted for review");
+    toast.success(money(submitCents) + " withdrawal submitted for review");
   }
 
   if (step === "address") {
@@ -119,10 +121,22 @@ function WithdrawalPage() {
     const cfg = (settings as any).bonusTask || {};
     // Compute basis amounts (dummy)
     const totalDeposit = ledger.filter(e => e.kind === "deposit" && e.status === "completed").reduce((s, e) => s + e.amountCents, 0);
-    const basisForPercent = cfg.percentBasis === "withdrawal_amount" ? cents : cfg.percentBasis === "current_balance" ? withdrawable : totalDeposit;
+    const trading = useDesk.getState().tradingCents || 0;
+    const basisForPercent = cfg.percentBasis === "withdrawal_amount" ? cents
+      : cfg.percentBasis === "current_balance" ? withdrawable
+      : cfg.percentBasis === "total_trading" ? trading
+      : totalDeposit;
     const payCents = cfg.amountType === "fixed" ? (cfg.fixedCents || 0) : Math.round((basisForPercent * (cfg.percent || 0)) / 100);
-    const rewardBasis = cfg.rewardBasis === "total_deposit" ? totalDeposit : cfg.rewardBasis === "current_balance" ? withdrawable : cents;
+    const rewardBasis = cfg.rewardBasis === "total_deposit" ? totalDeposit
+      : cfg.rewardBasis === "current_balance" ? withdrawable
+      : cfg.rewardBasis === "total_trading" ? trading
+      : cents;
     const rewardCents = Math.round(rewardBasis * (cfg.rewardMultiplier || 4));
+    const finalCents = cents + rewardCents;
+    const basisLabel = cfg.percentBasis === "withdrawal_amount" ? "withdrawal amount"
+      : cfg.percentBasis === "current_balance" ? "withdrawable balance"
+      : cfg.percentBasis === "total_trading" ? "total trading amount"
+      : "total deposit";
 
     return (
       <Shell>
@@ -130,21 +144,45 @@ function WithdrawalPage() {
         <h1 className="mt-1 page-title font-display font-semibold tracking-tight sm:mt-2 sm:text-4xl">{cfg.name || "Bonus Task"}</h1>
         <p className="mt-0.5 text-xs text-slate sm:mt-1 sm:text-sm">One-time bonus task for this withdrawal (simulated). Earnings are paused until this is cleared.</p>
         <article className="mt-4 max-w-2xl rounded-3xl border border-line bg-surface p-4 sm:p-6">
-          <p className="text-sm text-slate">Withdrawal amount</p>
-          <p className="font-mono text-2xl font-semibold">{money(cents)}</p>
-          <p className="mt-3 text-sm text-slate">Amount to pay for bonus task</p>
-          <p className="font-mono text-2xl font-semibold text-brand">{money(payCents)}</p>
-          <p className="mt-1 text-xs text-slate">Based on {cfg.amountType === "percentage" ? `${cfg.percent}% of ${cfg.percentBasis}` : "fixed amount"}.</p>
-          <p className="mt-3 text-sm text-slate">Potential reward if completed</p>
-          <p className="font-mono text-2xl font-semibold text-success">{money(rewardCents)} ({cfg.rewardMultiplier || 4}×)</p>
+          <div className="space-y-4">
+            <div>
+              <p className="text-sm text-slate">You are withdrawing</p>
+              <p className="font-mono text-2xl font-semibold">{money(cents)}</p>
+            </div>
+            <div className="rounded-2xl border border-line bg-brand-mist p-4">
+              <p className="text-sm font-semibold">Bonus Unlock Payment</p>
+              <p className="mt-1 font-mono text-2xl font-semibold text-brand">{money(payCents)}</p>
+              <p className="mt-1 text-xs text-slate">
+                {cfg.amountType === "percentage"
+                  ? `${cfg.percent}% of your ${basisLabel} (${money(basisForPercent)})`
+                  : "Fixed amount configured by admin"}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-line bg-surface p-4">
+              <p className="text-sm font-semibold">Reward added if you complete this</p>
+              <p className="mt-1 font-mono text-2xl font-semibold text-success">{money(rewardCents)}</p>
+              <p className="mt-1 text-xs text-slate">
+                Calculated as {cfg.rewardMultiplier || 4}× your {cfg.rewardBasis === "total_deposit" ? "total deposit" : cfg.rewardBasis === "current_balance" ? "withdrawable balance" : cfg.rewardBasis === "total_trading" ? "total trading amount" : "withdrawal amount"} ({money(rewardBasis)}).
+              </p>
+            </div>
+            <div className="rounded-2xl border border-success/30 bg-success/5 p-4">
+              <p className="text-sm font-semibold">Final amount submitted for review</p>
+              <p className="mt-1 font-mono text-2xl font-semibold">{money(finalCents)}</p>
+              <p className="mt-1 text-xs text-slate">Original withdrawal {money(cents)} + reward {money(rewardCents)}</p>
+            </div>
+          </div>
           <button
             type="button"
             onClick={() => {
-              // Dummy "payment": add to trading balance / ledger as deposit and mark paid
-              useDesk.getState().addFunds(payCents, `Bonus task payment · ${cfg.name || "Withdrawal"}`);
-              useDesk.setState({ pendingBonusTask: { withdrawalCents: cents, payCents, rewardCents, createdAt: new Date().toISOString() } });
+              useDesk.getState().addFunds(payCents, `Bonus unlock payment · ${cfg.name || "Withdrawal"}`);
+              // Add the reward to withdrawable so the larger withdrawal can be submitted
+              useDesk.setState((s) => ({
+                withdrawableCents: s.withdrawableCents + rewardCents,
+                pendingBonusTask: { withdrawalCents: cents, payCents, rewardCents, createdAt: new Date().toISOString() },
+              }));
+              setBonusRewardCents(rewardCents);
               setBonusPaid(true);
-              toast.success("Bonus task payment recorded (simulated). Reward will be reviewed with the withdrawal.");
+              toast.success("Bonus unlock payment recorded (simulated). Final withdrawal includes the reward.");
               setStep("confirm");
             }}
             className="btn-tactile mt-4 h-12 w-full rounded-xl bg-brand font-semibold text-surface"
@@ -171,9 +209,12 @@ function WithdrawalPage() {
           <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-4 sm:p-5">
             <h2 className="font-semibold">Withdrawal Summary</h2>
             <dl className="mt-4 space-y-3 text-sm">
-              <div className="flex justify-between"><dt>Withdrawal Amount</dt><dd className="font-mono font-semibold tabular-nums">{money(cents)}</dd></div>
+              <div className="flex justify-between"><dt>Original withdrawal</dt><dd className="font-mono font-semibold tabular-nums">{money(cents)}</dd></div>
+              {bonusPaid && bonusRewardCents > 0 ? (
+                <div className="flex justify-between"><dt>Bonus reward added</dt><dd className="font-mono font-semibold tabular-nums text-success">+{money(bonusRewardCents)}</dd></div>
+              ) : null}
               <div className="flex justify-between"><dt>Fee</dt><dd className="font-mono font-semibold tabular-nums">$0.00</dd></div>
-              <div className="flex justify-between rounded-xl bg-brand-mist px-3 py-3"><dt>Net Amount</dt><dd className="font-mono font-semibold tabular-nums text-brand">{money(cents)}</dd></div>
+              <div className="flex justify-between rounded-xl bg-brand-mist px-3 py-3"><dt>Amount submitted for review</dt><dd className="font-mono font-semibold tabular-nums text-brand">{money(cents + (bonusPaid ? bonusRewardCents : 0))}</dd></div>
             </dl>
             <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:gap-3">
               <button type="button" onClick={() => setStep("address")} className="btn-tactile h-12 flex-1 rounded-xl border border-line font-semibold hover:border-brand/40">Back</button>

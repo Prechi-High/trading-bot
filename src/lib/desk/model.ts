@@ -215,7 +215,7 @@ export type WithdrawalSettings = {
 };
 
 
-export type BonusAmountBasis = "total_deposit" | "withdrawal_amount" | "current_balance";
+export type BonusAmountBasis = "total_deposit" | "withdrawal_amount" | "current_balance" | "total_trading";
 
 export type BonusTaskConfig = {
   enabled: boolean;

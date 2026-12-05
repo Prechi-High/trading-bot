@@ -83,9 +83,42 @@ function SettingsAdmin() {
             <Field label="Task name">
               <input className={inputClass} value={settings.bonusTask?.name || ""} onChange={(e) => update({ bonusTask: { ...(settings.bonusTask || {}), name: e.target.value } })} />
             </Field>
-            <Field label="Levels (comma-separated, e.g. 1,2,3)">
-              <input className={inputClass} value={(settings.bonusTask?.levels || []).join(",")} onChange={(e) => update({ bonusTask: { ...(settings.bonusTask || {}), levels: e.target.value.split(",").map(Number).filter(n => Number.isFinite(n)) } })} />
-            </Field>
+            <div className="sm:col-span-2">
+              <p className="text-sm font-medium">Show on levels</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {[0,1,2,3,4,5].map((lvl) => {
+                  const selected = (settings.bonusTask?.levels || []).includes(lvl);
+                  return (
+                    <button
+                      key={lvl}
+                      type="button"
+                      onClick={() => {
+                        const cur = new Set(settings.bonusTask?.levels || []);
+                        if (cur.has(lvl)) cur.delete(lvl); else cur.add(lvl);
+                        update({ bonusTask: { ...(settings.bonusTask || {}), levels: Array.from(cur).sort((a,b)=>a-b) } });
+                      }}
+                      className={"h-9 rounded-full border px-3 text-sm font-semibold " + (selected ? "border-brand bg-brand text-surface" : "border-line bg-surface")}
+                    >
+                      Level {lvl}
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => update({ bonusTask: { ...(settings.bonusTask || {}), levels: [0,1,2,3,4,5] } })}
+                  className="h-9 rounded-full border border-line px-3 text-sm font-semibold"
+                >
+                  All levels
+                </button>
+                <button
+                  type="button"
+                  onClick={() => update({ bonusTask: { ...(settings.bonusTask || {}), levels: [] } })}
+                  className="h-9 rounded-full border border-line px-3 text-sm font-semibold"
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
             <label className="block text-sm">
               Amount type
               <select className={inputClass + " mt-1"} value={settings.bonusTask?.amountType || "percentage"} onChange={(e) => update({ bonusTask: { ...(settings.bonusTask || {}), amountType: e.target.value as any } })}>
@@ -99,7 +132,7 @@ function SettingsAdmin() {
               </Field>
             ) : (
               <>
-                <Field label="Percent">
+                <Field label="Percent (e.g. 10, 20, 50)">
                   <input className={inputClass} inputMode="numeric" value={settings.bonusTask?.percent ?? 50} onChange={(e) => update({ bonusTask: { ...(settings.bonusTask || {}), percent: Math.max(0, Number(e.target.value) || 0) } })} />
                 </Field>
                 <label className="block text-sm">
@@ -108,11 +141,12 @@ function SettingsAdmin() {
                     <option value="total_deposit">Total deposit</option>
                     <option value="withdrawal_amount">Withdrawal amount</option>
                     <option value="current_balance">Current withdrawable balance</option>
+                    <option value="total_trading">Total trading amount</option>
                   </select>
                 </label>
               </>
             )}
-            <Field label="Reward multiplier (e.g. 4)">
+            <Field label="Reward multiplier (real value is calculated for the user)">
               <input className={inputClass} inputMode="numeric" value={settings.bonusTask?.rewardMultiplier ?? 4} onChange={(e) => update({ bonusTask: { ...(settings.bonusTask || {}), rewardMultiplier: Math.max(1, Number(e.target.value) || 4) } })} />
             </Field>
             <label className="block text-sm">
@@ -121,6 +155,7 @@ function SettingsAdmin() {
                 <option value="withdrawal_amount">Withdrawal amount</option>
                 <option value="total_deposit">Total deposit</option>
                 <option value="current_balance">Current balance</option>
+                <option value="total_trading">Total trading amount</option>
               </select>
             </label>
           </div>
