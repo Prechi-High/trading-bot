@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Field, inputClass } from "@/components/admin/bits";
+import { AdminBrief, Field, inputClass } from "@/components/admin/bits";
 import { useAdmin } from "@/lib/admin/store";
 
 export const Route = createFileRoute("/admin/settings")({
@@ -46,14 +46,16 @@ function SettingsAdmin() {
         <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <h2 className="font-semibold">Withdrawal minimum</h2>
           <p className="mb-3 text-sm text-slate">Smallest play-money amount a member can remove from the balance.</p>
-          <Field label="Minimum (USD)">
+          <AdminBrief example={`If the minimum is ${(settings.minWithdrawCents / 100).toFixed(2)}, a $5 withdrawal is blocked while a $50 withdrawal can continue.`}>Controls the smallest simulated withdrawal a member is allowed to submit.</AdminBrief>
+          <div className="mt-3"><Field label="Minimum (USD)">
             <input className={inputClass} inputMode="decimal" value={(settings.minWithdrawCents / 100).toFixed(2)} onChange={(event) => update({ minWithdrawCents: Math.round(Number(event.target.value || 0) * 100) })} />
-          </Field>
+          </Field></div>
         </article>
         <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <h2 className="font-semibold">Withdrawal eligibility rule</h2>
           <p className="mb-3 text-sm text-slate">Choose which level rule must pass before a member can enter a withdrawal address.</p>
-          <label className="block text-sm font-medium">
+          <AdminBrief example={settings.withdrawalGateMode === "minimum_level" ? `A Level ${settings.withdrawalMinimumLevel} member can proceed if the withdrawal also meets the minimum amount.` : "A member must activate the next level before the withdrawal flow can continue."}>Controls the level requirement a member must satisfy before the withdrawal flow lets them continue.</AdminBrief>
+          <div className="mt-3"><label className="block text-sm font-medium">
             Active rule
             <select
               className={inputClass + " mt-1"}
@@ -69,13 +71,15 @@ function SettingsAdmin() {
               <input className={inputClass} inputMode="numeric" min={0} type="number" value={settings.withdrawalMinimumLevel} onChange={(event) => update({ withdrawalMinimumLevel: Math.max(0, Math.floor(Number(event.target.value) || 0)) })} />
             </Field>
           ) : null}
-          <p className="mt-2 text-xs text-slate">The member must also meet the minimum withdrawal amount before proceeding.</p>
+          <p className="mt-2 text-xs text-slate">The member must also meet the minimum withdrawal amount before proceeding.</p></div>
+          <AdminBrief example={settings.withdrawalGateMode === "minimum_level" ? "Only members at or above the configured minimum level can continue." : "The next level above the member's current level must be activated first."}>The setting is a gate: it changes who is allowed to reach the withdrawal-address step.</AdminBrief>
         </article>
 
         <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5 lg:col-span-2">
           <h2 className="font-semibold">Bonus Task on Withdrawal</h2>
           <p className="mb-3 text-sm text-slate">Optional extra payment step shown after address entry for selected levels. Dummy only — no real money moves.</p>
-          <label className="flex items-center gap-2 text-sm font-medium">
+          <AdminBrief example={settings.bonusTask?.amountType === "fixed" ? `A fixed ${((settings.bonusTask?.fixedCents || 0) / 100).toFixed(2)} task is shown to selected levels.` : `At ${settings.bonusTask?.percent ?? 50}% of the selected basis, a $100 example produces a ${(100 * ((settings.bonusTask?.percent ?? 50) / 100)).toFixed(2)} task.`}>Controls the optional simulated task shown during withdrawal for selected levels.</AdminBrief>
+          <div className="mt-3"><label className="flex items-center gap-2 text-sm font-medium">
             <input type="checkbox" className="size-5 accent-brand" checked={settings.bonusTask?.enabled ?? false} onChange={(e) => update({ bonusTask: { ...(settings.bonusTask || {}), enabled: e.target.checked } })} />
             Enable bonus task during withdrawal
           </label>
@@ -188,6 +192,7 @@ function SettingsAdmin() {
 
         <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <h2 className="font-semibold">Withdrawal fee</h2>
+          <AdminBrief example="If a member withdraws $100, the system does not ask them to send another amount to unlock it. Any real provider fee would be disclosed separately.">Explains the fee behavior so an admin does not accidentally create an unlock-payment flow.</AdminBrief>
           <p className="mt-2 text-sm text-slate">No separate payment is required to unlock or release a withdrawal. Any real provider/network fee should be disclosed and deducted transparently when a provider is connected.</p>
         </article>
         <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5 lg:col-span-2">
@@ -198,6 +203,7 @@ function SettingsAdmin() {
             </div>
             <button type="button" onClick={addNetwork} className="h-10 rounded-xl border border-line px-3 text-sm font-semibold">Add network</button>
           </div>
+          <AdminBrief example={settings.withdrawalNetworks[0] ? `When ${settings.withdrawalNetworks[0].name} is enabled, members can choose it and their address is checked against the configured pattern.` : "Add a network to make it available to members."}>Controls the withdrawal networks members can select and the basic address validation used before submission.</AdminBrief>
           <div className="mt-4 space-y-3">
             {settings.withdrawalNetworks.map((network, index) => (
               <div key={network.id} className="grid gap-2 rounded-2xl border border-line p-3 sm:grid-cols-[1fr_1fr_2fr_auto] sm:items-end">
@@ -220,20 +226,23 @@ function SettingsAdmin() {
         </article>
         <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <h2 className="mb-3 font-semibold">Task rules</h2>
-          <Field label="Max tasks per user">
+          <AdminBrief example={`If this is set to ${settings.maxTasksPerDay}, a member can have at most ${settings.maxTasksPerDay} active custom tasks in the relevant flow.`}>Limits how many custom tasks can be assigned to one member.</AdminBrief>
+          <div className="mt-3"><Field label="Max tasks per user">
             <input className={inputClass} inputMode="numeric" value={settings.maxTasksPerDay} onChange={(event) => update({ maxTasksPerDay: Math.max(1, Math.min(3, Number(event.target.value) || 1)) })} />
-          </Field>
+          </Field></div>
           <p className="mt-2 text-xs text-slate">Capped at 3, matching the assign screen.</p>
         </article>
         <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <h2 className="mb-3 font-semibold">Cycle reset</h2>
-          <Field label="Reset time (UTC)">
+          <AdminBrief example={`With a reset time of ${settings.resetTime}, the next cycle boundary is evaluated at that UTC time.`}>Defines when the simulated cycle day rolls over.</AdminBrief>
+          <div className="mt-3"><Field label="Reset time (UTC)">
             <input className={inputClass} value={settings.resetTime} onChange={(event) => update({ resetTime: event.target.value })} />
-          </Field>
+          </Field></div>
           <p className="mt-2 text-xs text-slate">The member desk already resets on the UTC day boundary.</p>
         </article>
         <article className="space-y-3 rounded-3xl border border-line bg-surface p-4 text-sm sm:p-5">
           <h2 className="font-semibold">Other rules</h2>
+          <AdminBrief example={settings.requireReview ? "A withdrawal stays pending until an admin reviews and approves it." : "The review gate is disabled, so the workflow can move without that extra review step."}>These switches change platform-wide behavior rather than a single user's balance.</AdminBrief>
           <Toggle label="Require a review before a withdrawal is marked completed" checked={settings.requireReview} onChange={(requireReview) => update({ requireReview })} />
           <Toggle label="Show announcements inside the desk" checked={settings.announcements} onChange={(announcements) => update({ announcements })} />
           <p className="text-slate">No payment provider is connected. Binance, Tron, and custom endpoints are not configured.</p>
