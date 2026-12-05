@@ -66,8 +66,29 @@ export function TelegramBootstrap({ children }: Props) {
         const initData = readTelegramInitData();
 
         if (initData) {
+          const onboardingStartedAt = Date.now();
+          const waitUntil = async (elapsedMs: number) => {
+            const remaining = elapsedMs - (Date.now() - onboardingStartedAt);
+            if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
+          };
+
           setStage("identity");
-          const result = await bootstrapTelegramFn({ data: { initData } });
+          // Run identity verification immediately while the visual onboarding
+          // advances at a deliberate, consistent pace.
+          const bootstrapPromise = bootstrapTelegramFn({ data: { initData } });
+          await waitUntil(1150);
+          if (cancelled) return;
+          setStage("account");
+
+          await waitUntil(2750);
+          if (cancelled) return;
+          setStage("bonus");
+
+          await waitUntil(4350);
+          if (cancelled) return;
+          setStage("sync");
+
+          const result = await bootstrapPromise;
           if (!result.ok) {
             if (!cancelled) {
               setMessage(result.error);
@@ -78,26 +99,22 @@ export function TelegramBootstrap({ children }: Props) {
           }
 
           if (cancelled) return;
-          setStage("account");
           setSessionEmail(result.email);
-          await new Promise((resolve) => setTimeout(resolve, 420));
 
-          // The server has created or recovered the Telegram-linked account.
-          // Keep the onboarding stages visible while preparing the desk.
-          setStage("bonus");
-          await new Promise((resolve) => setTimeout(resolve, 420));
           const { useDesk } = await import("@/lib/desk/store");
-          setStage("sync");
           await useDesk.getState().switchAccount({
             name: result.name,
             email: result.email,
             deskJson: result.deskJson,
           });
 
+          // Keep the branded initialization moment between 5–8 seconds even
+          // when the account and desk are ready almost instantly.
+          await waitUntil(6250);
           if (cancelled) return;
           completedTelegramRef.current = true;
           setStage("ready");
-          await new Promise((resolve) => setTimeout(resolve, 850));
+          await waitUntil(7250);
           if (cancelled) return;
 
           if (pathname !== "/home") {
@@ -157,53 +174,70 @@ export function TelegramBootstrap({ children }: Props) {
   }, [navigate, pathname]);
 
   if (!ready) {
+    const currentStageIndex = STAGES.findIndex((item) => item.id === stage);
+    const activeStage = STAGES[Math.max(0, currentStageIndex)] ?? STAGES[0];
     return (
-      <div className="fixed inset-0 z-[120] flex min-h-screen items-center justify-center overflow-hidden bg-[#100d1d] px-6 text-white" aria-busy="true">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_38%,rgba(124,91,255,0.24),transparent_58%)]" />
-        <div className="absolute -left-24 top-1/4 size-72 rounded-full bg-violet-600/10 blur-3xl animate-pulse" />
-        <div className="absolute -right-24 bottom-1/4 size-72 rounded-full bg-indigo-400/10 blur-3xl animate-pulse" />
-        <div className="relative z-10 w-full max-w-sm text-center">
-          <div className="relative mx-auto mb-9 flex size-24 items-center justify-center">
-            <div className="absolute inset-0 rounded-[2rem] border border-violet-300/25 animate-[spin_8s_linear_infinite]" />
-            <div className="absolute inset-2 rounded-[1.6rem] border border-violet-300/20 animate-[spin_6s_linear_infinite_reverse]" />
-            <div className="flex size-14 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-400 to-indigo-600 text-2xl font-black shadow-[0_0_55px_rgba(139,92,246,0.4)]">A</div>
+      <div
+        className="fixed inset-0 z-[120] flex min-h-[100svh] items-center justify-center overflow-hidden bg-paper px-6 text-ink"
+        aria-busy="true"
+        aria-live="polite"
+      >
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_42%,rgba(192,247,121,0.18),transparent_48%)]" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-brand/70 to-transparent" />
+
+        <div className="relative z-10 flex w-full max-w-[360px] flex-col items-center text-center">
+          <div className="mb-14 flex items-center gap-2.5">
+            <span className="relative flex size-8 items-center justify-center rounded-[11px] bg-ink text-brand shadow-[0_5px_16px_rgba(0,27,46,0.12)]">
+              <span className="text-[17px] font-extrabold tracking-[-0.08em]">A</span>
+              <span className="absolute -right-1 -top-1 size-2.5 rounded-full border-2 border-paper bg-brand" />
+            </span>
+            <span className="text-[11px] font-bold tracking-[0.22em] text-ink">ALLY INVEST</span>
           </div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.38em] text-violet-200/70">Ally Invest · Private Desk</p>
-          {stage === "ready" ? (
-            <>
-              <h1 className="mt-5 font-display text-3xl font-semibold tracking-tight">Your account is ready.</h1>
-              <p className="mt-3 text-sm text-white/55">Welcome aboard. Opening your trading desk…</p>
-              <div className="mx-auto mt-7 flex size-10 items-center justify-center rounded-full border border-emerald-300/40 bg-emerald-300/10 text-emerald-300">✓</div>
-            </>
-          ) : (
-            <>
-              <h1 className="mt-5 font-display text-2xl font-semibold tracking-tight sm:text-3xl">Getting your desk ready</h1>
-              <p className="mt-2 text-sm text-white/45">A few seconds. Then you’re in.</p>
-              <div className="mt-10 space-y-4 text-left">
-                {STAGES.map((item, index) => {
-                  const currentIndex = STAGES.findIndex((entry) => entry.id === stage);
-                  const complete = index < currentIndex;
-                  const current = item.id === stage;
-                  return (
-                    <div key={item.id} className={`flex items-center gap-3 transition-all duration-500 ${current ? "opacity-100" : complete ? "opacity-75" : "opacity-30"}`}>
-                      <span className={`flex size-8 shrink-0 items-center justify-center rounded-full border text-xs ${complete ? "border-emerald-300/50 bg-emerald-300/10 text-emerald-300" : current ? "border-violet-300/60 bg-violet-300/15 text-violet-100" : "border-white/15 text-white/50"}`}>
-                        {complete ? "✓" : current ? <span className="size-2 rounded-full bg-violet-200 animate-pulse" /> : String(index + 1).padStart(2, "0")}
-                      </span>
-                      <div className="min-w-0">
-                        <p className={`text-sm font-medium ${current ? "text-white" : "text-white/75"}`}>{item.title}</p>
-                        <p className="mt-0.5 text-xs text-white/40">{item.detail}</p>
-                      </div>
-                      {current ? <span className="ml-auto text-[10px] font-semibold uppercase tracking-widest text-violet-200/70">Working</span> : null}
-                    </div>
-                  );
-                })}
-              </div>
-              <div className="mt-9 h-1 overflow-hidden rounded-full bg-white/10">
-                <div className="h-full rounded-full bg-gradient-to-r from-violet-400 to-indigo-300 transition-all duration-700" style={{ width: `${Math.max(8, ((STAGES.findIndex((item) => item.id === stage) + 1) / STAGES.length) * 100)}%` }} />
-              </div>
-              <p className="mt-3 text-[10px] uppercase tracking-[0.24em] text-white/30">Secure connection · Personalized workspace</p>
-            </>
-          )}
+
+          <div className="relative mb-9 flex size-[104px] items-center justify-center">
+            <div className="absolute inset-0 rounded-full border border-line" />
+            <div className="absolute inset-0 rounded-full border-[2px] border-transparent border-t-accent border-r-brand animate-[spin_2.8s_cubic-bezier(0.4,0,0.2,1)_infinite]" />
+            <div className="absolute inset-[10px] rounded-full border border-brand/40" />
+            <div className="flex size-[58px] items-center justify-center rounded-full bg-brand-mist text-accent">
+              {stage === "ready" ? (
+                <svg viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="m5 12 4 4L19 6" />
+                </svg>
+              ) : (
+                <span className="size-2.5 rounded-full bg-brand-deep shadow-[0_0_0_6px_rgba(192,247,121,0.22)] animate-pulse" />
+              )}
+            </div>
+          </div>
+
+          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-accent/75">
+            {stage === "ready" ? "Setup complete" : "Your private trading space"}
+          </p>
+          <h1 className="mt-3 min-h-[2.2em] font-display text-[27px] font-semibold leading-tight tracking-[-0.055em] text-ink">
+            {stage === "ready" ? "You’re all set." : activeStage.title}
+          </h1>
+          <p className="mt-2 min-h-6 text-[13px] leading-relaxed text-slate">
+            {stage === "ready" ? "Your dashboard is ready. Welcome to Ally Invest." : activeStage.detail}
+          </p>
+
+          <div className="mt-12 flex w-full items-center gap-2" aria-label="Account setup progress">
+            {STAGES.map((item, index) => (
+              <span
+                key={item.id}
+                className={`h-[3px] flex-1 overflow-hidden rounded-full transition-colors duration-700 ${index <= currentStageIndex || stage === "ready" ? "bg-brand-deep" : "bg-line"}`}
+              />
+            ))}
+          </div>
+          <div className="mt-3 flex w-full items-center justify-between">
+            <span className="text-[9px] font-semibold uppercase tracking-[0.16em] text-slate/75">
+              {stage === "ready" ? "Complete" : "Setting up your account"}
+            </span>
+            <span className="font-mono text-[10px] tabular-nums text-slate/70">
+              {stage === "ready" ? "100%" : `${Math.round(((currentStageIndex + 1) / STAGES.length) * 100)}%`}
+            </span>
+          </div>
+          <p className="mt-14 text-[9px] font-medium tracking-[0.12em] text-slate/55">
+            SECURE · PERSONALIZED · READY WHEN YOU ARE
+          </p>
         </div>
       </div>
     );
