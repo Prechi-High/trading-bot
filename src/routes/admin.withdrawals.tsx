@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { inputClass, money, Pill, Stat, when } from "@/components/admin/bits";
+import { AdminBrief, inputClass, money, Pill, Stat, when } from "@/components/admin/bits";
 import { useAdmin, userById, type CustomWithdrawalTask, type WithdrawalRow } from "@/lib/admin/store";
 import { cn } from "@/lib/utils";
 
