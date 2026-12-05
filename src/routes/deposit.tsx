@@ -24,9 +24,9 @@ function DepositPage() {
   const deposited = ledger.filter((entry) => entry.kind === "deposit" && entry.status !== "rejected");
   const total = deposited.reduce((sum, entry) => sum + entry.amountCents, 0);
 
-  function submit() {
+  async function submit() {
     const cents = Math.round(Number(dollars || 0) * 100);
-    const result = addFunds(cents, method);
+    const result = await addFunds(cents, method);
     if (!result.ok) {
       toast.error(result.error);
       return;
