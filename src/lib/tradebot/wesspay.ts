@@ -285,38 +285,76 @@ export async function reconcileWessPayDeposit(trackId: string) {
   if (error) throw new Error(error.message);
 
   if (status === "credited" && payment.status !== "credited") {
-    const { error: txError } = await supabase.from("tradebot_transactions").insert({
-      id: "wp_credit_" + payment.id,
-      owner_email: payment.owner_email,
-      kind: "deposit",
-      amount_cents: net || 0,
-      status: "completed",
-      source: "WessPay " + payment.purpose,
-      created_at: new Date().toISOString(),
-    });
-    if (txError && txError.code !== "23505") throw new Error(txError.message);
+    if (payment.purpose === "normal_deposit") {
+      const { error: txError } = await supabase.from("tradebot_transactions").insert({
+        id: "wp_credit_" + payment.id,
+        owner_email: payment.owner_email,
+        kind: "deposit",
+        amount_cents: net || 0,
+        status: "completed",
+        source: "WessPay normal deposit",
+        created_at: new Date().toISOString(),
+      });
+      if (txError && txError.code !== "23505") throw new Error(txError.message);
 
-    const { data: deskRow } = await supabase.from("tradebot_desk_states").select("data")
-      .eq("owner_key", payment.owner_email).maybeSingle<{ data: any }>();
-    const desk = deskRow?.data || {};
-    const credit = net || 0;
-    desk.tradingCents = Number(desk.tradingCents || 0) + credit;
-    desk.depositTaskCents = Number(desk.depositTaskCents || 0) + credit;
-    desk.unlockedThrough = Number(desk.unlockedThrough || 0);
-    desk.ledger = [{
-      id: "wp_credit_" + payment.id,
-      createdAt: new Date().toISOString(),
-      status: "completed",
-      kind: "deposit",
-      amountCents: credit,
-      source: "WessPay " + payment.purpose,
-    }, ...(Array.isArray(desk.ledger) ? desk.ledger : [])];
-    const { error: deskError } = await supabase.from("tradebot_desk_states").upsert({
-      owner_key: payment.owner_email,
-      data: desk,
-      updated_at: new Date().toISOString(),
-    }, { onConflict: "owner_key" });
-    if (deskError) throw new Error(deskError.message);
+      const { data: deskRow } = await supabase.from("tradebot_desk_states").select("data")
+        .eq("owner_key", payment.owner_email).maybeSingle<{ data: any }>();
+      const desk = deskRow?.data || {};
+      const credit = net || 0;
+      desk.tradingCents = Number(desk.tradingCents || 0) + credit;
+      desk.depositTaskCents = Number(desk.depositTaskCents || 0) + credit;
+      desk.ledger = [{
+        id: "wp_credit_" + payment.id,
+        createdAt: new Date().toISOString(),
+        status: "completed",
+        kind: "deposit",
+        amountCents: credit,
+        source: "WessPay normal deposit",
+      }, ...(Array.isArray(desk.ledger) ? desk.ledger : [])];
+      const { error: deskError } = await supabase.from("tradebot_desk_states").upsert({
+        owner_key: payment.owner_email, data: desk, updated_at: new Date().toISOString(),
+      }, { onConflict: "owner_key" });
+      if (deskError) throw new Error(deskError.message);
+    } else if (payment.purpose === "task_fee") {
+      const [withdrawalId, taskId] = String(payment.reference_id || "").split(":");
+      const { data: deskRow } = await supabase.from("tradebot_desk_states").select("data")
+        .eq("owner_key", payment.owner_email).maybeSingle<{ data: any }>();
+      const desk = deskRow?.data || {};
+      const tasks = Array.isArray(desk.assignedWithdrawalTasks) ? desk.assignedWithdrawalTasks : [];
+      const task = tasks.find((item: any) => item.id === taskId && item.withdrawalId === withdrawalId);
+      const withdrawal = Array.isArray(desk.ledger) ? desk.ledger.find((item: any) => item.id === withdrawalId && item.kind === "withdrawal" && item.status === "pending") : null;
+      if (!task || !withdrawal) throw new Error("Task payment is not linked to an active withdrawal task.");
+      if (task.status !== "paid") {
+        const totalDepositAfterPayment = (desk.ledger || [])
+          .filter((entry: any) => entry.kind === "deposit" && entry.status === "completed" && entry.amountCents > 0)
+          .reduce((sum: number, entry: any) => sum + Number(entry.amountCents), 0) + (net || 0);
+        const trading = Number(desk.tradingCents || 0);
+        const withdrawable = Number(desk.withdrawableCents || 0);
+        const withdrawalAmount = Math.abs(Number(withdrawal.amountCents));
+        const rewardBasis = task.rewardBasis === "total_deposit" ? totalDepositAfterPayment
+          : task.rewardBasis === "current_balance" ? withdrawable
+          : task.rewardBasis === "total_trading" ? trading
+          : withdrawalAmount;
+        const rewardCents = task.rewardType === "fixed"
+          ? Math.max(0, Math.round(Number(task.rewardFixedCents || 0)))
+          : Math.max(0, Math.round(rewardBasis * Number(task.rewardMultiplier || 1)));
+        desk.ledger = [{
+          id: "wp_task_fee_" + payment.id,
+          createdAt: new Date().toISOString(),
+          status: "completed",
+          kind: "deposit",
+          amountCents: net || 0,
+          source: "WessPay task fee · " + task.name,
+        }, ...(Array.isArray(desk.ledger) ? desk.ledger : [])];
+        withdrawal.amountCents = -(withdrawalAmount + rewardCents);
+        task.status = "paid";
+        desk.assignedWithdrawalTasks = tasks;
+        const { error: deskError } = await supabase.from("tradebot_desk_states").upsert({
+          owner_key: payment.owner_email, data: desk, updated_at: new Date().toISOString(),
+        }, { onConflict: "owner_key" });
+        if (deskError) throw new Error(deskError.message);
+      }
+    }
 
     await supabase.from("tradebot_wesspay_deposits").update({
       credited_at: new Date().toISOString(),
