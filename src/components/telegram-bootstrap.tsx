@@ -1,7 +1,7 @@
 import { useRouterState, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { bootstrapTelegramFn, getTelegramPlatformStatusFn } from "@/lib/telegram";
+import { bootstrapTelegramFn, getTelegramPlatformStatusFn } from "@/lib/telegram.server";
 import { setSessionEmail } from "@/lib/tradebot/accounts";
 
 type Props = { children: ReactNode };
