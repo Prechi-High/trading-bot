@@ -59,65 +59,7 @@ function AdminReferralPage() {
         Configure per-referral commission rules and progressive milestone tiers. Percentage rewards calculate against the activated trading level amount.
       </p>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-2">
-        <article className="rounded-3xl border border-line bg-surface p-5 shadow-sm">
-          <h2 className="text-lg font-semibold">Referral Commission Rule</h2>
-          <p className="text-xs text-slate">
-            Applies when a referred member funds their account and activates a trading level.
-          </p>
-          <div className="mt-4 space-y-4">
-            <label className="block text-sm font-medium">
-              Commission Reward Type
-              <select
-                value={draftConfig.rewardType}
-                onChange={(e) =>
-                  setDraftConfig({
-                    ...draftConfig,
-                    rewardType: e.target.value as "fixed" | "percentage",
-                  })
-                }
-                className="mt-1 h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm"
-              >
-                <option value="fixed">Fixed Amount ($)</option>
-                <option value="percentage">Percentage of Activated Level Amount (%)</option>
-              </select>
-            </label>
-            <Field
-              label={
-                draftConfig.rewardType === "fixed"
-                  ? "Fixed Commission Amount ($)"
-                  : "Commission Percentage of Activated Level (%)"
-              }
-            >
-              <input
-                className={inputClass}
-                inputMode="decimal"
-                value={draftConfig.rewardValue}
-                onChange={(e) =>
-                  setDraftConfig({
-                    ...draftConfig,
-                    rewardValue: Number(e.target.value || 0),
-                  })
-                }
-              />
-            </Field>
-            <p className="text-xs text-slate">
-              {draftConfig.rewardType === "percentage"
-                ? "Members receive this percentage calculated directly from the dollar amount of the level activated by their invitee."
-                : "Members receive this flat dollar amount once their invitee activates a qualifying level or completes a qualifying deposit."}
-            </p>
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={handleSaveConfig}
-                className="h-11 rounded-xl bg-brand px-5 text-sm font-semibold text-surface hover:bg-brand-deep"
-              >
-                Save Commission Settings
-              </button>
-            </div>
-          </div>
-        </article>
-
+      <div className="mt-5">
         <article className="rounded-3xl border border-line bg-surface p-5 shadow-sm">
           <div className="flex items-center justify-between gap-3">
             <div>

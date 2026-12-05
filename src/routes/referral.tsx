@@ -82,10 +82,14 @@ function ReferralPage() {
   const milestoneProgress = useMemo(() => {
     const map = new Map<string, number>();
     let consumed = 0;
+    let started = true;
     for (const milestone of activeMilestones) {
+      if (!started) { map.set(milestone.id, 0); continue; }
       const progress = Math.max(0, activeCount - consumed);
-      map.set(milestone.id, Math.min(progress, milestone.count));
+      const capped = Math.min(progress, milestone.count);
+      map.set(milestone.id, capped);
       if (progress >= milestone.count) consumed += milestone.count;
+      else started = false;
     }
     return map;
   }, [activeCount, activeMilestones]);
@@ -362,7 +366,7 @@ function ReferralPage() {
                         </button>
                       ) : (
                         <span className="text-right text-xs font-medium text-slate tabular-nums sm:min-w-20">
-                          {remaining} more
+                          {progress === 0 && remaining === m.count ? "Not started" : `${remaining} more`}
                         </span>
                       )}
                     </div>
