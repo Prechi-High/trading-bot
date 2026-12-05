@@ -5,8 +5,14 @@ export const TELEGRAM_SESSION_COOKIE = "__Host-telegram-session";
 export const TELEGRAM_SESSION_MAX_AGE = 60 * 60 * 24 * 7;
 
 function sessionSecret() {
-  const secret = process.env.TELEGRAM_SESSION_SECRET?.trim() || process.env.BETTER_AUTH_SECRET?.trim();
-  if (!secret || secret.length < 32) throw new Error("Telegram session secret is not configured.");
+  const secret =
+    process.env.TELEGRAM_SESSION_SECRET?.trim() ||
+    process.env.BETTER_AUTH_SECRET?.trim() ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
+    process.env.DATABASE_URL?.trim();
+  if (!secret || secret.length < 32) {
+    throw new Error("Telegram session secret is not configured. Set TELEGRAM_SESSION_SECRET on the server.");
+  }
   return secret;
 }
 
