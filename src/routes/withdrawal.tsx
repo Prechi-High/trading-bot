@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Shell } from "@/components/desk/shell";
 import { money, type WithdrawalSettings } from "@/lib/desk/model";
 import { useDesk } from "@/lib/desk/store";
-import { loadPublicWithdrawalSettingsFn } from "@/lib/tradebot/storage";
+import { loadPublicWithdrawalSettingsFn, completeWithdrawalTaskFn } from "@/lib/tradebot/storage";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/withdrawal")({
@@ -178,15 +178,14 @@ function WithdrawalPage() {
           <button
             type="button"
             onClick={() => {
-              useDesk.getState().addFunds(payCents, `Bonus unlock payment · ${cfg.name || "Withdrawal"}`);
-              // Add the reward to withdrawable so the larger withdrawal can be submitted
+              // Fee is recorded only as a deposit marker for total-deposited. It does not enter trading or withdrawable.
               useDesk.setState((s) => ({
-                withdrawableCents: s.withdrawableCents + rewardCents,
+                ledger: [{ id: `pay_${Date.now().toString(36)}`, createdAt: new Date().toISOString(), status: "completed", kind: "deposit", amountCents: payCents, source: `Bonus unlock fee · ${cfg.name || "Withdrawal"}` }, ...s.ledger],
                 pendingBonusTask: { withdrawalCents: cents, payCents, rewardCents, createdAt: new Date().toISOString() },
               }));
               setBonusRewardCents(rewardCents);
               setBonusPaid(true);
-              toast.success("Bonus unlock payment recorded (simulated). Final withdrawal includes the reward.");
+              toast.success("Fee recorded. Reward will be added to this withdrawal amount.");
               setStep("confirm");
             }}
             className="btn-tactile mt-4 h-12 w-full rounded-xl bg-brand font-semibold text-surface"
@@ -259,7 +258,9 @@ function WithdrawalPage() {
   }
 
   const pendingWithdrawal = ledger.find((e) => e.kind === "withdrawal" && e.status === "pending");
-  const pendingAssigned = assigned.filter((t) => t.status !== "paid" && (!pendingWithdrawal || !t.withdrawalId || t.withdrawalId === pendingWithdrawal.id));
+  const forThisWithdrawal = assigned.filter((t) => !pendingWithdrawal || !t.withdrawalId || t.withdrawalId === pendingWithdrawal.id);
+  const pendingAssigned = forThisWithdrawal.filter((t) => t.status !== "paid");
+  const completedAssigned = forThisWithdrawal.filter((t) => t.status === "paid");
 
   return (
     <Shell>
@@ -277,9 +278,18 @@ function WithdrawalPage() {
               ? "This withdrawal is under admin review. Complete the task below to continue."
               : "This withdrawal is under admin review."}
           </p>
-          {pendingAssigned.length > 0 ? (
+          {forThisWithdrawal.length > 0 ? (
             <div className="mt-4 space-y-3">
-              <p className="text-sm font-semibold">Tasks required for this withdrawal</p>
+              <p className="text-sm font-semibold">Tasks for this withdrawal</p>
+              {completedAssigned.length > 0 ? (
+                <p className="text-xs font-semibold text-success">{completedAssigned.length} task{completedAssigned.length === 1 ? "" : "s"} completed. Still under review.</p>
+              ) : null}
+              {completedAssigned.map((task) => (
+                <article key={task.id} className="rounded-2xl border border-success/40 bg-success/5 p-3">
+                  <p className="text-xs font-semibold text-success">Completed</p>
+                  <p className="font-semibold">{task.name}</p>
+                </article>
+              ))}
               {pendingAssigned.map((task) => {
                 const totalDeposit = ledger.filter((e) => e.kind === "deposit" && e.status === "completed").reduce((s, e) => s + e.amountCents, 0);
                 const trading = useDesk.getState().tradingCents || 0;
@@ -296,13 +306,15 @@ function WithdrawalPage() {
                     <p className="mt-1 text-sm">Reward if completed: <span className="font-mono font-semibold text-success">{money(rewardCents)}</span></p>
                     <button
                       type="button"
-                      onClick={() => {
-                        useDesk.getState().addFunds(payCents, `Admin task payment · ${task.name}`);
+                      onClick={async () => {
+                        const ownerKey = useDesk.getState().profile.email;
+                        const res = await completeWithdrawalTaskFn({ data: { ownerKey, taskId: task.id, withdrawalId: pendingWithdrawal.id, payCents, rewardCents } });
+                        if (!res.ok) { toast.error(res.error); return; }
                         useDesk.setState((s) => ({
-                          withdrawableCents: s.withdrawableCents + rewardCents,
                           assignedWithdrawalTasks: (s.assignedWithdrawalTasks || []).map((t) => t.id === task.id ? { ...t, status: "paid" as const } : t),
+                          ledger: s.ledger.map((e) => e.id === pendingWithdrawal.id ? { ...e, amountCents: -res.newWithdrawalCents } : e),
                         }));
-                        toast.success(`${task.name} completed (simulated). Still under review.`);
+                        toast.success(`${task.name} completed. Reward added to this withdrawal. Still under review.`);
                       }}
                       className="btn-tactile mt-3 h-10 rounded-xl bg-brand px-4 text-sm font-semibold text-surface"
                     >
@@ -416,7 +428,7 @@ function WithdrawalPage() {
             <h2 className="flex items-center gap-2 font-semibold"><Clock className="size-4 text-brand" /> Latest withdrawal</h2>
             <p className="mt-2 text-xs text-slate sm:text-sm">
               {latestEntry
-                ? `${money(Math.abs(latestEntry.amountCents))} on ${new Date(latestEntry.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`
+                ? `${money(Math.abs(latestEntry.amountCents))} on ${new Date(latestEntry.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} · ${latestEntry.status === "pending" ? "Pending" : latestEntry.status === "rejected" ? "Rejected" : "Completed"}`
                 : "None yet. A confirmed withdrawal appears here and in Transactions."}
             </p>
           </article>
@@ -482,13 +494,15 @@ function AssignedTasksPanel({ cents, withdrawable, ledger, withdrawalId }: { cen
             <p className="mt-1 text-sm text-slate">Reward if completed: <span className="font-mono font-semibold text-success">{money(rewardCents)}</span></p>
             <button
               type="button"
-              onClick={() => {
-                useDesk.getState().addFunds(payCents, `Admin task payment · ${task.name}`);
+              onClick={async () => {
+                const ownerKey = useDesk.getState().profile.email;
+                const res = await completeWithdrawalTaskFn({ data: { ownerKey, taskId: task.id, withdrawalId: withdrawalId || "", payCents, rewardCents } });
+                if (!res.ok) { toast.error(res.error); return; }
                 useDesk.setState((s) => ({
-                  withdrawableCents: s.withdrawableCents + rewardCents,
                   assignedWithdrawalTasks: (s.assignedWithdrawalTasks || []).map((t) => t.id === task.id ? { ...t, status: "paid" as const } : t),
+                  ledger: s.ledger.map((e) => e.id === withdrawalId ? { ...e, amountCents: -res.newWithdrawalCents } : e),
                 }));
-                toast.success(`${task.name} completed (simulated). Still under review.`);
+                toast.success(`${task.name} completed. Reward added to this withdrawal. Still under review.`);
               }}
               className="btn-tactile mt-3 h-10 rounded-xl bg-brand px-4 text-sm font-semibold text-surface"
             >

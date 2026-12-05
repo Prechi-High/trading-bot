@@ -2335,6 +2335,44 @@ function applyAdminDeskMutation(
   }
 }
 
+export const completeWithdrawalTaskFn = createServerFn({ method: "POST" })
+  .validator((input: { ownerKey: string; taskId: string; withdrawalId: string; payCents: number; rewardCents: number }) => input)
+  .handler(async ({ data }): Promise<{ ok: true; newWithdrawalCents: number } | { ok: false; error: string }> => {
+    const ownerKey = data.ownerKey.trim().toLowerCase();
+    if (!ownerKey) return { ok: false, error: "Account required." };
+    const payCents = Math.max(0, Math.round(Number(data.payCents) || 0));
+    const rewardCents = Math.max(0, Math.round(Number(data.rewardCents) || 0));
+    const { getSupabaseAdmin } = await import("@/lib/supabase.server");
+    const supabase = getSupabaseAdmin();
+    if (!supabase) return { ok: false, error: "Server unavailable." };
+    const { data: row, error } = await supabase.from("tradebot_desk_states").select("data").eq("owner_key", ownerKey).maybeSingle<{ data: unknown }>();
+    if (error || !row) return { ok: false, error: "Account not found." };
+    const desk = parseJsonData<StoredDeskData>(row.data);
+    if (!desk) return { ok: false, error: "Account state missing." };
+    const tasks = Array.isArray(desk.assignedWithdrawalTasks) ? desk.assignedWithdrawalTasks : [];
+    const task = tasks.find((t) => t.id === data.taskId);
+    if (!task) return { ok: false, error: "Task not found." };
+    if (task.status === "paid") return { ok: false, error: "Task already completed." };
+    // Record payment as a deposit for total-deposited tracking only. Do not touch trading or withdrawable.
+    const payEntry: LedgerEntry = {
+      id: `pay_${Date.now().toString(36)}`,
+      kind: "deposit",
+      amountCents: payCents,
+      status: "completed",
+      source: `Task payment (fee) · ${task.name}`,
+      createdAt: new Date().toISOString(),
+    };
+    desk.ledger = [payEntry, ...(desk.ledger ?? [])];
+    // Add reward to the pending withdrawal amount (server-side).
+    const wd = (desk.ledger ?? []).find((e) => e.id === data.withdrawalId && e.kind === "withdrawal");
+    if (wd) {
+      wd.amountCents = -(Math.abs(wd.amountCents) + rewardCents);
+    }
+    desk.assignedWithdrawalTasks = tasks.map((t) => t.id === data.taskId ? { ...t, status: "paid" as const } : t);
+    await supabase.from("tradebot_desk_states").upsert({ owner_key: ownerKey, data: desk, updated_at: new Date().toISOString() }, { onConflict: "owner_key" });
+    return { ok: true, newWithdrawalCents: wd ? Math.abs(wd.amountCents) : 0 };
+  });
+
 export const adminUpdateUserDeskFn = createServerFn({ method: "POST" })
   .validator(
     (input: {
