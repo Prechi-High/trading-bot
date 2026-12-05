@@ -7,8 +7,8 @@ import { useDesk } from "@/lib/desk/store";
 
 const NAV = [
   { to: "/home", label: "Home", icon: Home },
-  { to: "/auto-trade", label: "Trade", icon: Layers },
   { to: "/income", label: "Income", icon: ChartColumn },
+  { to: "/auto-trade", label: "Trade", icon: Layers },
   { to: "/referral", label: "Referral", icon: Users },
   { to: "/account", label: "Profile", icon: UserRound },
 ] as const;
@@ -198,10 +198,10 @@ export function Shell({ children }: { children: ReactNode }) {
             <LogOut className="size-4" />
           </button>
         </header>
-        <main className="app-main overflow-x-hidden px-4 py-5 pb-24 md:px-6 md:py-7 lg:pb-10">{children}</main>
+        <main className="app-main overflow-x-hidden px-4 py-5 pb-32 md:px-6 md:py-7 lg:pb-10">{children}</main>
       </div>
 
-      <nav className="pb-safe fixed inset-x-0 bottom-0 z-20 flex items-end justify-around border-t border-line bg-white/95 px-2 pt-2 backdrop-blur-md lg:hidden">
+      <nav className="pb-safe fixed inset-x-3 bottom-3 z-30 flex items-end justify-around rounded-3xl border border-line bg-white/95 px-2 pt-2 pb-2 shadow-[0_14px_40px_rgba(15,23,42,0.16)] backdrop-blur-xl lg:hidden">
         {NAV.map((item, i) => {
           const Icon = item.icon;
           const active = isActive(path, item.to);
