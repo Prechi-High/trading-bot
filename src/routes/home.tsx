@@ -88,10 +88,17 @@ function HomePage() {
   const checkedInToday = checkedInDate === todayKey;
   const level0 = levels.find((l) => l.id === 0) ?? levels[0];
   const level0GiftCents = level0?.bonusGiftCents ?? 1000;
+  // Featured plans come from the live level configuration. Home only shows
+  // the first three active paid levels; Auto Trade shows the complete list.
   const featuredLevels = useMemo(
-    () => levels.filter((level) => level.id > 0 && level.status !== "Inactive").sort((a, b) => a.id - b.id).slice(0, 3),
+    () =>
+      levels
+        .filter((level) => level.id > 0 && level.status !== "Inactive")
+        .sort((a, b) => a.id - b.id)
+        .slice(0, 3),
     [levels],
   );
+  const totalBalanceCents = withdrawable + trading;
 
   useEffect(() => {
     void loadLevels();
@@ -328,21 +335,23 @@ function HomePage() {
                 {active ? "Trading Active" : "Ready to Trade"}
               </span>
             </div>
-            <div className="mt-6 grid gap-3 lg:grid-cols-[1.15fr_1fr_1fr]">
-              <div className="rounded-3xl border border-white/10 bg-white/[0.07] p-4 backdrop-blur-sm sm:p-5">
+            <div className="mt-6 rounded-3xl border border-white/10 bg-white/[0.07] p-4 backdrop-blur-sm sm:p-5">
+              <div className="rounded-2xl bg-white/[0.05] p-4 sm:p-5">
                 <p className="text-xs font-semibold uppercase tracking-wide text-white/60">Total Balance</p>
-                <p className="mt-1 font-mono text-4xl font-semibold tabular-nums text-white sm:text-5xl">{money(withdrawable)}</p>
-                <p className="mt-1 text-xs text-white/55">Profits & withdrawable funds</p>
+                <p className="mt-1 font-mono text-4xl font-semibold tabular-nums text-white sm:text-5xl">{money(totalBalanceCents)}</p>
+                <p className="mt-1 text-xs text-white/55">Withdrawable + trading balance</p>
               </div>
-              <div className="rounded-3xl border border-white/10 bg-white/[0.07] p-4 backdrop-blur-sm">
-                <p className="text-xs text-white/60">Trading Balance</p>
-                <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-white">{money(trading)}</p>
-                <p className="mt-1 text-[11px] text-white/50">Available for trade activation</p>
-              </div>
-              <div className="rounded-3xl border border-white/10 bg-white/[0.07] p-4 backdrop-blur-sm">
-                <p className="text-xs text-white/60">Total Deposited</p>
-                <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-white">{money(totalDepositedCents)}</p>
-                <p className="mt-1 text-[11px] text-white/50">Your funding history</p>
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <div className="rounded-2xl border border-white/10 bg-white/[0.05] p-3.5 sm:p-4">
+                  <p className="text-xs text-white/60">Trading Balance</p>
+                  <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-white sm:text-2xl">{money(trading)}</p>
+                  <p className="mt-1 text-[11px] text-white/50">Available for trade activation</p>
+                </div>
+                <div className="rounded-2xl border border-white/10 bg-white/[0.05] p-3.5 sm:p-4">
+                  <p className="text-xs text-white/60">Total Deposited</p>
+                  <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-white sm:text-2xl">{money(totalDepositedCents)}</p>
+                  <p className="mt-1 text-[11px] text-white/50">Your funding history</p>
+                </div>
               </div>
             </div>
             <div className="mt-4 grid grid-cols-3 gap-2 sm:max-w-xl">
