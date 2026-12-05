@@ -264,8 +264,8 @@ function HomePage() {
     );
   }
 
-  function handleCheckIn() {
-    const res = checkIn();
+  async function handleCheckIn() {
+    const res = await checkIn();
     if (!res.ok) {
       toast.message(res.error);
       return;
@@ -465,8 +465,8 @@ function HomePage() {
             </div>
             <button
               type="button"
-              onClick={() => {
-                const res = claimBonusTrade();
+              onClick={async () => {
+                const res = await claimBonusTrade();
                 if (!res.ok) {
                   toast.error(res.error);
                 } else {
@@ -525,8 +525,8 @@ function HomePage() {
               <button type="button" onClick={() => setBonusOffer(null)} className="h-11 rounded-xl border border-line px-4 text-sm font-semibold">Not now</button>
               <button
                 type="button"
-                onClick={() => {
-                  const res = activate(0, bonusOffer.amountCents);
+                onClick={async () => {
+                  const res = await activate(0, bonusOffer.amountCents);
                   if (!res.ok) {
                     toast.error(res.error);
                     return;
