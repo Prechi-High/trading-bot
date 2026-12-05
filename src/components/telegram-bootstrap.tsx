@@ -46,6 +46,30 @@ export function TelegramBootstrap({ children }: Props) {
           Telegram?: { WebApp?: { initData?: string; ready?: () => void; expand?: () => void } };
         }).Telegram?.WebApp;
 
+        // If Telegram is opening an old deployment URL, do not let that
+        // obscure the real configuration problem as an auth/signature failure.
+        if (status.miniAppUrl) {
+          try {
+            const configuredOrigin = new URL(status.miniAppUrl).origin;
+            if (configuredOrigin !== window.location.origin) {
+              if (!cancelled) {
+                setMessage(
+                  "This Mini App was opened from an old deployment URL (" +
+                  window.location.origin +
+                  "). The configured Telegram Mini App is " +
+                  configuredOrigin +
+                  ". Save/verify the Telegram bot again in Admin so its menu button points to the current app."
+                );
+                setBlocked(true);
+                setReady(true);
+              }
+              return;
+            }
+          } catch {
+            // The server-side URL validation remains authoritative.
+          }
+        }
+
         // Telegram can populate WebApp data immediately, but on some clients the
         // WebView bridge finishes initializing a moment after the script loads.
         telegram?.ready?.();
