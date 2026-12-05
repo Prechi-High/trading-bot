@@ -74,7 +74,6 @@ export async function resolveTelegramOwnerKey(requestedOwnerKey: string) {
     return requestedOwnerKey.trim().toLowerCase();
   }
 
-  const databaseUrl = process.env.DATABASE_URL?.trim();
   if (databaseUrl) {
     const { Pool } = await import("pg");
     const pool = new Pool({
