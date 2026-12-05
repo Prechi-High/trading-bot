@@ -25,7 +25,7 @@ function UsersAdmin() {
 
   const filtered = useMemo(() => {
     return users.filter((user) => {
-      const hay = `${user.name} ${user.id} ${user.email}`.toLowerCase();
+      const hay = `${user.name} ${user.id} ${user.publicId || ""} ${user.email}`.toLowerCase();
       if (query && !hay.includes(query.toLowerCase())) return false;
       if (status !== "all" && user.status !== status) return false;
       if (vip !== "all" && user.vip !== vip) return false;
@@ -52,7 +52,7 @@ function UsersAdmin() {
   }
 
   function exportUsers() {
-    const body = ["name,id,email,status,vip,withdrawable,trading,task", ...filtered.map((user) => `${user.name},${user.id},${user.email},${user.status},${user.vip},${user.withdrawableCents / 100},${user.tradingCents / 100},${user.taskState}`)].join("\n");
+    const body = ["name,id,public_id,email,status,vip,withdrawable,trading,task", ...filtered.map((user) => `${user.name},${user.id},${user.publicId || ""},${user.email},${user.status},${user.vip},${user.withdrawableCents / 100},${user.tradingCents / 100},${user.taskState}`)].join("\n");
     const url = URL.createObjectURL(new Blob([body], { type: "text/csv" }));
     const link = document.createElement("a");
     link.href = url;
@@ -76,7 +76,7 @@ function UsersAdmin() {
         <Mini label="Total Trading" value={money(trading)} />
       </div>
       <div className="mt-4 grid grid-cols-2 gap-2 lg:flex lg:flex-wrap">
-        <input value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Search by name, user ID, or email" className="col-span-2 h-11 min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 text-base sm:text-sm" />
+        <input value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Search name, user ID, Telegram ID, or email" className="col-span-2 h-11 min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 text-base sm:text-sm" />
         <select value={status} onChange={(event) => { setStatus(event.target.value as typeof status); setPage(0); }} className="h-11 rounded-xl border border-line bg-surface px-3 text-base sm:text-sm">
           <option value="all">All statuses</option>
           <option>Active</option>
@@ -110,7 +110,7 @@ function UsersAdmin() {
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-semibold">{user.name}</p>
-                  <p className="break-all text-xs text-slate">{user.id} · {user.email}</p>
+                  <p className="break-all text-xs text-slate">{user.id} · {user.authProvider === "telegram" ? `Telegram ID: ${user.publicId}` : user.email}</p>
                 </div>
                 <Link to="/admin/user/$id" params={{ id: user.id }} onClick={() => setSelectedUser(user.id)} className="inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-full border border-brand px-3.5 py-1 text-sm font-semibold text-brand">View</Link>
               </div>
