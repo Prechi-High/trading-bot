@@ -197,6 +197,7 @@ function WithdrawalsAdmin() {
                       <button type="button" onClick={() => setEditingTaskId(null)} className="h-10 w-full rounded-xl border border-line text-sm font-semibold">Cancel</button>
                     ) : null}
                   </div>
+                </div>
               ) : (
                 <p className="mt-2 text-xs text-slate">Maximum of 3 tasks reached.</p>
               )}
