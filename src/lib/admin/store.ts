@@ -411,7 +411,7 @@ export const useAdmin = create<AdminState>()(
             tasks: limited,
           },
         });
-        if (!result.ok) return;
+        if (!result.ok) throw new Error(result.error || "Could not save withdrawal tasks.");
         await get().hydrateFromServer();
       },
       setWithdrawalReceipt: (id, receiptDataUrl, receiptName) => {
