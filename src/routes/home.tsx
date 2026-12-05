@@ -298,7 +298,7 @@ function HomePage() {
           <p className="text-xs font-medium text-slate sm:text-sm" suppressHydrationWarning>{greeting()}, {first}</p>
           <h1 className="page-title mt-2 font-display font-semibold">Your Trading Dashboard</h1>
         </div>
-        <span className="status-chip"><span className="live-dot" /> LIVE AI MONITOR</span>
+
       </div>
       <p className="mt-1 text-xs text-slate sm:text-sm">
         {active && activeLevelMeta
@@ -306,36 +306,38 @@ function HomePage() {
           : "No trading cycle is currently active."}
       </p>
 
-      {/* 1. THREE MAIN BALANCES ON TOP */}
-      <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
-        <BalanceCard
-          to="/withdrawal"
-          icon={Wallet}
-          label="Withdrawable Balance"
-          sublabel="Profits & withdrawable funds"
-          value={money(withdrawable)}
-          badge="Ready"
-          badgeColor="text-success"
-        />
-        <BalanceCard
-          to="/deposit"
-          icon={Layers}
-          label="Trading Balance"
-          sublabel="Available funds for activation"
-          value={money(trading)}
-          badge={trading > 0 ? "Funded" : "Empty"}
-          badgeColor={trading > 0 ? "text-success" : "text-slate"}
-        />
-        <BalanceCard
-          to="/deposit"
-          icon={ArrowDownToLine}
-          label="Total Deposited"
-          sublabel="Lifetime cumulative deposits"
-          value={money(totalDepositedCents)}
-          badge="Verified"
-          badgeColor="text-brand"
-        />
-      </div>
+      {/* 1. MAIN BALANCE CARD with trading, deposited, and quick actions */}
+      <article className="card-surface mt-5 rounded-[1.75rem] border border-line bg-surface p-5 sm:p-6">
+        <div className="flex items-start justify-between">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate">Total Balance</p>
+            <p className="mt-1 font-mono text-4xl font-semibold tabular-nums sm:text-5xl">{money(withdrawable)}</p>
+            <p className="mt-1 text-xs text-slate">Profits & withdrawable funds</p>
+          </div>
+          <span className="rounded-full bg-brand-mist px-3 py-1 text-[11px] font-bold uppercase text-brand">Ready</span>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <div className="rounded-2xl bg-brand-mist/60 p-3">
+            <p className="text-[11px] font-medium text-slate">Trading Balance</p>
+            <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums">{money(trading)}</p>
+          </div>
+          <div className="rounded-2xl bg-brand-mist/60 p-3">
+            <p className="text-[11px] font-medium text-slate">Total Deposited</p>
+            <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums">{money(totalDepositedCents)}</p>
+          </div>
+        </div>
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          <Link to="/deposit" className="btn-tactile flex flex-col items-center justify-center gap-1 rounded-2xl bg-brand py-3 text-xs font-semibold text-surface">
+            <ArrowDownToLine className="size-5" /> Deposit
+          </Link>
+          <Link to="/withdrawal" className="btn-tactile flex flex-col items-center justify-center gap-1 rounded-2xl border border-line bg-surface py-3 text-xs font-semibold">
+            <ArrowUpFromLine className="size-5 text-brand" /> Withdraw
+          </Link>
+          <Link to="/auto-trade" className="btn-tactile flex flex-col items-center justify-center gap-1 rounded-2xl border border-line bg-surface py-3 text-xs font-semibold">
+            <Layers className="size-5 text-brand" /> Trade
+          </Link>
+        </div>
+      </article>
 
       {/* 2. REAL-TIME LIVE ACTIVE TRADE VIEW (OR PAUSED / WELCOME BONUS) */}
       <div className="mt-4">
@@ -655,32 +657,7 @@ function HomePage() {
 
       {/* 4. QUICK ACTIONS, SETTLEMENT CLOCK & RECENT ACTIVITY */}
       <div className="mt-3 grid gap-3 sm:mt-4 sm:gap-4 xl:grid-cols-[1fr_1fr_0.9fr]">
-        <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-4 sm:p-5">
-          <h2 className="font-semibold">Quick Actions</h2>
-          <p className="text-xs text-slate sm:text-sm">Manage deposits, withdrawals, and plans.</p>
-          <div className="mt-3 grid grid-cols-3 gap-2 sm:mt-4">
-            <Link
-              to="/deposit"
-              className="action-tile btn-tactile flex min-h-18 flex-col items-center justify-center gap-1.5 rounded-2xl bg-brand px-1 text-xs font-semibold whitespace-nowrap text-surface shadow-xs hover:bg-brand-deep sm:h-20 sm:text-sm"
-            >
-              <ArrowDownToLine className="size-5" /> Deposit
-            </Link>
-            <Link
-              to="/withdrawal"
-              className="action-tile btn-tactile flex min-h-18 flex-col items-center justify-center gap-1.5 rounded-2xl border border-line bg-surface px-1 text-xs font-semibold whitespace-nowrap hover:border-brand/40 hover:bg-brand-mist/40 sm:h-20 sm:text-sm"
-            >
-              <ArrowUpFromLine className="size-5 text-brand" /> Withdraw
-            </Link>
-            <Link
-              to="/auto-trade"
-              className="action-tile btn-tactile flex min-h-18 flex-col items-center justify-center gap-1.5 rounded-2xl border border-line bg-surface px-1 text-xs font-semibold whitespace-nowrap hover:border-brand/40 hover:bg-brand-mist/40 sm:h-20 sm:text-sm"
-            >
-              <Layers className="size-5 text-brand" /> Auto Trade
-            </Link>
-          </div>
-        </article>
-
-        <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-4 sm:p-5">
+<article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <h2 className="font-semibold">Next Income / Reset</h2>
           <p className="text-xs text-slate sm:text-sm">
             {active ? (scheduleStatus?.usingGlobal ? "General schedule · server time" : "Level schedule · server time") : "Start a plan to begin daily settlements"}

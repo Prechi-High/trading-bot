@@ -121,10 +121,7 @@ export function Shell({ children }: { children: ReactNode }) {
               className="h-9 w-auto object-contain"
             />
           </Link>
-          <div className="status-chip hidden lg:inline-flex">
-            <span className="live-dot" /> AI ENGINE LIVE
-            <span className="font-mono text-[10px] text-slate">WAT</span>
-          </div>
+
           <div className="relative ml-auto hidden md:block">
             <label className="flex h-11 w-72 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm text-slate transition-all focus-within:border-brand focus-within:ring-3 focus-within:ring-brand/12">
               <Search className="size-4 shrink-0" />
@@ -204,22 +201,28 @@ export function Shell({ children }: { children: ReactNode }) {
         <main className="app-main overflow-x-hidden px-4 py-5 pb-24 md:px-6 md:py-7 lg:pb-10">{children}</main>
       </div>
 
-      <nav className="pb-safe fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-white/95 backdrop-blur-md lg:hidden">
-        {NAV.map((item) => {
+      <nav className="pb-safe fixed inset-x-0 bottom-0 z-20 flex items-end justify-around border-t border-line bg-white/95 px-2 pt-2 backdrop-blur-md lg:hidden">
+        {NAV.map((item, i) => {
           const Icon = item.icon;
           const active = isActive(path, item.to);
+          const isCenter = i === 2;
           return (
             <Link
               key={item.to}
               to={item.to}
               className={cn(
-                "relative flex h-14 flex-col items-center justify-center gap-1 px-0.5 text-[10px] leading-none font-medium whitespace-nowrap transition-colors",
-                active ? "font-semibold text-ink" : "text-slate hover:text-ink",
+                "flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium",
+                active ? "text-ink" : "text-slate",
               )}
             >
-              {active ? <span className="absolute top-0 h-1 w-8 rounded-full bg-brand" aria-hidden="true" /> : null}
-              <Icon className={cn("size-5 transition-transform duration-150", active && "scale-105")} strokeWidth={active ? 2.2 : 1.75} />
-              <span>{item.label}</span>
+              {isCenter ? (
+                <span className="flex size-12 -translate-y-3 items-center justify-center rounded-2xl bg-brand text-surface shadow-lg">
+                  <Icon className="size-6" strokeWidth={2.2} />
+                </span>
+              ) : (
+                <Icon className={cn("size-5", active && "text-brand")} strokeWidth={active ? 2.2 : 1.75} />
+              )}
+              <span className={isCenter ? "-mt-2" : ""}>{item.label}</span>
             </Link>
           );
         })}
