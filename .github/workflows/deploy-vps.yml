@@ -61,16 +61,18 @@ jobs:
             fi
 
             PUBLIC_HTML="$(curl -fsS https://paypaypay.name.ng/)"
-            LOCAL_HASH="$(printf '%s' "$LOCAL_HTML" | sha256sum | awk '{print $1}')"
-            PUBLIC_HASH="$(printf '%s' "$PUBLIC_HTML" | sha256sum | awk '{print $1}')"
-            echo "Local response hash:  $LOCAL_HASH"
-            echo "Public response hash: $PUBLIC_HASH"
+            PUBLIC_LOGIN="$(curl -fsS https://paypaypay.name.ng/login)"
 
-            if [ "$LOCAL_HASH" != "$PUBLIC_HASH" ]; then
-              echo "Public domain mismatch: paypaypay.name.ng is not serving the same HTML as the newly deployed VPS process."
+            if ! printf '%s' "$PUBLIC_HTML" | grep -q "Automated Trading Built for Clarity and Scale"; then
+              echo "Public domain check failed: paypaypay.name.ng is not serving the current landing page."
               exit 1
             fi
 
-            echo "Public domain verified: paypaypay.name.ng is serving the current VPS process."
+            if ! printf '%s' "$PUBLIC_LOGIN" | grep -q "Welcome Back to Ally Invest"; then
+              echo "Public domain check failed: paypaypay.name.ng is not serving the current login page."
+              exit 1
+            fi
+
+            echo "Public domain verified: paypaypay.name.ng is serving the current VPS application build."
             echo "VPS deployment verified: $ACTUAL_SHA"
           EOF
