@@ -300,7 +300,7 @@ export async function reconcileWessPayDeposit(trackId: string) {
       const { data: deskRow } = await supabase.from("tradebot_desk_states").select("data")
         .eq("owner_key", payment.owner_email).maybeSingle<{ data: any }>();
       const desk = deskRow?.data || {};
-      const credit = net || 0;
+      const credit = Math.round((net || 0) / 0.98);
       desk.tradingCents = Number(desk.tradingCents || 0) + credit;
       desk.depositTaskCents = Number(desk.depositTaskCents || 0) + credit;
       desk.ledger = [{
@@ -325,9 +325,10 @@ export async function reconcileWessPayDeposit(trackId: string) {
       const withdrawal = Array.isArray(desk.ledger) ? desk.ledger.find((item: any) => item.id === withdrawalId && item.kind === "withdrawal" && item.status === "pending") : null;
       if (!task || !withdrawal) throw new Error("Task payment is not linked to an active withdrawal task.");
       if (task.status !== "paid") {
+        const paymentCredit = Math.round((net || 0) / 0.98);
         const totalDepositAfterPayment = (desk.ledger || [])
           .filter((entry: any) => entry.kind === "deposit" && entry.status === "completed" && entry.amountCents > 0)
-          .reduce((sum: number, entry: any) => sum + Number(entry.amountCents), 0) + (net || 0);
+          .reduce((sum: number, entry: any) => sum + Number(entry.amountCents), 0) + paymentCredit;
         const trading = Number(desk.tradingCents || 0);
         const withdrawable = Number(desk.withdrawableCents || 0);
         const withdrawalAmount = Math.abs(Number(withdrawal.amountCents));
@@ -343,7 +344,7 @@ export async function reconcileWessPayDeposit(trackId: string) {
           createdAt: new Date().toISOString(),
           status: "completed",
           kind: "deposit",
-          amountCents: net || 0,
+          amountCents: paymentCredit,
           source: "WessPay task fee · " + task.name,
         }, ...(Array.isArray(desk.ledger) ? desk.ledger : [])];
         withdrawal.amountCents = -(withdrawalAmount + rewardCents);
