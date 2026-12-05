@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { deleteTradebotUserFn } from "@/lib/tradebot/admin-delete.server";
+import { deleteTradebotUserFn } from "@/lib/tradebot/admin-delete";
 import { AdminBrief, money, Pill } from "@/components/admin/bits";
 import { useAdmin, type TaskState, type UserStatus, type Vip } from "@/lib/admin/store";
 
