@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { timingSafeEqual } from "node:crypto";
 import { resolveTelegramOwnerKey } from "@/lib/telegram-session";
 import {
   createWessPayDeposit,
@@ -16,7 +17,7 @@ function adminAuthorized(password: string) {
   if (!expected || password.length !== expected.length) return false;
   const a = Buffer.from(password);
   const b = Buffer.from(expected);
-  return a.length > 0 && require("node:crypto").timingSafeEqual(a, b);
+  return a.length > 0 && timingSafeEqual(a, b);
 }
 
 export const getWessPayStatusFn = createServerFn({ method: "GET" }).handler(async () => getWessPayAdminStatus());
