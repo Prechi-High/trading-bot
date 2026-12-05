@@ -1,9 +1,63 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getCookie, setCookie } from "@tanstack/react-start/server";
 import { createHmac, createCipheriv, createDecipheriv, randomBytes, timingSafeEqual } from "node:crypto";
-import { getTelegramEncryptionKey, readTelegramSession, resolveTelegramOwnerKey, setTelegramSession } from "@/lib/telegram-session";
 import { getSupabaseAdmin } from "@/lib/supabase.server";
 import { registerAccountFn, loadDeskStateFn } from "@/lib/tradebot/storage";
+import { getTelegramEncryptionKey, readTelegramSession, setTelegramSession } from "@/lib/telegram-session";
+
+const INIT_DATA_MAX_AGE = 60 * 60 * 24;
+
+type TelegramUser = {
+  id: number | string;
+  first_name?: string;
+  last_name?: string;
+  username?: string;
+  language_code?: string;
+  photo_url?: string;
+  is_premium?: boolean;
+};
+
+type TelegramInit = {
+  user: TelegramUser;
+  authDate: number;
+  startParam?: string;
+};
+
+type PlatformConfig = {
+  web_access_enabled: boolean;
+  telegram_enabled: boolean;
+  bot_username: string | null;
+  mini_app_url: string | null;
+  menu_button_text: string;
+  bot_token_encrypted: string | null;
+};
+
+const defaultConfig = (): PlatformConfig => ({
+  web_access_enabled: true,
+  telegram_enabled: false,
+  bot_username: null,
+  mini_app_url: null,
+  menu_button_text: "Open Ally Invest",
+  bot_token_encrypted: null,
+});
+
+function encryptSecret(value: string) {
+  const key = getTelegramEncryptionKey();
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  const encrypted = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
+  return [iv, cipher.getAuthTag(), encrypted].map((item) => item.toString("base64url")).join(".");
+}
+
+function decryptSecret(value: string) {
+  const [ivRaw, tagRaw, encryptedRaw] = value.split(".");
+  if (!ivRaw || !tagRaw || !encryptedRaw) throw new Error("Invalid encrypted Telegram token.");
+  const decipher = createDecipheriv("aes-256-gcm", getTelegramEncryptionKey(), Buffer.from(ivRaw, "base64url"));
+  decipher.setAuthTag(Buffer.from(tagRaw, "base64url"));
+  return Buffer.concat([
+    decipher.update(Buffer.from(encryptedRaw, "base64url")),
+    decipher.final(),
+  ]).toString("utf8");
+}
 
 function validateTelegramInitData(raw: string, botToken: string): TelegramInit {
   const params = new URLSearchParams(raw);
@@ -25,7 +79,10 @@ function validateTelegramInitData(raw: string, botToken: string): TelegramInit {
 
   const secretKey = createHmac("sha256", "WebAppData").update(botToken).digest();
   const expectedHash = createHmac("sha256", secretKey).update(checkString).digest("hex");
-  if (receivedHash.length !== expectedHash.length || !timingSafeEqual(Buffer.from(receivedHash), Buffer.from(expectedHash))) {
+  if (
+    receivedHash.length !== expectedHash.length ||
+    !timingSafeEqual(Buffer.from(receivedHash), Buffer.from(expectedHash))
+  ) {
     throw new Error("Telegram authorization could not be verified.");
   }
 
@@ -44,6 +101,18 @@ function validateTelegramInitData(raw: string, botToken: string): TelegramInit {
   };
 }
 
+async function getPgPool() {
+  const databaseUrl = process.env.DATABASE_URL?.trim();
+  if (!databaseUrl) return null;
+  const { Pool } = await import("pg");
+  return new Pool({
+    connectionString: databaseUrl,
+    ...( /localhost|127\\.0\\.0\\.1/.test(databaseUrl) || /sslmode=disable/i.test(databaseUrl)
+      ? {}
+      : { ssl: { rejectUnauthorized: false } }),
+  });
+}
+
 async function getConfig(): Promise<PlatformConfig> {
   const supabase = getSupabaseAdmin();
   if (supabase) {
@@ -53,43 +122,17 @@ async function getConfig(): Promise<PlatformConfig> {
       .eq("id", "default")
       .maybeSingle<PlatformConfig>();
     if (error) throw new Error(error.message);
-    return data ?? {
-      web_access_enabled: true,
-      telegram_enabled: false,
-      bot_username: null,
-      mini_app_url: null,
-      menu_button_text: "Open Ally Invest",
-      bot_token_encrypted: null,
-    };
+    return data ?? defaultConfig();
   }
 
-  const databaseUrl = process.env.DATABASE_URL?.trim();
-  if (!databaseUrl) {
-    return {
-      web_access_enabled: true,
-      telegram_enabled: false,
-      bot_username: null,
-      mini_app_url: null,
-      menu_button_text: "Open Ally Invest",
-      bot_token_encrypted: null,
-    };
-  }
-
-  const { Pool } = await import("pg");
-  const pool = new Pool({ connectionString: databaseUrl, ssl: { rejectUnauthorized: false } });
+  const pool = await getPgPool();
+  if (!pool) return defaultConfig();
   try {
-    const rows = await pool.query<PlatformConfig>(
+    const result = await pool.query<PlatformConfig>(
       "select web_access_enabled, telegram_enabled, bot_username, mini_app_url, menu_button_text, bot_token_encrypted from tradebot_platform_config where id = $1 limit 1",
       ["default"],
     );
-    return rows.rows[0] ?? {
-      web_access_enabled: true,
-      telegram_enabled: false,
-      bot_username: null,
-      mini_app_url: null,
-      menu_button_text: "Open Ally Invest",
-      bot_token_encrypted: null,
-    };
+    return result.rows[0] ?? defaultConfig();
   } finally {
     await pool.end();
   }
@@ -98,24 +141,32 @@ async function getConfig(): Promise<PlatformConfig> {
 async function saveConfig(patch: Partial<PlatformConfig>) {
   const current = await getConfig();
   const next = { ...current, ...patch };
+  const now = new Date().toISOString();
   const supabase = getSupabaseAdmin();
+
   if (supabase) {
     const { error } = await supabase
       .from("tradebot_platform_config")
-      .upsert({ id: "default", ...next, updated_at: new Date().toISOString() }, { onConflict: "id" });
+      .upsert({ id: "default", ...next, updated_at: now }, { onConflict: "id" });
     if (error) throw new Error(error.message);
     return;
   }
-  const databaseUrl = process.env.DATABASE_URL?.trim();
-  if (!databaseUrl) throw new Error("Authoritative database is unavailable.");
-  const { Pool } = await import("pg");
-  const pool = new Pool({ connectionString: databaseUrl, ssl: { rejectUnauthorized: false } });
+
+  const pool = await getPgPool();
+  if (!pool) throw new Error("Authoritative database is unavailable.");
   try {
     await pool.query(
       `insert into tradebot_platform_config (id, web_access_enabled, telegram_enabled, bot_username, mini_app_url, menu_button_text, bot_token_encrypted, updated_at)
-       values ($1,$2,$3,$4,$5,$6,$7,now())
-       on conflict (id) do update set web_access_enabled=excluded.web_access_enabled, telegram_enabled=excluded.telegram_enabled, bot_username=excluded.bot_username, mini_app_url=excluded.mini_app_url, menu_button_text=excluded.menu_button_text, bot_token_encrypted=coalesce(excluded.bot_token_encrypted, tradebot_platform_config.bot_token_encrypted), updated_at=now()`,
-      ["default", next.web_access_enabled, next.telegram_enabled, next.bot_username, next.mini_app_url, next.menu_button_text, next.bot_token_encrypted],
+       values ($1,$2,$3,$4,$5,$6,$7,$8)
+       on conflict (id) do update set
+         web_access_enabled=excluded.web_access_enabled,
+         telegram_enabled=excluded.telegram_enabled,
+         bot_username=excluded.bot_username,
+         mini_app_url=excluded.mini_app_url,
+         menu_button_text=excluded.menu_button_text,
+         bot_token_encrypted=coalesce(excluded.bot_token_encrypted, tradebot_platform_config.bot_token_encrypted),
+         updated_at=excluded.updated_at`,
+      ["default", next.web_access_enabled, next.telegram_enabled, next.bot_username, next.mini_app_url, next.menu_button_text, next.bot_token_encrypted, now],
     );
   } finally {
     await pool.end();
@@ -131,53 +182,87 @@ async function upsertTelegramUser(input: TelegramInit) {
   const now = new Date().toISOString();
 
   const supabase = getSupabaseAdmin();
+  let email: string | null = null;
+  let deskJson = "";
+
   if (supabase) {
     const { data: mapped } = await supabase
       .from("tradebot_telegram_users")
       .select("account_email")
       .eq("telegram_user_id", id)
       .maybeSingle<{ account_email: string }>();
-
-    let email = mapped?.account_email;
-    let deskJson = "";
-    if (!email) {
-      const password = randomBytes(32).toString("base64url") + "Aa1!";
-      const result = await registerAccountFn({
-        data: { first, last, email: syntheticEmail, password, referralCode: input.startParam },
-      });
-      if (!result.ok) {
-        if (!/already exists/i.test(result.error)) throw new Error(result.error);
-        const existing = await loadDeskStateFn({ data: { ownerKey: syntheticEmail } });
-        email = syntheticEmail;
-        deskJson = existing.json || "";
-      } else {
-        email = result.account.email;
-        deskJson = result.deskJson;
-      }
-    } else {
-      const existing = await loadDeskStateFn({ data: { ownerKey: email } });
-      deskJson = existing.json || "";
+    email = mapped?.account_email ?? null;
+  } else {
+    const pool = await getPgPool();
+    if (!pool) throw new Error("Authoritative database is unavailable.");
+    try {
+      const mapped = await pool.query<{ account_email: string }>(
+        "select account_email from tradebot_telegram_users where telegram_user_id = $1 limit 1",
+        [id],
+      );
+      email = mapped.rows[0]?.account_email ?? null;
+    } finally {
+      await pool.end();
     }
-
-    const { error } = await supabase.from("tradebot_telegram_users").upsert({
-      telegram_user_id: id,
-      account_email: email,
-      username: input.user.username || null,
-      first_name: first,
-      last_name: last,
-      photo_url: input.user.photo_url || null,
-      language_code: input.user.language_code || null,
-      is_premium: Boolean(input.user.is_premium),
-      allows_write_to_pm: false,
-      updated_at: now,
-      last_auth_at: new Date(input.authDate * 1000).toISOString(),
-    }, { onConflict: "telegram_user_id" });
-    if (error) throw new Error(error.message);
-
-    return { email, deskJson, publicId: id, username: input.user.username || null, name };
   }
 
-  throw new Error("Telegram integration requires the authoritative Supabase database.");
+  if (!email) {
+    const password = randomBytes(32).toString("base64url") + "Aa1!";
+    const result = await registerAccountFn({
+      data: { first, last, email: syntheticEmail, password, referralCode: input.startParam },
+    });
+    if (!result.ok) {
+      if (!/already exists/i.test(result.error)) throw new Error(result.error);
+      email = syntheticEmail;
+      const existing = await loadDeskStateFn({ data: { ownerKey: syntheticEmail } });
+      deskJson = existing.json || "";
+    } else {
+      email = result.account.email;
+      deskJson = result.deskJson;
+    }
+  } else {
+    const existing = await loadDeskStateFn({ data: { ownerKey: email } });
+    deskJson = existing.json || "";
+  }
+
+  const row = {
+    telegram_user_id: id,
+    account_email: email,
+    username: input.user.username || null,
+    first_name: first,
+    last_name: last,
+    photo_url: input.user.photo_url || null,
+    language_code: input.user.language_code || null,
+    is_premium: Boolean(input.user.is_premium),
+    allows_write_to_pm: false,
+    updated_at: now,
+    last_auth_at: new Date(input.authDate * 1000).toISOString(),
+  };
+
+  if (supabase) {
+    const { error } = await supabase.from("tradebot_telegram_users").upsert(row, { onConflict: "telegram_user_id" });
+    if (error) throw new Error(error.message);
+  } else {
+    const pool = await getPgPool();
+    if (!pool) throw new Error("Authoritative database is unavailable.");
+    try {
+      await pool.query(
+        `insert into tradebot_telegram_users
+          (telegram_user_id, account_email, username, first_name, last_name, photo_url, language_code, is_premium, allows_write_to_pm, updated_at, last_auth_at)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+         on conflict (telegram_user_id) do update set
+           account_email=excluded.account_email, username=excluded.username, first_name=excluded.first_name,
+           last_name=excluded.last_name, photo_url=excluded.photo_url, language_code=excluded.language_code,
+           is_premium=excluded.is_premium, allows_write_to_pm=excluded.allows_write_to_pm,
+           updated_at=excluded.updated_at, last_auth_at=excluded.last_auth_at`,
+        [row.telegram_user_id,row.account_email,row.username,row.first_name,row.last_name,row.photo_url,row.language_code,row.is_premium,row.allows_write_to_pm,row.updated_at,row.last_auth_at],
+      );
+    } finally {
+      await pool.end();
+    }
+  }
+
+  return { email, deskJson, publicId: id, username: input.user.username || null, name };
 }
 
 export const getTelegramPlatformStatusFn = createServerFn({ method: "GET" })
@@ -225,6 +310,7 @@ export const activateTelegramMiniAppFn = createServerFn({ method: "POST" })
     if (!config.bot_token_encrypted || !config.bot_username) {
       return { ok: false as const, error: "Save a valid Telegram bot token first." };
     }
+
     const url = data.miniAppUrl.trim();
     if (!/^https:\/\//i.test(url)) {
       return { ok: false as const, error: "Telegram Mini Apps require an HTTPS URL." };
@@ -266,10 +352,9 @@ export const bootstrapTelegramFn = createServerFn({ method: "POST" })
       return { ok: false as const, error: "Telegram initialization data is missing." };
     }
 
-    const token = decryptSecret(config.bot_token_encrypted);
     let init: TelegramInit;
     try {
-      init = validateTelegramInitData(data.initData, token);
+      init = validateTelegramInitData(data.initData, decryptSecret(config.bot_token_encrypted));
     } catch (error) {
       return { ok: false as const, error: error instanceof Error ? error.message : "Telegram authorization failed." };
     }
@@ -286,4 +371,3 @@ export const bootstrapTelegramFn = createServerFn({ method: "POST" })
       deskJson: account.deskJson,
     };
   });
-
