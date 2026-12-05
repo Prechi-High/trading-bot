@@ -271,8 +271,7 @@ function ReferralPage() {
                     {formatReferralRewardLabel(nextMilestone.rewardType, nextMilestone.value)}
                   </p>
                   <p className="text-[11px] text-slate tabular-nums">
-                    {activeCount} of {nextMilestone.count} active referral
-                    {nextMilestone.count === 1 ? "" : "s"}
+                    {(milestoneProgress.get(nextMilestone.id) ?? 0)} of {nextMilestone.count} this milestone
                   </p>
                 </div>
               </div>
