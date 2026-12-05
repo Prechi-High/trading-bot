@@ -272,7 +272,11 @@ function WithdrawalPage() {
             </div>
             <span className="rounded-full bg-brand px-3 py-1 text-xs font-semibold text-surface">Pending</span>
           </div>
-          <p className="mt-2 text-sm text-slate">This withdrawal is under review. Complete any tasks below to continue.</p>
+          <p className="mt-2 text-sm text-slate">
+            {pendingAssigned.length > 0
+              ? "This withdrawal is under admin review. Complete the task below to continue."
+              : "This withdrawal is under admin review."}
+          </p>
           {pendingAssigned.length > 0 ? (
             <div className="mt-4 space-y-3">
               <p className="text-sm font-semibold">Tasks required for this withdrawal</p>

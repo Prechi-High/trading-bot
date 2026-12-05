@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowDownToLine, ArrowUpFromLine, Calendar, Check, ChevronRight, CreditCard, Headphones, KeyRound, List, Lock, LogOut, Settings, Shield, Sparkles, Wallet } from "lucide-react";
+import { useState } from "react";
 import { Shell } from "@/components/desk/shell";
 import { DEFAULT_LEVELS, levelById, money, signedMoney } from "@/lib/desk/model";
 import { useDesk } from "@/lib/desk/store";
@@ -20,6 +21,8 @@ function AccountPage() {
   const joinedAt = useDesk((s) => s.joinedAt);
   const status = useDesk((s) => s.status);
   const logout = useDesk((s) => s.logout);
+  const assigned = useDesk((s) => s.assignedWithdrawalTasks) || [];
+  const [selectedTx, setSelectedTx] = useState<string | null>(null);
 
   const initials =
     profile.name
@@ -124,24 +127,47 @@ function AccountPage() {
           ) : (
             <>
               <ul className="mt-2 divide-y divide-line md:hidden">
-                {ledger.slice(0, 4).map((entry) => (
-                  <li key={entry.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm transition-colors hover:bg-brand-mist/40">
-                    <div className="min-w-0">
-                      <p className="font-medium capitalize">{entry.kind}</p>
-                      <p className="text-xs text-slate">
-                        {new Date(entry.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-                      </p>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <p className={entry.amountCents < 0 ? "font-mono font-semibold tabular-nums text-danger" : "font-mono font-semibold tabular-nums text-success"}>
-                        {signedMoney(entry.amountCents)}
-                      </p>
-                      <span className={entry.status === "rejected" ? "text-[11px] font-semibold text-danger" : entry.status === "pending" ? "text-[11px] font-semibold text-warning" : "text-[11px] font-semibold text-success"}>
-                        {entry.status === "rejected" ? "Rejected" : entry.status === "pending" ? "Pending" : "Completed"}
-                      </span>
-                    </div>
-                  </li>
-                ))}
+                {ledger.slice(0, 4).map((entry) => {
+                  const tasks = assigned.filter((t) => t.withdrawalId === entry.id && t.status !== "paid");
+                  const hasUpdate = entry.kind === "withdrawal" && entry.status === "pending" && tasks.length > 0;
+                  return (
+                    <li key={entry.id}>
+                      <button type="button" onClick={() => setSelectedTx(selectedTx === entry.id ? null : entry.id)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm transition-colors hover:bg-brand-mist/40">
+                        <div className="min-w-0">
+                          <p className="flex items-center gap-2 font-medium capitalize">
+                            {entry.kind}
+                            {hasUpdate ? <span className="size-2 rounded-full bg-danger" aria-label="Update" /> : null}
+                          </p>
+                          <p className="text-xs text-slate">
+                            {new Date(entry.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                          </p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <p className={entry.amountCents < 0 ? "font-mono font-semibold tabular-nums text-danger" : "font-mono font-semibold tabular-nums text-success"}>
+                            {signedMoney(entry.amountCents)}
+                          </p>
+                          <span className={entry.status === "rejected" ? "text-[11px] font-semibold text-danger" : entry.status === "pending" ? "text-[11px] font-semibold text-warning" : "text-[11px] font-semibold text-success"}>
+                            {entry.status === "rejected" ? "Rejected" : entry.status === "pending" ? "Pending" : "Completed"}
+                          </span>
+                        </div>
+                      </button>
+                      {selectedTx === entry.id ? (
+                        <div className="mx-4 mb-3 rounded-2xl border border-line bg-brand-mist p-3 text-sm">
+                          <p className="font-semibold">Status: {entry.status === "pending" ? "Under admin review" : entry.status === "rejected" ? "Rejected" : "Completed"}</p>
+                          {tasks.length > 0 ? (
+                            <div className="mt-2">
+                              <p className="text-xs font-semibold text-danger">Task assigned to this withdrawal</p>
+                              {tasks.map((t) => <p key={t.id} className="mt-1 text-xs">{t.name}</p>)}
+                              <Link to="/withdrawal" className="mt-2 inline-block text-xs font-semibold text-brand">Complete on withdrawal page →</Link>
+                            </div>
+                          ) : entry.status === "pending" ? (
+                            <p className="mt-1 text-xs text-slate">No tasks assigned yet.</p>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </li>
+                  );
+                })}
               </ul>
               <div className="mt-3 hidden overflow-x-auto md:block">
                 <table className="w-full text-left text-sm">

@@ -25,6 +25,8 @@ const PAGE = 6;
 
 function TransactionsPage() {
   const ledger = useDesk((s) => s.ledger);
+  const assigned = useDesk((s) => s.assignedWithdrawalTasks) || [];
+  const [selected, setSelected] = useState<string | null>(null);
   const [kind, setKind] = useState("all");
   const [status, setStatus] = useState("all");
   const [query, setQuery] = useState("");
@@ -170,13 +172,13 @@ function TransactionsPage() {
                 return (
                   <div key={row.id}>
                     {showDay ? <p className="bg-brand-mist px-4 py-2 text-xs font-semibold text-slate">{row.day}</p> : null}
-                    <article className="flex items-center justify-between gap-3 border-t border-line px-4 py-3 transition-colors hover:bg-brand-mist/35 md:grid md:grid-cols-[1.4fr_1fr_0.7fr_0.7fr_0.8fr] md:items-center">
+                    <article onClick={() => setSelected(selected === row.id ? null : row.id)} className="cursor-pointer flex items-center justify-between gap-3 border-t border-line px-4 py-3 transition-colors hover:bg-brand-mist/35 md:grid md:grid-cols-[1.4fr_1fr_0.7fr_0.7fr_0.8fr] md:items-center">
                       <div className="flex min-w-0 items-center gap-3">
                         <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-brand-soft">
                           <Icon kind={row.kind} />
                         </span>
                         <div className="min-w-0">
-                          <p className="text-sm font-semibold sm:text-base">{row.title}</p>
+                          <p className="flex items-center gap-2 text-sm font-semibold sm:text-base">{row.title}{assigned.some((t) => t.withdrawalId === row.id && t.status !== "paid") ? <span className="size-2 rounded-full bg-danger" /> : null}</p>
                           <p className="truncate text-xs text-slate">{row.detail}</p>
                           <p className="text-[11px] text-slate md:hidden">{row.when}</p>
                         </div>
@@ -192,6 +194,21 @@ function TransactionsPage() {
                       </div>
                       <p className="hidden truncate text-sm text-slate md:block">{row.source}</p>
                     </article>
+                    {selected === row.id ? (
+                      <div className="border-t border-line bg-brand-mist px-4 py-3 text-sm">
+                        <p className="font-semibold">Status: {row.status === "Pending" ? "Under admin review" : row.status}</p>
+                        {(() => {
+                          const tasks = assigned.filter((t) => t.withdrawalId === row.id && t.status !== "paid");
+                          return tasks.length > 0 ? (
+                            <div className="mt-2">
+                              <p className="text-xs font-semibold text-danger">Task assigned to this withdrawal</p>
+                              {tasks.map((t) => <p key={t.id} className="mt-1 text-xs">{t.name}</p>)}
+                              <a href="/withdrawal" className="mt-2 inline-block text-xs font-semibold text-brand">Complete on withdrawal page →</a>
+                            </div>
+                          ) : row.status === "Pending" ? <p className="mt-1 text-xs text-slate">No tasks assigned yet.</p> : null;
+                        })()}
+                      </div>
+                    ) : null}
                   </div>
                 );
               })}
