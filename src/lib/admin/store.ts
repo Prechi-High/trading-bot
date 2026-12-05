@@ -44,6 +44,15 @@ export type AdminTask = {
   value: number;
   status: "active" | "inactive";
   updatedAt: string;
+  // Full config matching the withdrawal-page task form
+  amountType?: "fixed" | "percentage";
+  fixedCents?: number;
+  percent?: number;
+  percentBasis?: "total_deposit" | "withdrawal_amount" | "current_balance" | "total_trading";
+  rewardMode?: "multiplier" | "fixed";
+  rewardMultiplier?: number;
+  rewardBasis?: "total_deposit" | "withdrawal_amount" | "current_balance" | "total_trading";
+  rewardFixedCents?: number;
 };
 
 export type Assignment = {

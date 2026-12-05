@@ -102,12 +102,73 @@ function TasksAdmin() {
                 </div>
                 <div className="mt-3 space-y-3">
                   <Field label="Task name"><input className={inputClass} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></Field>
-                  <Field label="Description"><textarea className="min-h-24 w-full rounded-xl border border-line p-3 text-base outline-none sm:text-sm" value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} /></Field>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button type="button" onClick={() => setDraft({ ...draft, rewardType: "fixed" })} className={cn("min-h-11 rounded-xl border p-3 text-left text-sm", draft.rewardType === "fixed" ? "border-brand text-brand" : "border-line")}>Fixed amount</button>
-                    <button type="button" onClick={() => setDraft({ ...draft, rewardType: "percentage" })} className={cn("min-h-11 rounded-xl border p-3 text-left text-sm", draft.rewardType === "percentage" ? "border-brand text-brand" : "border-line")}>Percentage</button>
-                  </div>
-                  <Field label={draft.rewardType === "fixed" ? "Amount (USD)" : "Percentage"}><input className={inputClass} inputMode="decimal" value={String(draft.value)} onChange={(event) => setDraft({ ...draft, value: Number(event.target.value) || 0 })} /></Field>
+                  <Field label="Description"><textarea className="min-h-20 w-full rounded-xl border border-line p-3 text-base outline-none sm:text-sm" value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} /></Field>
+                  <label className="block text-sm">
+                    Amount type
+                    <select className={inputClass + " mt-1"} value={draft.amountType || (draft.rewardType === "percentage" ? "percentage" : "fixed")} onChange={(e) => setDraft({ ...draft, amountType: e.target.value as any, rewardType: e.target.value as any })}>
+                      <option value="percentage">Percentage</option>
+                      <option value="fixed">Fixed amount</option>
+                    </select>
+                  </label>
+                  {(draft.amountType || draft.rewardType) === "percentage" ? (
+                    <>
+                      <div>
+                        <p className="text-sm">Percent</p>
+                        <div className="mt-1 flex flex-wrap gap-2">
+                          {[10, 20, 30, 50].map((n) => (
+                            <button key={n} type="button" onClick={() => setDraft({ ...draft, percent: n, value: n })} className={"h-9 rounded-full border px-3 text-sm font-semibold " + (draft.percent === n ? "border-brand bg-brand text-surface" : "border-line")}>{n}%</button>
+                          ))}
+                        </div>
+                        <input className={inputClass + " mt-2"} inputMode="numeric" placeholder="Custom percent" value={draft.percent ?? draft.value ?? 0} onChange={(e) => setDraft({ ...draft, percent: Math.max(0, Number(e.target.value) || 0), value: Math.max(0, Number(e.target.value) || 0) })} />
+                      </div>
+                      <label className="block text-sm">
+                        Percentage of
+                        <select className={inputClass + " mt-1"} value={draft.percentBasis || "withdrawal_amount"} onChange={(e) => setDraft({ ...draft, percentBasis: e.target.value as any })}>
+                          <option value="withdrawal_amount">% of withdrawal amount</option>
+                          <option value="total_deposit">% of total deposit</option>
+                          <option value="current_balance">% of withdrawable balance</option>
+                          <option value="total_trading">% of total trading amount</option>
+                        </select>
+                      </label>
+                    </>
+                  ) : (
+                    <Field label="Fixed amount (USD)">
+                      <input className={inputClass} inputMode="decimal" value={((draft.fixedCents ?? Math.round((draft.value || 0) * 100)) / 100).toFixed(2)} onChange={(e) => setDraft({ ...draft, fixedCents: Math.round(Number(e.target.value || 0) * 100), value: Number(e.target.value) || 0 })} />
+                    </Field>
+                  )}
+                  <label className="block text-sm">
+                    Reward type
+                    <select className={inputClass + " mt-1"} value={draft.rewardMode || "multiplier"} onChange={(e) => setDraft({ ...draft, rewardMode: e.target.value as any })}>
+                      <option value="multiplier">Multiplier (e.g. 4×)</option>
+                      <option value="fixed">Fixed reward amount</option>
+                    </select>
+                  </label>
+                  {(draft.rewardMode || "multiplier") === "fixed" ? (
+                    <Field label="Fixed reward (USD)">
+                      <input className={inputClass} inputMode="decimal" value={((draft.rewardFixedCents || 0) / 100).toFixed(2)} onChange={(e) => setDraft({ ...draft, rewardFixedCents: Math.round(Number(e.target.value || 0) * 100) })} />
+                    </Field>
+                  ) : (
+                    <>
+                      <div>
+                        <p className="text-sm">Reward multiplier (default 4×)</p>
+                        <div className="mt-1 flex flex-wrap gap-2">
+                          {[2, 3, 4, 5, 6].map((n) => (
+                            <button key={n} type="button" onClick={() => setDraft({ ...draft, rewardMultiplier: n })} className={"h-9 rounded-full border px-3 text-sm font-semibold " + (draft.rewardMultiplier === n ? "border-brand bg-brand text-surface" : "border-line")}>{n}×</button>
+                          ))}
+                        </div>
+                        <input className={inputClass + " mt-2"} inputMode="numeric" value={draft.rewardMultiplier ?? 4} onChange={(e) => setDraft({ ...draft, rewardMultiplier: Math.max(1, Number(e.target.value) || 4) })} />
+                      </div>
+                      <label className="block text-sm">
+                        Multiplier based on
+                        <select className={inputClass + " mt-1"} value={draft.rewardBasis || "withdrawal_amount"} onChange={(e) => setDraft({ ...draft, rewardBasis: e.target.value as any })}>
+                          <option value="withdrawal_amount">Amount they are about to withdraw</option>
+                          <option value="total_deposit">Total deposit</option>
+                          <option value="current_balance">Current withdrawable balance</option>
+                          <option value="total_trading">Total trading amount</option>
+                        </select>
+                      </label>
+                    </>
+                  )}
                   <Field label="Status">
                     <select className={inputClass} value={draft.status} onChange={(event) => setDraft({ ...draft, status: event.target.value as AdminTask["status"] })}>
                       <option value="active">Active</option>

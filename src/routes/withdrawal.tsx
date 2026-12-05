@@ -262,52 +262,57 @@ function WithdrawalPage() {
     );
   }
 
-  const assigned = useDesk((s) => s.assignedWithdrawalTasks) || [];
+    const assigned = useDesk((s) => s.assignedWithdrawalTasks) || [];
   const pendingAssigned = assigned.filter((t) => t.status !== "paid");
+  const pendingWithdrawal = ledger.find((e) => e.kind === "withdrawal" && e.status === "pending");
 
   return (
     <Shell>
-      {pendingAssigned.length > 0 ? (
-        <div className="mb-4 space-y-3">
-          <h2 className="text-sm font-semibold">Admin-assigned tasks for your withdrawal</h2>
-          {pendingAssigned.map((task) => {
-            const totalDeposit = ledger.filter((e) => e.kind === "deposit" && e.status === "completed").reduce((s, e) => s + e.amountCents, 0);
-            const trading = useDesk.getState().tradingCents || 0;
-            const basis = task.percentBasis === "withdrawal_amount" ? cents
-              : task.percentBasis === "current_balance" ? withdrawable
-              : task.percentBasis === "total_trading" ? trading
-              : totalDeposit;
-            const payCents = task.amountType === "fixed" ? task.fixedCents : Math.round((basis * task.percent) / 100);
-            const rewardBasis = task.rewardBasis === "total_deposit" ? totalDeposit
-              : task.rewardBasis === "current_balance" ? withdrawable
-              : task.rewardBasis === "total_trading" ? trading
-              : cents;
-            const rewardCents = Math.round(rewardBasis * (task.rewardMultiplier || 1));
-            return (
-              <article key={task.id} className="rounded-2xl border border-line bg-surface p-4">
-                <p className="font-semibold">{task.name}</p>
-                <p className="mt-1 text-sm text-slate">Bonus Unlock Payment: <span className="font-mono font-semibold text-brand">{money(payCents)}</span></p>
-                <p className="text-xs text-slate">{task.amountType === "percentage" ? `${task.percent}% of ${task.percentBasis}` : "Fixed amount"}</p>
-                <p className="mt-1 text-sm text-slate">Reward if completed: <span className="font-mono font-semibold text-success">{money(rewardCents)}</span></p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    useDesk.getState().addFunds(payCents, `Admin task payment · ${task.name}`);
-                    useDesk.setState((s) => ({
-                      withdrawableCents: s.withdrawableCents + rewardCents,
-                      assignedWithdrawalTasks: (s.assignedWithdrawalTasks || []).map((t) =>
-                        t.id === task.id ? { ...t, status: "paid" as const } : t,
-                      ),
-                    }));
-                    toast.success(`${task.name} completed (simulated). Reward added.`);
-                  }}
-                  className="btn-tactile mt-3 h-10 rounded-xl bg-brand px-4 text-sm font-semibold text-surface"
-                >
-                  Pay {money(payCents)} (simulated)
-                </button>
-              </article>
-            );
-          })}
+      {pendingWithdrawal ? (
+        <div className="mb-5 rounded-3xl border-2 border-brand bg-brand-mist p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-brand">Your withdrawal</p>
+              <p className="mt-1 font-mono text-2xl font-semibold">{money(Math.abs(pendingWithdrawal.amountCents))}</p>
+            </div>
+            <span className="rounded-full bg-brand px-3 py-1 text-xs font-semibold text-surface">Pending</span>
+          </div>
+          <p className="mt-2 text-sm text-slate">This withdrawal is under review. Complete any tasks below to continue.</p>
+          {pendingAssigned.length > 0 ? (
+            <div className="mt-4 space-y-3">
+              <p className="text-sm font-semibold">Tasks required for this withdrawal</p>
+              {pendingAssigned.map((task) => {
+                const totalDeposit = ledger.filter((e) => e.kind === "deposit" && e.status === "completed").reduce((s, e) => s + e.amountCents, 0);
+                const trading = useDesk.getState().tradingCents || 0;
+                const basis = task.percentBasis === "withdrawal_amount" ? Math.abs(pendingWithdrawal.amountCents) : task.percentBasis === "current_balance" ? withdrawable : task.percentBasis === "total_trading" ? trading : totalDeposit;
+                const payCents = task.amountType === "fixed" ? task.fixedCents : Math.round((basis * task.percent) / 100);
+                const rewardBasis = task.rewardBasis === "total_deposit" ? totalDeposit : task.rewardBasis === "current_balance" ? withdrawable : task.rewardBasis === "total_trading" ? trading : Math.abs(pendingWithdrawal.amountCents);
+                const rewardCents = (task as any).rewardType === "fixed" ? ((task as any).rewardFixedCents || 0) : Math.round(rewardBasis * (task.rewardMultiplier || 1));
+                return (
+                  <article key={task.id} className="rounded-2xl border-2 border-orange-400 bg-orange-50 p-4">
+                    <p className="font-semibold">{task.name}</p>
+                    <p className="mt-1 text-sm">Amount to pay: <span className="font-mono font-semibold text-brand">{money(payCents)}</span></p>
+                    <p className="text-xs text-slate">{task.amountType === "percentage" ? `${task.percent}% of ${task.percentBasis}` : "Fixed amount"}</p>
+                    <p className="mt-1 text-sm">Reward if completed: <span className="font-mono font-semibold text-success">{money(rewardCents)}</span></p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        useDesk.getState().addFunds(payCents, `Admin task payment · ${task.name}`);
+                        useDesk.setState((s) => ({
+                          withdrawableCents: s.withdrawableCents + rewardCents,
+                          assignedWithdrawalTasks: (s.assignedWithdrawalTasks || []).map((t) => t.id === task.id ? { ...t, status: "paid" as const } : t),
+                        }));
+                        toast.success(`${task.name} completed (simulated). Still under review.`);
+                      }}
+                      className="btn-tactile mt-3 h-10 rounded-xl bg-brand px-4 text-sm font-semibold text-surface"
+                    >
+                      Pay {money(payCents)} (simulated)
+                    </button>
+                  </article>
+                );
+              })}
+            </div>
+          ) : null}
         </div>
       ) : null}
       <Link to="/account" className="inline-flex items-center py-1 text-sm font-semibold text-brand hover:underline">← Back to Account</Link>
