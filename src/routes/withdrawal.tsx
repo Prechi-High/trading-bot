@@ -251,19 +251,15 @@ function WithdrawalPage() {
             </dl>
           </article>
         </div>
-        <ol className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
-          {["Requested", "Pending review", "Admin decision"].map((item) => (
-            <li key={item} className="card-surface rounded-2xl border border-line bg-surface p-3 text-center text-xs font-semibold sm:p-4 sm:text-left sm:text-sm">{item}</li>
-          ))}
-        </ol>
-        <AssignedTasksPanel cents={cents} withdrawable={withdrawable} ledger={ledger} />
+        <ProcessStepper current={1} />
+        <AssignedTasksPanel cents={cents} withdrawable={withdrawable} ledger={ledger} withdrawalId={ledger.find((e) => e.kind === "withdrawal" && e.status === "pending")?.id} />
         <ReceiptPanel />
       </Shell>
     );
   }
 
-  const pendingAssigned = assigned.filter((t) => t.status !== "paid");
   const pendingWithdrawal = ledger.find((e) => e.kind === "withdrawal" && e.status === "pending");
+  const pendingAssigned = assigned.filter((t) => t.status !== "paid" && (!pendingWithdrawal || !t.withdrawalId || t.withdrawalId === pendingWithdrawal.id));
 
   return (
     <Shell>
@@ -289,6 +285,7 @@ function WithdrawalPage() {
                 const rewardCents = (task as any).rewardType === "fixed" ? ((task as any).rewardFixedCents || 0) : Math.round(rewardBasis * (task.rewardMultiplier || 1));
                 return (
                   <article key={task.id} className="rounded-2xl border-2 border-orange-400 bg-orange-50 p-4">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-orange-600">For withdrawal {task.withdrawalId || pendingWithdrawal.id}</p>
                     <p className="font-semibold">{task.name}</p>
                     <p className="mt-1 text-sm">Amount to pay: <span className="font-mono font-semibold text-brand">{money(payCents)}</span></p>
                     <p className="text-xs text-slate">{task.amountType === "percentage" ? `${task.percent}% of ${task.percentBasis}` : "Fixed amount"}</p>
@@ -433,9 +430,34 @@ function WithdrawalPage() {
 }
 
 
-function AssignedTasksPanel({ cents, withdrawable, ledger }: { cents: number; withdrawable: number; ledger: { kind: string; status?: string; amountCents: number }[] }) {
+function ProcessStepper({ current }: { current: number }) {
+  const steps = ["Requested", "Pending review", "Admin decision"];
+  return (
+    <div className="mt-4 flex items-center">
+      {steps.map((label, i) => {
+        const done = i < current;
+        const active = i === current;
+        return (
+          <div key={label} className="flex flex-1 items-center">
+            <div className="flex flex-col items-center gap-1.5">
+              <div className={"flex size-8 items-center justify-center rounded-full text-xs font-bold " + (active ? "bg-brand text-surface ring-4 ring-brand/20" : done ? "bg-success text-surface" : "border-2 border-line bg-surface text-slate")}>
+                {done ? "✓" : i + 1}
+              </div>
+              <span className={"text-center text-[11px] font-semibold leading-tight " + (active ? "text-brand" : done ? "text-success" : "text-slate")}>{label}</span>
+            </div>
+            {i < steps.length - 1 ? (
+              <div className="mx-1 h-0 flex-1 border-t-2 border-dotted " style={{ borderColor: i < current ? "var(--color-success, #16a34a)" : "var(--color-line, #e2e8f0)", marginBottom: "1.1rem" }} />
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function AssignedTasksPanel({ cents, withdrawable, ledger, withdrawalId }: { cents: number; withdrawable: number; ledger: { kind: string; status?: string; amountCents: number }[]; withdrawalId?: string }) {
   const assigned = useDesk((s) => s.assignedWithdrawalTasks) || [];
-  const pending = assigned.filter((t) => t.status !== "paid");
+  const pending = assigned.filter((t) => t.status !== "paid" && (!withdrawalId || !t.withdrawalId || t.withdrawalId === withdrawalId));
   if (pending.length === 0) return null;
   return (
     <div className="mt-5 space-y-3">

@@ -41,6 +41,7 @@ type StoredDeskData = {
   withdrawalReceipts?: Record<string, { dataUrl: string; name: string }>;
   assignedWithdrawalTasks?: Array<{
     id: string;
+    withdrawalId?: string;
     name: string;
     amountType: "fixed" | "percentage";
     fixedCents: number;
@@ -2321,7 +2322,11 @@ function applyAdminDeskMutation(
       return { ...entry, status: targetStatus };
     });
   } else if (data.action === "setCustomWithdrawalTasks") {
-    desk.assignedWithdrawalTasks = Array.isArray(data.tasks) ? data.tasks.slice(0, 3) : [];
+    const incoming = Array.isArray(data.tasks) ? data.tasks.slice(0, 3) : [];
+    const wid = (incoming[0] as { withdrawalId?: string } | undefined)?.withdrawalId;
+    const existing = Array.isArray(desk.assignedWithdrawalTasks) ? desk.assignedWithdrawalTasks : [];
+    const kept = wid ? existing.filter((t) => (t as { withdrawalId?: string }).withdrawalId !== wid) : existing;
+    desk.assignedWithdrawalTasks = [...kept, ...incoming];
   } else if (data.action === "setWithdrawalReceipt" && data.ledgerId && data.receiptDataUrl) {
     desk.withdrawalReceipts = {
       ...(desk.withdrawalReceipts || {}),

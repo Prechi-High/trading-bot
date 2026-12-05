@@ -63,6 +63,7 @@ export type Assignment = {
 
 export type CustomWithdrawalTask = {
   id: string;
+  withdrawalId?: string;
   name: string;
   amountType: "fixed" | "percentage";
   fixedCents: number;
@@ -400,7 +401,7 @@ export const useAdmin = create<AdminState>()(
       setWithdrawalTasks: (id, tasks) => {
         const row = get().withdrawals.find((item) => item.id === id);
         if (!row) return;
-        const limited = tasks.slice(0, 3);
+        const limited = tasks.slice(0, 3).map((t) => ({ ...t, withdrawalId: id }));
         set({
           withdrawals: get().withdrawals.map((item) =>
             item.id === id ? { ...item, customTasks: limited } : item,

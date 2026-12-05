@@ -53,6 +53,7 @@ export type DeskData = {
   withdrawalReceipts?: Record<string, { dataUrl: string; name: string }>;
   assignedWithdrawalTasks?: Array<{
     id: string;
+    withdrawalId?: string;
     name: string;
     amountType: "fixed" | "percentage";
     fixedCents: number;
