@@ -313,6 +313,28 @@ export const saveTelegramPlatformConfigFn = createServerFn({ method: "POST" })
       patch.bot_token_encrypted = encryptSecret(token);
     }
 
+    // Keep Telegram's actual menu button synchronized with the URL saved in Admin.
+    // This prevents a previously configured menu button from opening an old deployment.
+    if (patch.bot_token_encrypted && patch.bot_username && patch.mini_app_url) {
+      const token = decryptSecret(patch.bot_token_encrypted);
+      const response = await fetch(`https://api.telegram.org/bot${token}/setChatMenuButton`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          menu_button: {
+            type: "web_app",
+            text: patch.menu_button_text,
+            web_app: { url: patch.mini_app_url },
+          },
+        }),
+      });
+      const body = await response.json() as { ok?: boolean; description?: string };
+      if (!response.ok || !body.ok) {
+        return { ok: false as const, error: body.description || "Telegram bot was verified, but its menu button could not be updated." };
+      }
+      patch.telegram_enabled = true;
+    }
+
     await saveConfig(patch);
     return { ok: true as const, botUsername: patch.bot_username ?? null };
   });
