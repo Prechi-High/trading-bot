@@ -63,6 +63,7 @@ export function readTelegramSession() {
 }
 
 export async function resolveTelegramOwnerKey(requestedOwnerKey: string) {
+  const databaseUrl = process.env.DATABASE_URL?.trim() || "";
   const telegramSession = readTelegramSession();
   if (telegramSession?.email) return telegramSession.email.trim().toLowerCase();
 
