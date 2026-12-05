@@ -301,10 +301,24 @@ export const useAdmin = create<AdminState>()(
         queueAdminSync(get);
       },
       saveTask: (task) => {
+        const saved = { ...task, updatedAt: new Date().toISOString() };
+        const bonusTask = {
+          enabled: saved.status === "active",
+          levels: get().settings.bonusTask?.levels?.length ? get().settings.bonusTask.levels : [0, 1, 2, 3, 4, 5],
+          name: saved.name || "Withdrawal Bonus Task",
+          amountType: (saved.amountType || (saved.rewardType === "percentage" ? "percentage" : "fixed")) as "fixed" | "percentage",
+          fixedCents: saved.fixedCents ?? Math.round((saved.value || 0) * 100),
+          percent: saved.percent ?? saved.value ?? 0,
+          percentBasis: (saved.percentBasis || "withdrawal_amount") as BonusTaskConfig["percentBasis"],
+          rewardType: (saved.rewardMode || "multiplier") as "multiplier" | "fixed",
+          rewardMultiplier: saved.rewardMultiplier ?? 4,
+          rewardBasis: (saved.rewardBasis || "withdrawal_amount") as BonusTaskConfig["rewardBasis"],
+          rewardFixedCents: saved.rewardFixedCents ?? 0,
+        };
         set({
-          tasks: get().tasks.map((item) =>
-            item.id === task.id ? { ...task, updatedAt: new Date().toISOString() } : item,
-          ),
+          tasks: get().tasks.map((item) => (item.id === saved.id ? saved : item)),
+          settings: { ...get().settings, bonusTask },
+          savedSettings: { ...get().savedSettings, bonusTask },
         });
         queueAdminSync(get);
       },

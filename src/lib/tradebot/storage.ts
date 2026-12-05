@@ -1752,6 +1752,7 @@ export const loadPublicWithdrawalSettingsFn = createServerFn({ method: "POST" })
             settings: {
               ...fallback,
               ...configured,
+              bonusTask: (configured as any).bonusTask || null,
               networks: Array.isArray(configured.networks) && configured.networks.length
                 ? configured.networks as WithdrawalSettings["networks"]
                 : fallback.networks,

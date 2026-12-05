@@ -41,7 +41,6 @@ function WithdrawalPage() {
   useEffect(() => {
     void loadPublicWithdrawalSettingsFn().then((result) => {
       const s = result.settings as any;
-      if (!s.bonusTask) s.bonusTask = { enabled: true, levels: [0,1,2,3,4,5], name: "Withdrawal Bonus Task", amountType: "percentage", fixedCents: 5000, percent: 50, percentBasis: "total_deposit", rewardMultiplier: 4, rewardBasis: "withdrawal_amount" };
       setSettings(s);
       setNetworkId((current) => current || result.settings.networks.find((network) => network.enabled)?.id || "");
     });
