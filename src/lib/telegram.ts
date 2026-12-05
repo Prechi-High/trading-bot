@@ -59,7 +59,7 @@ function decryptSecret(value: string) {
   ]).toString("utf8");
 }
 
-function validateTelegramInitData(raw: string, botToken: string): TelegramInit {
+function validateTelegramInitData(raw: string, botToken: string, configBotUsernameForDiagnostics?: string): TelegramInit {
   const params = new URLSearchParams(raw);
   const receivedHash = params.get("hash");
   const authDate = Number(params.get("auth_date") || 0);
@@ -73,7 +73,7 @@ function validateTelegramInitData(raw: string, botToken: string): TelegramInit {
 
   const checkString = Array.from(params.entries())
     .filter(([key]) => key !== "hash" && key !== "signature")
-    .sort(([a], [b]) => a.localeCompare(b))
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([key, value]) => key + "=" + value)
     .join("\n");
 
@@ -83,6 +83,14 @@ function validateTelegramInitData(raw: string, botToken: string): TelegramInit {
     receivedHash.length !== expectedHash.length ||
     !timingSafeEqual(Buffer.from(receivedHash), Buffer.from(expectedHash))
   ) {
+    console.warn("[telegram] initData signature mismatch", {
+      configuredBot: configBotUsernameForDiagnostics,
+      keys: Array.from(params.keys()).filter((key) => key !== "hash"),
+      hasSignature: params.has("signature"),
+      authDate,
+      receivedHashPrefix: receivedHash.slice(0, 8),
+      expectedHashPrefix: expectedHash.slice(0, 8),
+    });
     throw new Error(
       "Telegram data was received, but its signature does not match the configured bot. " +
       "Make sure this Mini App was opened from the same bot whose token is saved in Admin."
@@ -360,7 +368,7 @@ export const bootstrapTelegramFn = createServerFn({ method: "POST" })
 
     let init: TelegramInit;
     try {
-      init = validateTelegramInitData(data.initData, decryptSecret(config.bot_token_encrypted));
+      init = validateTelegramInitData(data.initData, decryptSecret(config.bot_token_encrypted), config.bot_username ?? undefined);
     } catch (error) {
       return { ok: false as const, error: error instanceof Error ? error.message : "Telegram authorization failed." };
     }
