@@ -67,13 +67,13 @@ function TaskDetail() {
 
   const claimed = completedTaskIds.includes(id);
 
-  function claim() {
+  async function claim() {
     if (claimed) return;
     if (!config.eligible) {
       toast.error("Complete the task target first before claiming.");
       return;
     }
-    const res = claimTask(id, config.rewardCents, config.source);
+    const res = await claimTask(id, config.rewardCents, config.source);
     if (!res.ok) {
       toast.error(res.error);
       return;
