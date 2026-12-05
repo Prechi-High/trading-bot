@@ -83,7 +83,11 @@ function validateTelegramInitData(raw: string, botToken: string): TelegramInit {
     receivedHash.length !== expectedHash.length ||
     !timingSafeEqual(Buffer.from(receivedHash), Buffer.from(expectedHash))
   ) {
-    throw new Error("Telegram authorization could not be verified.");
+    throw new Error(
+      "Telegram data was received, but its signature does not match the configured bot. Make sure this Mini App was opened from @"
+      + (await getConfig()).bot_username
+      + " and that the bot token saved in Admin matches that bot."
+    );
   }
 
   let user: TelegramUser;
