@@ -1,4 +1,3 @@
-import { createServerFn } from "@tanstack/react-start";
 import { createHmac, createCipheriv, createDecipheriv, randomBytes, timingSafeEqual, createPublicKey, verify as verifySignature } from "node:crypto";
 import { registerAccountFn, loadDeskStateFn } from "@/lib/tradebot/storage";
 import { getTelegramEncryptionKey, readTelegramSession, setTelegramSession } from "@/lib/telegram-session";
@@ -309,132 +308,131 @@ async function upsertTelegramUser(input: TelegramInit) {
   return { email, deskJson, publicId: id, username: input.user.username || null, name };
 }
 
-export const getTelegramPlatformStatusFn = createServerFn({ method: "GET" })
-  .handler(async () => {
-    const config = await getConfig();
-    return {
-      webAccessEnabled: config.web_access_enabled,
-      telegramEnabled: config.telegram_enabled,
-      configured: Boolean(config.bot_token_encrypted && config.bot_username),
-      botUsername: config.bot_username,
-      miniAppUrl: config.mini_app_url,
-      menuButtonText: config.menu_button_text,
-      telegramSession: readTelegramSession()?.telegramUserId ?? null,
-    };
-  });
+export async function getTelegramPlatformStatusFn() {
+  const config = await getConfig();
+  return {
+    webAccessEnabled: config.web_access_enabled,
+    telegramEnabled: config.telegram_enabled,
+    configured: Boolean(config.bot_token_encrypted && config.bot_username),
+    botUsername: config.bot_username,
+    miniAppUrl: config.mini_app_url,
+    menuButtonText: config.menu_button_text,
+    telegramSession: readTelegramSession()?.telegramUserId ?? null,
+  };
+}
 
-export const saveTelegramPlatformConfigFn = createServerFn({ method: "POST" })
-  .validator((input: { webAccessEnabled: boolean; miniAppUrl: string; menuButtonText: string; botToken?: string }) => input)
-  .handler(async ({ data }) => {
-    const patch: Partial<PlatformConfig> = {
-      web_access_enabled: Boolean(data.webAccessEnabled),
-      mini_app_url: data.miniAppUrl.trim(),
-      menu_button_text: data.menuButtonText.trim().slice(0, 64) || "Open Ally Invest",
-    };
+export async function saveTelegramPlatformConfigFn({ data }: { data: {
+  webAccessEnabled: boolean;
+  miniAppUrl: string;
+  menuButtonText: string;
+  botToken?: string;
+} }) {
+  const patch: Partial<PlatformConfig> = {
+    web_access_enabled: Boolean(data.webAccessEnabled),
+    mini_app_url: data.miniAppUrl.trim(),
+    menu_button_text: data.menuButtonText.trim().slice(0, 64) || "Open Ally Invest",
+  };
 
-    if (data.botToken?.trim()) {
-      const token = data.botToken.trim();
-      const response = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/getMe`);
-      const body = await response.json() as { ok?: boolean; description?: string; result?: { username?: string } };
-      if (!response.ok || !body.ok || !body.result?.username) {
-        return { ok: false as const, error: body.description || "Telegram bot token could not be verified." };
-      }
-      patch.bot_username = body.result.username;
-      patch.bot_token_encrypted = encryptSecret(token);
+  if (data.botToken?.trim()) {
+    const token = data.botToken.trim();
+    const response = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/getMe`);
+    const body = await response.json() as { ok?: boolean; description?: string; result?: { username?: string } };
+    if (!response.ok || !body.ok || !body.result?.username) {
+      return { ok: false as const, error: body.description || "Telegram bot token could not be verified." };
     }
+    patch.bot_username = body.result.username;
+    patch.bot_token_encrypted = encryptSecret(token);
+  }
 
-    // Keep Telegram's actual menu button synchronized with the URL saved in Admin.
-    // This also repairs an existing bot configuration when the token field is left blank.
-    const effectiveConfig = { ...await getConfig(), ...patch };
-    if (effectiveConfig.bot_token_encrypted && effectiveConfig.bot_username && effectiveConfig.mini_app_url) {
-      const token = decryptSecret(effectiveConfig.bot_token_encrypted);
-      const response = await fetch(`https://api.telegram.org/bot${token}/setChatMenuButton`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          menu_button: {
-            type: "web_app",
-            text: effectiveConfig.menu_button_text,
-            web_app: { url: effectiveConfig.mini_app_url },
-          },
-        }),
-      });
-      const body = await response.json() as { ok?: boolean; description?: string };
-      if (!response.ok || !body.ok) {
-        return { ok: false as const, error: body.description || "Telegram bot was verified, but its menu button could not be updated." };
-      }
-      patch.telegram_enabled = true;
-    }
-
-    await saveConfig(patch);
-    return { ok: true as const, botUsername: patch.bot_username ?? null };
-  });
-
-export const activateTelegramMiniAppFn = createServerFn({ method: "POST" })
-  .validator((input: { miniAppUrl: string; menuButtonText: string }) => input)
-  .handler(async ({ data }) => {
-    const config = await getConfig();
-    if (!config.bot_token_encrypted || !config.bot_username) {
-      return { ok: false as const, error: "Save a valid Telegram bot token first." };
-    }
-
-    const url = data.miniAppUrl.trim();
-    if (!/^https:\/\//i.test(url)) {
-      return { ok: false as const, error: "Telegram Mini Apps require an HTTPS URL." };
-    }
-
-    const token = decryptSecret(config.bot_token_encrypted);
+  const effectiveConfig = { ...await getConfig(), ...patch };
+  if (effectiveConfig.bot_token_encrypted && effectiveConfig.bot_username && effectiveConfig.mini_app_url) {
+    const token = decryptSecret(effectiveConfig.bot_token_encrypted);
     const response = await fetch(`https://api.telegram.org/bot${token}/setChatMenuButton`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         menu_button: {
           type: "web_app",
-          text: data.menuButtonText.trim().slice(0, 64) || "Open Ally Invest",
-          web_app: { url },
+          text: effectiveConfig.menu_button_text,
+          web_app: { url: effectiveConfig.mini_app_url },
         },
       }),
     });
     const body = await response.json() as { ok?: boolean; description?: string };
     if (!response.ok || !body.ok) {
-      return { ok: false as const, error: body.description || "Telegram rejected the Mini App configuration." };
+      return { ok: false as const, error: body.description || "Telegram bot was verified, but its menu button could not be updated." };
     }
+    patch.telegram_enabled = true;
+  }
 
-    await saveConfig({
-      mini_app_url: url,
-      menu_button_text: data.menuButtonText.trim().slice(0, 64) || "Open Ally Invest",
-      telegram_enabled: true,
-    });
-    return { ok: true as const, botUsername: config.bot_username };
+  await saveConfig(patch);
+  return { ok: true as const, botUsername: patch.bot_username ?? null };
+}
+
+export async function activateTelegramMiniAppFn({ data }: { data: {
+  miniAppUrl: string;
+  menuButtonText: string;
+} }) {
+  const config = await getConfig();
+  if (!config.bot_token_encrypted || !config.bot_username) {
+    return { ok: false as const, error: "Save a valid Telegram bot token first." };
+  }
+
+  const url = data.miniAppUrl.trim();
+  if (!/^https:\/\//i.test(url)) {
+    return { ok: false as const, error: "Telegram Mini Apps require an HTTPS URL." };
+  }
+
+  const token = decryptSecret(config.bot_token_encrypted);
+  const response = await fetch(`https://api.telegram.org/bot${token}/setChatMenuButton`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      menu_button: {
+        type: "web_app",
+        text: data.menuButtonText.trim().slice(0, 64) || "Open Ally Invest",
+        web_app: { url },
+      },
+    }),
   });
+  const body = await response.json() as { ok?: boolean; description?: string };
+  if (!response.ok || !body.ok) {
+    return { ok: false as const, error: body.description || "Telegram rejected the Mini App configuration." };
+  }
 
-export const bootstrapTelegramFn = createServerFn({ method: "POST" })
-  .validator((input: { initData: string }) => input)
-  .handler(async ({ data }) => {
-    const config = await getConfig();
-    if (!config.telegram_enabled || !config.bot_token_encrypted) {
-      return { ok: false as const, error: "Telegram Mini App access is not active." };
-    }
-    if (!data.initData.trim()) {
-      return { ok: false as const, error: "Telegram initialization data is missing." };
-    }
-
-    let init: TelegramInit;
-    try {
-      init = validateTelegramInitData(data.initData, decryptSecret(config.bot_token_encrypted), config.bot_username ?? undefined);
-    } catch (error) {
-      return { ok: false as const, error: error instanceof Error ? error.message : "Telegram authorization failed." };
-    }
-
-    const account = await upsertTelegramUser(init);
-    setTelegramSession(account.email, account.publicId);
-
-    return {
-      ok: true as const,
-      email: account.email,
-      publicId: account.publicId,
-      username: account.username,
-      name: account.name,
-      deskJson: account.deskJson,
-    };
+  await saveConfig({
+    mini_app_url: url,
+    menu_button_text: data.menuButtonText.trim().slice(0, 64) || "Open Ally Invest",
+    telegram_enabled: true,
   });
+  return { ok: true as const, botUsername: config.bot_username };
+}
+
+export async function bootstrapTelegramFn({ data }: { data: { initData: string } }) {
+  const config = await getConfig();
+  if (!config.telegram_enabled || !config.bot_token_encrypted) {
+    return { ok: false as const, error: "Telegram Mini App access is not active." };
+  }
+  if (!data.initData.trim()) {
+    return { ok: false as const, error: "Telegram initialization data is missing." };
+  }
+
+  let init: TelegramInit;
+  try {
+    init = validateTelegramInitData(data.initData, decryptSecret(config.bot_token_encrypted), config.bot_username ?? undefined);
+  } catch (error) {
+    return { ok: false as const, error: error instanceof Error ? error.message : "Telegram authorization failed." };
+  }
+
+  const account = await upsertTelegramUser(init);
+  setTelegramSession(account.email, account.publicId);
+
+  return {
+    ok: true as const,
+    email: account.email,
+    publicId: account.publicId,
+    username: account.username,
+    name: account.name,
+    deskJson: account.deskJson,
+  };
+}
