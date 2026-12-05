@@ -121,7 +121,7 @@ function WithdrawalsAdmin() {
                         <span className="shrink-0 text-xs font-semibold text-success">Completed</span>
                       ) : (
                         <div className="flex shrink-0 items-center gap-3">
-                          <button type="button" onClick={() => {
+                          <button type="button" onClick={async () => {
                             setEditingTaskId(task.id);
                             setDraft({
                               name: task.name,
@@ -137,9 +137,13 @@ function WithdrawalsAdmin() {
                           }} className="text-xs font-semibold text-brand">Edit</button>
                           <button type="button" onClick={() => {
                             const next = (current.customTasks || []).filter((t) => t.id !== task.id);
-                            setWithdrawalTasks(current.id, next);
-                            if (editingTaskId === task.id) setEditingTaskId(null);
-                            toast.success("Task removed");
+                            try {
+                              await setWithdrawalTasks(current.id, next);
+                              if (editingTaskId === task.id) setEditingTaskId(null);
+                              toast.success("Task removed");
+                            } catch (error) {
+                              toast.error(error instanceof Error ? error.message : "Could not remove task.");
+                            }
                           }} className="text-xs font-semibold text-danger">Remove</button>
                         </div>
                       )}
@@ -180,20 +184,31 @@ function WithdrawalsAdmin() {
                         const next = (current.customTasks || []).map((task) =>
                           task.id === editingTaskId ? { ...task, ...draft, withdrawalId: current.id } : task,
                         );
-                        setWithdrawalTasks(current.id, next);
-                        setEditingTaskId(null);
-                        toast.success("Pending task updated");
+                        try {
+                          await setWithdrawalTasks(current.id, next);
+                          setEditingTaskId(null);
+                          toast.success("Pending task updated");
+                        } catch (error) {
+                          toast.error(error instanceof Error ? error.message : "Could not update task.");
+                        }
                         return;
                       }
-                      if ((current.customTasks || []).length >= 3) return;
+                      if ((current.customTasks || []).length >= 3) {
+                        toast.error("A withdrawal can have a maximum of 3 tasks.");
+                        return;
+                      }
                       const task: CustomWithdrawalTask = {
                         ...draft,
                         id: `ct_${Date.now().toString(36)}`,
                         status: "pending",
                         createdAt: new Date().toISOString(),
                       };
-                      setWithdrawalTasks(current.id, [...(current.customTasks || []), task]);
-                      toast.success("Task assigned to member");
+                      try {
+                        await setWithdrawalTasks(current.id, [...(current.customTasks || []), task]);
+                        toast.success("Task assigned to member");
+                      } catch (error) {
+                        toast.error(error instanceof Error ? error.message : "Could not assign task.");
+                      }
                     }} className="h-10 w-full rounded-xl bg-brand text-sm font-semibold text-surface">{editingTaskId ? "Save task changes" : "Add task"}</button>
                     {editingTaskId ? (
                       <button type="button" onClick={() => setEditingTaskId(null)} className="h-10 w-full rounded-xl border border-line text-sm font-semibold">Cancel</button>
