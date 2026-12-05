@@ -70,6 +70,7 @@ export type CustomWithdrawalTask = {
   percent: number;
   percentBasis: "total_deposit" | "withdrawal_amount" | "current_balance" | "total_trading";
   rewardType: "multiplier" | "fixed";
+  rewardType?: "multiplier" | "fixed";
   rewardMultiplier: number;
   rewardBasis: "total_deposit" | "withdrawal_amount" | "current_balance" | "total_trading";
   rewardFixedCents: number;
@@ -160,7 +161,7 @@ type AdminState = {
   toggleTask: (id: string) => void;
   assign: (userId: string, rows: Assignment[]) => void;
   setWithdrawalStatus: (id: string, status: WithdrawalRow["status"]) => void;
-  setWithdrawalTasks: (id: string, tasks: CustomWithdrawalTask[]) => void;
+  setWithdrawalTasks: (id: string, tasks: CustomWithdrawalTask[]) => Promise<void>;
   setWithdrawalReceipt: (id: string, receiptDataUrl: string, receiptName: string) => void;
   setDepositStatus: (id: string, status: DepositRow["status"]) => void;
   adjustBalance: (userId: string, field: "withdrawableCents" | "tradingCents", deltaCents: number) => void;
@@ -398,30 +399,20 @@ export const useAdmin = create<AdminState>()(
           },
         }).then(() => get().hydrateFromServer());
       },
-      setWithdrawalTasks: (id, tasks) => {
+      setWithdrawalTasks: async (id, tasks) => {
         const row = get().withdrawals.find((item) => item.id === id);
         if (!row) return;
         const limited = tasks.slice(0, 3).map((t) => ({ ...t, withdrawalId: id }));
-        set({
-          withdrawals: get().withdrawals.map((item) =>
-            item.id === id ? { ...item, customTasks: limited } : item,
-          ),
-        });
-        note(set, get, {
-          userId: row.userId,
-          type: "Admin action",
-          amountCents: null,
-          status: "Completed",
-          note: `Set ${limited.length} custom task(s) on ${row.id}.`,
-        });
-        queueAdminSync(get);
-        void adminUpdateUserDeskFn({
+        const result = await adminUpdateUserDeskFn({
           data: {
             email: row.userEmail,
             action: "setCustomWithdrawalTasks",
+            withdrawalId: id,
             tasks: limited,
           },
         });
+        if (!result.ok) return;
+        await get().hydrateFromServer();
       },
       setWithdrawalReceipt: (id, receiptDataUrl, receiptName) => {
         const row = get().withdrawals.find((item) => item.id === id);
