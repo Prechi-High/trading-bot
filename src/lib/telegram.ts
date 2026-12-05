@@ -1,6 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
 import { createHmac, createCipheriv, createDecipheriv, randomBytes, timingSafeEqual, createPublicKey, verify as verifySignature } from "node:crypto";
-import { getSupabaseAdmin } from "@/lib/supabase.server";
 import { registerAccountFn, loadDeskStateFn } from "@/lib/tradebot/storage";
 import { getTelegramEncryptionKey, readTelegramSession, setTelegramSession } from "@/lib/telegram-session";
 
@@ -157,7 +156,7 @@ async function getPgPool() {
 
 async function getConfig(): Promise<PlatformConfig> {
   const databaseUrl = process.env.DATABASE_URL?.trim();
-  const supabase = databaseUrl ? null : getSupabaseAdmin();
+  const supabase = databaseUrl ? null : (await import("@/lib/supabase.server")).getSupabaseAdmin();
   if (supabase) {
     const { data, error } = await supabase
       .from("tradebot_platform_config")
@@ -186,7 +185,7 @@ async function saveConfig(patch: Partial<PlatformConfig>) {
   const next = { ...current, ...patch };
   const now = new Date().toISOString();
   const databaseUrl = process.env.DATABASE_URL?.trim();
-  const supabase = databaseUrl ? null : getSupabaseAdmin();
+  const supabase = databaseUrl ? null : (await import("@/lib/supabase.server")).getSupabaseAdmin();
 
   if (supabase) {
     const { error } = await supabase
