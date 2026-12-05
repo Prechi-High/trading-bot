@@ -241,6 +241,7 @@ async function upsertTelegramUser(input: TelegramInit) {
 
   let email = mapped?.account_email || syntheticEmail;
   let deskJson = "";
+  let isFirstRegistration = !mapped?.account_email;
 
   if (!mapped?.account_email) {
     const password = randomBytes(32).toString("base64url") + "Aa1!";
@@ -259,6 +260,7 @@ async function upsertTelegramUser(input: TelegramInit) {
     }
 
     if (!existingAccount) {
+      isFirstRegistration = true;
       const { error: accountError } = await supabase.from("tradebot_accounts").insert({
         email: syntheticEmail,
         first_name: first,
@@ -332,7 +334,7 @@ async function upsertTelegramUser(input: TelegramInit) {
     throw new Error(`Telegram user persistence failed: ${telegramUserError.message}`);
   }
 
-  return { email, deskJson, publicId: id, username: input.user.username || null, name };
+  return { email, deskJson, publicId: id, username: input.user.username || null, name, isFirstRegistration };
 }
 
 export async function getTelegramPlatformStatusFn() {
