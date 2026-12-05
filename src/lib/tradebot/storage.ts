@@ -2424,6 +2424,7 @@ export const loadAdminSnapshotFn = createServerFn({ method: "POST" }).handler(
           entry?.desk ??
           buildFreshDeskData(`${acc.first_name} ${acc.last_name}`.trim(), key, acc.created_at);
         const userId = await stableUserId(key);
+        const telegramPublicId = key.startsWith("tg_") && key.endsWith("@telegram.local") ? key.slice(3, -"@telegram.local".length) : undefined;
         const levelIdx = desk.cycle ? desk.cycle.level : 0;
         const configuredLevels = Array.isArray(adminConfig.levels)
           ? (adminConfig.levels as Array<{ id?: number; tier?: string }>)
@@ -2442,6 +2443,8 @@ export const loadAdminSnapshotFn = createServerFn({ method: "POST" }).handler(
         const lastIso = desk.ledger?.[0]?.createdAt ?? entry?.updatedAt ?? acc.created_at;
         return {
           id: userId,
+          publicId: telegramPublicId,
+          authProvider: telegramPublicId ? "telegram" : "email",
           email: key,
           name: `${acc.first_name} ${acc.last_name}`.trim() || desk.profile?.name || key,
           status: desk.status ?? "Active",
