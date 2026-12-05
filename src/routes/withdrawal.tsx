@@ -5,7 +5,8 @@ import { toast } from "sonner";
 import { Shell } from "@/components/desk/shell";
 import { money, type WithdrawalSettings } from "@/lib/desk/model";
 import { useDesk } from "@/lib/desk/store";
-import { loadPublicWithdrawalSettingsFn, completeWithdrawalTaskFn } from "@/lib/tradebot/storage";
+import { loadPublicWithdrawalSettingsFn } from "@/lib/tradebot/storage";
+import { createWessPayDepositFn, reconcileWessPayDepositFn } from "@/lib/tradebot/wesspay-server";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/withdrawal")({
@@ -505,6 +506,57 @@ function AssignedTasksPanel({ cents, withdrawable, ledger, withdrawalId }: { cen
           </article>
         );
       })}
+    </div>
+  );
+}
+
+function WessPayTaskPayment({ taskId, withdrawalId, taskName, payCents }: { taskId: string; withdrawalId: string; taskName: string; payCents: number }) {
+  const [payment, setPayment] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function createPayment() {
+    setBusy(true);
+    try {
+      const ownerKey = useDesk.getState().profile.email;
+      const result = await createWessPayDepositFn({
+        data: { ownerKey, purpose: "task_fee", referenceId: withdrawalId + ":" + taskId, expectedAmountCents: payCents },
+      });
+      if (!result.ok) { toast.error(result.error); return; }
+      setPayment(result.payment);
+      toast.success("Task payment address generated.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not create task payment.");
+    } finally { setBusy(false); }
+  }
+
+  async function checkPayment() {
+    if (!payment?.provider_track_id) return;
+    setBusy(true);
+    try {
+      const ownerKey = useDesk.getState().profile.email;
+      const result = await reconcileWessPayDepositFn({ data: { ownerKey, trackId: payment.provider_track_id } });
+      if (!result.ok) { toast.error(result.error); return; }
+      setPayment(result.payment);
+      if (result.status === "credited") {
+        await useDesk.getState().hydrateFromServer(ownerKey);
+        toast.success(taskName + " payment confirmed. The withdrawal remains under review.");
+      } else {
+        toast.message("Payment not confirmed yet.");
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not refresh task payment.");
+    } finally { setBusy(false); }
+  }
+
+  if (!payment) return <button type="button" disabled={busy} onClick={() => void createPayment()} className="btn-tactile mt-3 h-10 rounded-xl bg-brand px-4 text-sm font-semibold text-surface disabled:opacity-50">{busy ? "Preparing…" : "Pay " + money(payCents) + " via WessPay"}</button>;
+
+  return (
+    <div className="mt-3 rounded-2xl border border-brand/30 bg-brand-mist p-3">
+      <p className="text-xs font-semibold text-brand">WessPay task payment</p>
+      <p className="mt-1 break-all font-mono text-xs">{payment.address || "Allocating address…"}</p>
+      {payment.address ? <button type="button" onClick={() => void navigator.clipboard?.writeText(payment.address)} className="mt-2 h-9 rounded-xl border border-brand px-3 text-xs font-semibold text-brand">Copy address</button> : null}
+      <p className="mt-2 text-xs text-slate">Send {money(payCents)}. The server recognizes this payment specifically as the task fee for this withdrawal.</p>
+      <button type="button" disabled={busy} onClick={() => void checkPayment()} className="mt-2 h-10 w-full rounded-xl bg-brand px-3 text-xs font-semibold text-surface disabled:opacity-50">{busy ? "Checking…" : "Check payment status"}</button>
     </div>
   );
 }
