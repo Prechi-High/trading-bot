@@ -1,0 +1,104 @@
+import { useRouterState, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState, type ReactNode } from "react";
+import { toast } from "sonner";
+import { bootstrapTelegramFn, getTelegramPlatformStatusFn } from "@/lib/telegram";
+import { setSessionEmail } from "@/lib/tradebot/accounts";
+
+type Props = { children: ReactNode };
+
+export function TelegramBootstrap({ children }: Props) {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const navigate = useNavigate();
+  const [ready, setReady] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function boot() {
+      if (pathname.startsWith("/admin")) {
+        if (!cancelled) setReady(true);
+        return;
+      }
+
+      try {
+        const status = await getTelegramPlatformStatusFn();
+        const telegram = (window as Window & {
+          Telegram?: { WebApp?: { initData?: string; ready?: () => void; expand?: () => void } };
+        }).Telegram?.WebApp;
+        const initData = telegram?.initData?.trim() || "";
+
+        if (initData) {
+          telegram?.ready?.();
+          telegram?.expand?.();
+          const result = await bootstrapTelegramFn({ data: { initData } });
+          if (!result.ok) {
+            if (!cancelled) {
+              setMessage(result.error);
+              setBlocked(true);
+              setReady(true);
+            }
+            return;
+          }
+
+          setSessionEmail(result.email);
+          const { useDesk } = await import("@/lib/desk/store");
+          await useDesk.getState().switchAccount({
+            name: result.name,
+            email: result.email,
+            deskJson: result.deskJson,
+          });
+
+          if (!cancelled && pathname === "/login") {
+            void navigate({ to: "/home" });
+          }
+          if (!cancelled) setReady(true);
+          return;
+        }
+
+        if (!status.webAccessEnabled) {
+          if (!cancelled) {
+            setMessage("This application is currently available only inside the Telegram Mini App.");
+            setBlocked(true);
+            setReady(true);
+          }
+          return;
+        }
+
+        if (!cancelled) setReady(true);
+      } catch (error) {
+        if (!cancelled) {
+          toast.error(error instanceof Error ? error.message : "Unable to initialize the application.");
+          setMessage("Unable to initialize the application.");
+          setBlocked(true);
+          setReady(true);
+        }
+      }
+    }
+
+    void boot();
+    return () => {
+      cancelled = true;
+    };
+  }, [navigate, pathname]);
+
+  if (!ready) {
+    return <div className="fixed inset-0 z-[120] bg-paper" aria-busy="true" />;
+  }
+
+  if (blocked) {
+    return (
+      <div className="min-h-screen bg-paper px-5 py-16 text-ink">
+        <div className="mx-auto max-w-md rounded-3xl border border-line bg-surface p-6 text-center shadow-sm">
+          <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-brand-soft text-2xl">✦</div>
+          <h1 className="mt-5 font-display text-2xl font-semibold">Telegram Mini App Required</h1>
+          <p className="mt-2 text-sm text-slate">{message}</p>
+          <p className="mt-4 text-xs text-slate">Open the Ally Invest Mini App from the configured Telegram bot to continue.</p>
+        </div>
+      </div>
+    );
+  }
+
+  return <>{children}</>;
+}
