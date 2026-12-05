@@ -45,11 +45,28 @@ export function TelegramBootstrap({ children }: Props) {
         const telegram = (window as Window & {
           Telegram?: { WebApp?: { initData?: string; ready?: () => void; expand?: () => void } };
         }).Telegram?.WebApp;
-        const initData = telegram?.initData?.trim() || "";
+
+        // Telegram can populate WebApp data immediately, but on some clients the
+        // WebView bridge finishes initializing a moment after the script loads.
+        telegram?.ready?.();
+        telegram?.expand?.();
+
+        const readTelegramInitData = () => {
+          const webAppData = telegram?.initData?.trim() || "";
+          if (webAppData) return webAppData;
+
+          // Defensive fallback for Telegram clients that expose the raw payload
+          // in the URL before the WebApp object has finished hydrating.
+          const candidates = [
+            new URLSearchParams(window.location.search).get("tgWebAppData") || "",
+            new URLSearchParams(window.location.hash.replace(/^#/, "")).get("tgWebAppData") || "",
+          ];
+          return candidates.find(Boolean)?.trim() || "";
+        };
+
+        const initData = readTelegramInitData();
 
         if (initData) {
-          telegram?.ready?.();
-          telegram?.expand?.();
           const result = await bootstrapTelegramFn({ data: { initData } });
           if (!result.ok) {
             if (!cancelled) {
