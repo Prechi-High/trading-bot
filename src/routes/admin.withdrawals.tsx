@@ -18,6 +18,7 @@ function WithdrawalsAdmin() {
   const [selected, setSelected] = useState(rows[0]?.id ?? "");
   const setWithdrawalTasks = useAdmin((s) => s.setWithdrawalTasks);
   const setWithdrawalReceipt = useAdmin((s) => s.setWithdrawalReceipt);
+  const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Omit<CustomWithdrawalTask, "id" | "status" | "createdAt">>({
     name: "Extra Task",
     amountType: "percentage",
@@ -108,24 +109,43 @@ function WithdrawalsAdmin() {
               <p className="mt-1 text-xs text-slate">These appear on the member's withdrawal page. Dummy payments only.</p>
               <div className="mt-3 space-y-2">
                 {(current.customTasks || []).map((task) => (
-                  <div key={task.id} className="flex items-center justify-between gap-2 rounded-xl bg-brand-mist px-3 py-2 text-sm">
-                    <div>
-                      <p className="font-semibold">{task.name}</p>
-                      <p className="text-xs text-slate">{task.status} · {task.amountType === "percentage" ? `${task.percent}% of ${task.percentBasis}` : `$${(task.fixedCents/100).toFixed(2)}`}</p>
+                  <div key={task.id} className="rounded-xl bg-brand-mist px-3 py-2 text-sm">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold">{task.name}</p>
+                        <p className="text-xs text-slate">{task.status} · {task.amountType === "percentage" ? task.percent + "% of " + task.percentBasis : "$" + (task.fixedCents / 100).toFixed(2)}</p>
+                      </div>
+                      {task.status === "paid" ? (
+                        <span className="shrink-0 text-xs font-semibold text-success">Completed</span>
+                      ) : (
+                        <div className="flex shrink-0 items-center gap-3">
+                          <button type="button" onClick={() => {
+                            setEditingTaskId(task.id);
+                            setDraft({
+                              name: task.name,
+                              amountType: task.amountType,
+                              fixedCents: task.fixedCents,
+                              percent: task.percent,
+                              percentBasis: task.percentBasis,
+                              rewardType: task.rewardType,
+                              rewardMultiplier: task.rewardMultiplier,
+                              rewardBasis: task.rewardBasis,
+                              rewardFixedCents: task.rewardFixedCents,
+                            });
+                          }} className="text-xs font-semibold text-brand">Edit</button>
+                          <button type="button" onClick={() => {
+                            const next = (current.customTasks || []).filter((t) => t.id !== task.id);
+                            setWithdrawalTasks(current.id, next);
+                            if (editingTaskId === task.id) setEditingTaskId(null);
+                            toast.success("Task removed");
+                          }} className="text-xs font-semibold text-danger">Remove</button>
+                        </div>
+                      )}
                     </div>
-                    {task.status === "paid" ? (
-                      <span className="text-xs font-semibold text-success">Completed</span>
-                    ) : (
-                      <button type="button" onClick={() => {
-                        const next = (current.customTasks || []).filter((t) => t.id !== task.id);
-                        setWithdrawalTasks(current.id, next);
-                        toast.success("Task removed");
-                      }} className="text-xs font-semibold text-danger">Remove</button>
-                    )}
                   </div>
                 ))}
               </div>
-              {(current.customTasks || []).length < 3 ? (
+              {(current.customTasks || []).length < 3 || editingTaskId ? (
                 <div className="mt-3 space-y-2">
                   <input className={inputClass} placeholder="Task name" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
                   <select className={inputClass} value={draft.amountType} onChange={(e) => setDraft({ ...draft, amountType: e.target.value as any })}>
@@ -152,18 +172,31 @@ function WithdrawalsAdmin() {
                     <option value="current_balance">Reward based on balance</option>
                     <option value="total_trading">Reward based on trading amount</option>
                   </select>
-                  <button type="button" onClick={() => {
-                    if ((current.customTasks || []).length >= 3) return;
-                    const task: CustomWithdrawalTask = {
-                      ...draft,
-                      id: `ct_${Date.now().toString(36)}`,
-                      status: "pending",
-                      createdAt: new Date().toISOString(),
-                    };
-                    setWithdrawalTasks(current.id, [...(current.customTasks || []), task]);
-                    toast.success("Task assigned to member");
-                  }} className="h-10 w-full rounded-xl bg-brand text-sm font-semibold text-surface">Add task</button>
-                </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button type="button" onClick={() => {
+                      if (editingTaskId) {
+                        const next = (current.customTasks || []).map((task) =>
+                          task.id === editingTaskId ? { ...task, ...draft, withdrawalId: current.id } : task,
+                        );
+                        setWithdrawalTasks(current.id, next);
+                        setEditingTaskId(null);
+                        toast.success("Pending task updated");
+                        return;
+                      }
+                      if ((current.customTasks || []).length >= 3) return;
+                      const task: CustomWithdrawalTask = {
+                        ...draft,
+                        id: `ct_${Date.now().toString(36)}`,
+                        status: "pending",
+                        createdAt: new Date().toISOString(),
+                      };
+                      setWithdrawalTasks(current.id, [...(current.customTasks || []), task]);
+                      toast.success("Task assigned to member");
+                    }} className="h-10 w-full rounded-xl bg-brand text-sm font-semibold text-surface">{editingTaskId ? "Save task changes" : "Add task"}</button>
+                    {editingTaskId ? (
+                      <button type="button" onClick={() => setEditingTaskId(null)} className="h-10 w-full rounded-xl border border-line text-sm font-semibold">Cancel</button>
+                    ) : null}
+                  </div>
               ) : (
                 <p className="mt-2 text-xs text-slate">Maximum of 3 tasks reached.</p>
               )}
