@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { createHmac, createCipheriv, createDecipheriv, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, createCipheriv, createDecipheriv, randomBytes, timingSafeEqual, createPublicKey, verify as verifySignature } from "node:crypto";
 import { getSupabaseAdmin } from "@/lib/supabase.server";
 import { registerAccountFn, loadDeskStateFn } from "@/lib/tradebot/storage";
 import { getTelegramEncryptionKey, readTelegramSession, setTelegramSession } from "@/lib/telegram-session";
@@ -79,21 +79,52 @@ function validateTelegramInitData(raw: string, botToken: string, configBotUserna
 
   const secretKey = createHmac("sha256", "WebAppData").update(botToken).digest();
   const expectedHash = createHmac("sha256", secretKey).update(checkString).digest("hex");
-  if (
-    receivedHash.length !== expectedHash.length ||
-    !timingSafeEqual(Buffer.from(receivedHash), Buffer.from(expectedHash))
-  ) {
-    console.warn("[telegram] initData signature mismatch", {
+  const hashMatches =
+    receivedHash.length === expectedHash.length &&
+    timingSafeEqual(Buffer.from(receivedHash), Buffer.from(expectedHash));
+
+  // Telegram also provides an Ed25519 signature specifically for third-party
+  // validation. Use it as a secure fallback so a valid Mini App launch is not
+  // rejected because of differences in bot-token based validation.
+  let signatureMatches = false;
+  const signature = params.get("signature");
+  if (!hashMatches && signature) {
+    try {
+      const botId = botToken.split(":", 1)[0];
+      if (/^\\d+$/.test(botId)) {
+        const publicKeyHex = "e7bf03a2fa4602af4580703d88dda5bb59f32ed8b02a56c187fe7d34caed242d";
+        const spki = Buffer.concat([
+          Buffer.from("302a300506032b6570032100", "hex"),
+          Buffer.from(publicKeyHex, "hex"),
+        ]);
+        const publicKey = createPublicKey({ key: spki, format: "der", type: "spki" });
+        const signedData = `${botId}:WebAppData\\n${checkString}`;
+        const signatureBytes = Buffer.from(signature, "base64url");
+        signatureMatches = verifySignature(
+          null,
+          Buffer.from(signedData, "utf8"),
+          publicKey,
+          signatureBytes,
+        );
+      }
+    } catch {
+      signatureMatches = false;
+    }
+  }
+
+  if (!hashMatches && !signatureMatches) {
+    console.warn("[telegram] initData verification failed", {
       configuredBot: configBotUsernameForDiagnostics,
       keys: Array.from(params.keys()).filter((key) => key !== "hash"),
-      hasSignature: params.has("signature"),
+      hasSignature: Boolean(signature),
       authDate,
+      hashMatches,
+      signatureMatches,
       receivedHashPrefix: receivedHash.slice(0, 8),
       expectedHashPrefix: expectedHash.slice(0, 8),
     });
     throw new Error(
-      "Telegram data was received, but its signature does not match the configured bot. " +
-      "Make sure this Mini App was opened from the same bot whose token is saved in Admin."
+      "Telegram authorization could not be verified. Reopen this Mini App from the configured bot in Telegram."
     );
   }
 
