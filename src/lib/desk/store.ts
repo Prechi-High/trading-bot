@@ -174,7 +174,7 @@ function normalizeDeskData(parsed: Partial<DeskData>, fallbackName = "", fallbac
 
 async function authoritativeMutation(
   get: () => DeskState,
-  action: Parameters<typeof mutateDeskStateFn>[0]["data"]["action"],
+  action: "claimBonusTrade" | "activate" | "addFunds" | "claimMilestone" | "claimTask" | "creditDay" | "endCycle" | "checkIn",
   extra: Record<string, unknown> = {},
 ) {
   const ownerKey = get().profile.email;
@@ -212,6 +212,9 @@ function snapshotDeskData(state: DeskData): DeskData {
     milestoneClaimed: state.milestoneClaimed,
     claimedMilestoneIds: state.claimedMilestoneIds,
     bonusTradeClaimed: state.bonusTradeClaimed,
+    pendingBonusTask: state.pendingBonusTask,
+    withdrawalReceipts: state.withdrawalReceipts,
+    assignedWithdrawalTasks: state.assignedWithdrawalTasks,
     accrualCents: state.accrualCents,
     depositTaskCents: state.depositTaskCents,
     completedTaskIds: state.completedTaskIds,
@@ -438,47 +441,14 @@ export const useDesk = create<DeskState>()(
           withdrawableCents: result.withdrawableCents,
         };
       },
-      creditDay: () => {
-        const state = get();
-        if (state.status === "Blocked") {
-          return { ok: false, error: "Your account is currently restricted." };
-        }
-        const cycle = state.cycle;
-        if (!cycle || cycle.status !== "active") return { ok: false, error: "No cycle is running." };
-        const income = dailyIncome(cycle.amountCents, cycle.rateBps);
-        const daysLeft = cycle.daysLeft - 1;
-        const expired = daysLeft <= 0;
-        const unlocked = (
-          expired ? Math.max(state.unlockedThrough, cycle.level + 1) : state.unlockedThrough
-        ) as LevelId;
-        const currentLevels = state.levels?.length ? state.levels : DEFAULT_LEVELS;
-        const currentLevel = levelById(cycle.level, currentLevels);
-        set({
-          withdrawableCents: state.withdrawableCents + income,
-          accrualCents: 0,
-          accrualAt: Date.now(),
-          unlockedThrough: unlocked,
-          cycle: expired ? { ...cycle, status: "expired", daysLeft: 0 } : { ...cycle, daysLeft },
-          ledger: pushLedger(state.ledger, {
-            kind: "income",
-            amountCents: income,
-            source: `${currentLevel.name} daily income`,
-          }),
-        });
-        syncDeskNow(get);
-        return { ok: true, income, expired };
+      creditDay: async () => {
+        const result = await authoritativeMutation(get, "creditDay");
+        if (!result.ok) return result;
+        return { ok: true, income: Number(result.income || 0), expired: Boolean(result.expired) };
       },
-      endCycle: () => {
-        const state = get();
-        const cycle = state.cycle;
-        if (!cycle || cycle.status !== "active") return { ok: false, error: "No cycle is running." };
-        const unlocked = Math.max(state.unlockedThrough, cycle.level + 1) as LevelId;
-        set({
-          cycle: { ...cycle, status: "expired", daysLeft: 0 },
-          accrualCents: 0,
-          unlockedThrough: unlocked,
-        });
-        syncDeskNow(get);
+      endCycle: async () => {
+        const result = await authoritativeMutation(get, "endCycle");
+        if (!result.ok) return result;
         return { ok: true };
       },
       addFunds: async (amountCents, source = "Account Deposit") => {
