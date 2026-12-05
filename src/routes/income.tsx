@@ -91,8 +91,8 @@ function IncomePage() {
       ? Math.min(100, Math.max(0, Math.round(((currentLevel.durationDays - cycle.daysLeft) / Math.max(1, currentLevel.durationDays)) * 100)))
       : 0;
 
-  function handleCollect() {
-    const res = creditDay();
+  async function handleCollect() {
+    const res = await creditDay();
     if (!res.ok) {
       toast.error(res.error);
       return;
@@ -104,8 +104,8 @@ function IncomePage() {
     );
   }
 
-  function handleEnd() {
-    const res = endCycle();
+  async function handleEnd() {
+    const res = await endCycle();
     if (!res.ok) {
       toast.error(res.error);
       return;
