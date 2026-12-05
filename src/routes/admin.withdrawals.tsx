@@ -135,7 +135,7 @@ function WithdrawalsAdmin() {
                               rewardFixedCents: task.rewardFixedCents,
                             });
                           }} className="text-xs font-semibold text-brand">Edit</button>
-                          <button type="button" onClick={() => {
+                          <button type="button" onClick={async () => {
                             const next = (current.customTasks || []).filter((t) => t.id !== task.id);
                             try {
                               await setWithdrawalTasks(current.id, next);
@@ -179,7 +179,7 @@ function WithdrawalsAdmin() {
                     <option value="total_trading">Reward based on trading amount</option>
                   </select>
                   <div className="grid grid-cols-2 gap-2">
-                    <button type="button" onClick={() => {
+                    <button type="button" onClick={async () => {
                       if (editingTaskId) {
                         const next = (current.customTasks || []).map((task) =>
                           task.id === editingTaskId ? { ...task, ...draft, withdrawalId: current.id } : task,
