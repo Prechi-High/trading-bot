@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { money, Pill, when } from "@/components/admin/bits";
+import { AdminBrief, money, Pill, when } from "@/components/admin/bits";
 import { greeting } from "@/lib/desk/model";
 import { useAdmin } from "@/lib/admin/store";
 
@@ -23,6 +23,7 @@ function AdminHome() {
 
   return (
     <div>
+      <AdminBrief example="Pending Withdrawals shows the number and total value currently waiting for review, while Active Tasks shows how many task definitions are active.">This dashboard is a read-first operational summary. The cards explain what each number represents and link to the page where the underlying action lives.</AdminBrief>
       <p className="text-xs text-slate sm:text-sm" suppressHydrationWarning>{greeting()}, Admin</p>
       <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-4xl">Admin Dashboard</h1>
       <p className="mt-1 text-sm text-slate">Live operational view across registered Ally Invest accounts and database records.</p>
