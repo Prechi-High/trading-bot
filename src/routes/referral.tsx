@@ -126,10 +126,10 @@ function ReferralPage() {
     referralConfig?.rewardValue ?? 0,
   );
 
-  function handleClaimMilestone(milestoneId: string) {
+  async function handleClaimMilestone(milestoneId: string) {
     if (claimingId) return;
     setClaimingId(milestoneId);
-    const res = claimMilestone(milestoneId);
+    const res = await claimMilestone(milestoneId);
     setClaimingId(null);
     if (!res.ok) {
       toast.error(res.error);
