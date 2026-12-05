@@ -2,7 +2,7 @@ import { useRouterState, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { bootstrapTelegramFn, getTelegramPlatformStatusFn } from "@/lib/telegram";
-import { setSessionEmail } from "@/lib/tradebot/accounts";
+import { setSessionEmail } from "@/lib/tradebot/session";
 
 type Props = { children: ReactNode };
 
@@ -23,13 +23,19 @@ export function TelegramBootstrap({ children }: Props) {
       }
 
       try {
-        // Telegram's official documentation requires telegram-web-app.js in the
-        // document head before the app scripts. The root route now does that
-        // statically; here we only wait briefly for the WebView bridge to hydrate.
+        // Telegram's official bridge is loaded in the document head by __root.tsx.
+        // Keep this bootstrap module browser-only: it must not import account/storage
+        // modules that can pull server-side Supabase code into the Telegram bundle.
         const waitForTelegramBridge = async () => {
-          for (let attempt = 0; attempt < 20; attempt += 1) {
+          for (let attempt = 0; attempt < 30; attempt += 1) {
             const webApp = (window as Window & {
-              Telegram?: { WebApp?: { initData?: string } };
+              Telegram?: {
+                WebApp?: {
+                  initData?: string;
+                  ready?: () => void;
+                  expand?: () => void;
+                };
+              };
             }).Telegram?.WebApp;
             if (webApp) return webApp;
             await new Promise((resolve) => setTimeout(resolve, 100));
@@ -39,8 +45,7 @@ export function TelegramBootstrap({ children }: Props) {
 
         const telegram = await waitForTelegramBridge();
         const status = await getTelegramPlatformStatusFn();
-        // If Telegram is opening an old deployment URL, do not let that
-        // obscure the real configuration problem as an auth/signature failure.
+
         if (status.miniAppUrl) {
           try {
             const configuredOrigin = new URL(status.miniAppUrl).origin;
@@ -48,10 +53,10 @@ export function TelegramBootstrap({ children }: Props) {
               if (!cancelled) {
                 setMessage(
                   "This Mini App was opened from an old deployment URL (" +
-                  window.location.origin +
-                  "). The configured Telegram Mini App is " +
-                  configuredOrigin +
-                  ". Save/verify the Telegram bot again in Admin so its menu button points to the current app."
+                    window.location.origin +
+                    "). The configured Telegram Mini App is " +
+                    configuredOrigin +
+                    ". Save/verify the Telegram bot again in Admin so its menu button points to the current app.",
                 );
                 setBlocked(true);
                 setReady(true);
@@ -63,8 +68,6 @@ export function TelegramBootstrap({ children }: Props) {
           }
         }
 
-        // Telegram can populate WebApp data immediately, but on some clients the
-        // WebView bridge finishes initializing a moment after the script loads.
         telegram?.ready?.();
         telegram?.expand?.();
 
@@ -72,8 +75,6 @@ export function TelegramBootstrap({ children }: Props) {
           const webAppData = telegram?.initData?.trim() || "";
           if (webAppData) return webAppData;
 
-          // Defensive fallback for Telegram clients that expose the raw payload
-          // in the URL before the WebApp object has finished hydrating.
           const candidates = [
             new URLSearchParams(window.location.search).get("tgWebAppData") || "",
             new URLSearchParams(window.location.hash.replace(/^#/, "")).get("tgWebAppData") || "",
