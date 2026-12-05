@@ -4,11 +4,17 @@ import {
   ArrowUpFromLine,
   Bot,
   CalendarCheck,
+  ChartColumn,
+  Check,
   ChevronRight,
+  Crown,
+  Gem,
   Gift,
   Layers,
+  Lock,
   Plus,
   Star,
+  TrendingUp,
   Users,
   Wallet,
   Zap,
@@ -25,10 +31,12 @@ import {
   greeting,
   levelById,
   money,
+  rangeLabel,
   rateLabel,
   signedMoney,
   utcCountdown,
   type LedgerEntry,
+  type Level,
 } from "@/lib/desk/model";
 import { useDesk } from "@/lib/desk/store";
 import { getEarningScheduleStatusFn } from "@/lib/tradebot/storage";
@@ -44,6 +52,7 @@ function HomePage() {
   const trading = useDesk((s) => s.tradingCents);
   const cycle = useDesk((s) => s.cycle);
   const levels = useDesk((s) => (s.levels?.length ? s.levels : DEFAULT_LEVELS));
+  const unlocked = useDesk((s) => s.unlockedThrough);
   const ledger = useDesk((s) => s.ledger);
   const referrals = useDesk((s) => s.referrals);
   const referralConfig = useDesk((s) => s.referralConfig);
@@ -280,9 +289,6 @@ function HomePage() {
 
   return (
     <Shell>
-      <div className="mb-4 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-        <strong>Disclaimer:</strong> This is a dummy / educational experiment. Nothing here is real money, real trading, or real withdrawals. All balances, rates, and tasks are simulated for demonstration only.
-      </div>
       {pendingBonusTask ? (
         <div className="mb-4 rounded-2xl border border-orange-300 bg-orange-50 px-4 py-3 text-sm text-orange-900">
           Earnings are paused while your withdrawal bonus task is pending. Days continue to count, but daily income will not be credited until the task is cleared.
@@ -293,52 +299,57 @@ function HomePage() {
           You have admin-assigned tasks waiting on your withdrawal. Open Withdrawal to complete them.
         </div>
       ) : null}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-xs font-medium text-slate sm:text-sm" suppressHydrationWarning>{greeting()}, {first}</p>
-          <h1 className="page-title mt-2 font-display font-semibold">Your Trading Dashboard</h1>
-        </div>
-
-      </div>
-      <p className="mt-1 text-xs text-slate sm:text-sm">
-        {active && activeLevelMeta
-          ? `Your ${activeLevelMeta.name} cycle is running with ${cycle.daysLeft} day${cycle.daysLeft === 1 ? "" : "s"} remaining.`
-          : "No trading cycle is currently active."}
-      </p>
-
-      {/* 1. MAIN BALANCE CARD with trading, deposited, and quick actions */}
-      <article className="card-surface mt-5 rounded-[1.75rem] border border-line bg-surface p-5 shadow-[0_14px_36px_rgba(15,23,42,0.10),0_4px_12px_rgba(15,23,42,0.06)] sm:p-6">
-        <div className="flex items-start justify-between">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate">Total Balance</p>
-            <p className="mt-1 font-mono text-4xl font-semibold tabular-nums sm:text-5xl">{money(withdrawable)}</p>
-            <p className="mt-1 text-xs text-slate">Profits & withdrawable funds</p>
+      <section className="overflow-hidden rounded-[1.75rem] bg-brand-deep text-white shadow-[0_22px_60px_rgba(7,59,58,0.22)]">
+        <div className="relative p-5 sm:p-7">
+          <div className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-brand/20 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-24 left-1/3 size-64 rounded-full bg-brand/10 blur-3xl" />
+          <div className="relative">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="text-xs font-medium text-brand-soft sm:text-sm" suppressHydrationWarning>{greeting()}, {first}</p>
+                <h1 className="page-title mt-2 font-display font-semibold text-white">Your Trading Dashboard</h1>
+                <p className="mt-2 max-w-xl text-xs leading-relaxed text-white/70 sm:text-sm">
+                  {active && activeLevelMeta
+                    ? "Your " + activeLevelMeta.name + " cycle is running with " + cycle.daysLeft + " day" + (cycle.daysLeft === 1 ? "" : "s") + " remaining."
+                    : "Explore available trading levels and activate your first bot trade."}
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-white/80 backdrop-blur-sm">
+                <span className="size-2 rounded-full bg-brand" />
+                {active ? "Trading Active" : "Ready to Trade"}
+              </span>
+            </div>
+            <div className="mt-6 grid gap-3 lg:grid-cols-[1.15fr_1fr_1fr]">
+              <div className="rounded-3xl border border-white/10 bg-white/[0.07] p-4 backdrop-blur-sm sm:p-5">
+                <p className="text-xs font-semibold uppercase tracking-wide text-white/60">Total Balance</p>
+                <p className="mt-1 font-mono text-4xl font-semibold tabular-nums text-white sm:text-5xl">{money(withdrawable)}</p>
+                <p className="mt-1 text-xs text-white/55">Profits & withdrawable funds</p>
+              </div>
+              <div className="rounded-3xl border border-white/10 bg-white/[0.07] p-4 backdrop-blur-sm">
+                <p className="text-xs text-white/60">Trading Balance</p>
+                <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-white">{money(trading)}</p>
+                <p className="mt-1 text-[11px] text-white/50">Available for trade activation</p>
+              </div>
+              <div className="rounded-3xl border border-white/10 bg-white/[0.07] p-4 backdrop-blur-sm">
+                <p className="text-xs text-white/60">Total Deposited</p>
+                <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-white">{money(totalDepositedCents)}</p>
+                <p className="mt-1 text-[11px] text-white/50">Your funding history</p>
+              </div>
+            </div>
+            <div className="mt-4 grid grid-cols-3 gap-2 sm:max-w-xl">
+              <Link to="/deposit" className="btn-tactile flex flex-col items-center justify-center gap-1 rounded-2xl bg-brand py-3 text-xs font-semibold text-white hover:bg-brand/90">
+                <ArrowDownToLine className="size-5" /> Deposit
+              </Link>
+              <Link to="/withdrawal" className="btn-tactile flex flex-col items-center justify-center gap-1 rounded-2xl border border-white/15 bg-white/10 py-3 text-xs font-semibold text-white hover:bg-white/15">
+                <ArrowUpFromLine className="size-5 text-brand-soft" /> Withdraw
+              </Link>
+              <Link to="/auto-trade" className="btn-tactile flex flex-col items-center justify-center gap-1 rounded-2xl border border-white/15 bg-white/10 py-3 text-xs font-semibold text-white hover:bg-white/15">
+                <Layers className="size-5 text-brand-soft" /> Trade
+              </Link>
+            </div>
           </div>
-          <span className="rounded-full bg-brand-mist px-3 py-1 text-[11px] font-bold uppercase text-brand">Ready</span>
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          <div className="rounded-2xl bg-brand-mist/60 p-3">
-            <p className="text-[11px] font-medium text-slate">Trading Balance</p>
-            <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums">{money(trading)}</p>
-          </div>
-          <div className="rounded-2xl bg-brand-mist/60 p-3">
-            <p className="text-[11px] font-medium text-slate">Total Deposited</p>
-            <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums">{money(totalDepositedCents)}</p>
-          </div>
-        </div>
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          <Link to="/deposit" className="btn-tactile flex flex-col items-center justify-center gap-1 rounded-2xl bg-brand py-3 text-xs font-semibold text-surface">
-            <ArrowDownToLine className="size-5" /> Deposit
-          </Link>
-          <Link to="/withdrawal" className="btn-tactile flex flex-col items-center justify-center gap-1 rounded-2xl border border-line bg-surface py-3 text-xs font-semibold">
-            <ArrowUpFromLine className="size-5 text-brand" /> Withdraw
-          </Link>
-          <Link to="/auto-trade" className="btn-tactile flex flex-col items-center justify-center gap-1 rounded-2xl border border-line bg-surface py-3 text-xs font-semibold">
-            <Layers className="size-5 text-brand" /> Trade
-          </Link>
-        </div>
-      </article>
-
+      </section>
       {/* 2. REAL-TIME LIVE ACTIVE TRADE VIEW (OR PAUSED / WELCOME BONUS) */}
       <div className="mt-4">
         {active && activeLevelMeta && cycle ? (
@@ -450,60 +461,7 @@ function HomePage() {
               </button>
             </div>
           </article>
-        ) : !bonusTradeClaimed ? (
-          <div className="card-surface animate-fade-up flex flex-col items-start justify-between gap-4 rounded-3xl border border-brand/30 bg-gradient-to-r from-brand-soft via-brand-mist to-brand-soft p-4 sm:flex-row sm:items-center sm:p-5">
-            <div className="flex items-center gap-3.5">
-              <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-brand text-ink shadow-sm">
-                <Gift className="size-6" />
-              </div>
-              <div>
-                <h3 className="text-base font-semibold text-brand sm:text-lg">{level0?.name ?? "Welcome Bonus Available"}</h3>
-                <p className="text-xs leading-relaxed text-slate sm:text-sm">
-                  Claim your free starter bonus gift ({money(level0GiftCents)}) to activate AI automated trading instantly without any deposit.
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={async () => {
-                const res = await claimBonusTrade();
-                if (!res.ok) {
-                  toast.error(res.error);
-                } else {
-                  setBonusOffer({ amountCents: res.amountCents });
-                  toast.success(`${level0?.name ?? "Welcome Bonus"} (${money(res.amountCents)}) added to your Trading Balance.`);
-                }
-              }}
-              className="btn-tactile inline-flex h-12 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-brand px-6 text-sm font-semibold text-surface shadow-sm hover:bg-brand-deep sm:w-auto"
-            >
-              <Zap className="size-4" /> Claim Starter Bonus
-            </button>
-          </div>
-        ) : (
-          <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-6 text-center shadow-sm">
-            <span className="mx-auto flex size-12 items-center justify-center rounded-2xl icon-tile">
-              <Layers className="size-6" />
-            </span>
-            <h2 className="mt-3 text-lg font-semibold">No Active Trading Cycle</h2>
-            <p className="mt-1 text-xs text-slate sm:text-sm">
-              Fund your trading balance and activate an Auto Trade plan to start live AI execution. Activating a new plan automatically updates your active trade view.
-            </p>
-            <div className="mt-4 flex justify-center gap-3">
-              <Link
-                to="/deposit"
-                className="btn-tactile inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand px-5 text-sm font-semibold text-surface shadow-sm hover:bg-brand-deep"
-              >
-                <ArrowDownToLine className="size-4" /> Deposit Funds
-              </Link>
-              <Link
-                to="/auto-trade"
-                className="btn-tactile inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-line px-5 text-sm font-semibold hover:bg-brand-mist/50"
-              >
-                Choose a Plan →
-              </Link>
-            </div>
-          </article>
-        )}
+        ) : null}
       </div>
 
       {bonusOffer ? (
@@ -543,8 +501,100 @@ function HomePage() {
         </div>
       ) : null}
 
+      {/* 3. FEATURED TRADING LEVELS */}
+      <section className="mt-5">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold tracking-[0.18em] text-brand uppercase">Trading Levels</p>
+            <h2 className="mt-1 text-xl font-semibold sm:text-2xl">Choose Your Trading Plan</h2>
+            <p className="mt-1 text-xs text-slate sm:text-sm">Start with one of the first three levels, then view all available plans in Trade.</p>
+          </div>
+          <Link to="/auto-trade" className="btn-tactile inline-flex h-10 items-center gap-1.5 rounded-xl border border-line bg-surface px-4 text-xs font-semibold hover:border-brand/40 hover:bg-brand-mist sm:text-sm">
+            View more <ChevronRight className="size-4" />
+          </Link>
+        </div>
+        <div className="mt-4 grid gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {levels.filter((level) => level.id > 0).slice(0, 3).map((level, index) => {
+            const isRunning = cycle?.status === "active" && cycle.level === level.id;
+            const isEligible = level.status !== "Inactive" && (level.id <= unlocked || trading >= level.minCents);
+            const state = isRunning ? "active" : isEligible ? "available" : "locked";
+            const Icon = PLAN_ICONS[level.id % PLAN_ICONS.length] ?? Layers;
+            return (
+              <div key={level.id}>
+                <article className={cn(
+                  "card-surface plan-card card-interactive flex flex-col rounded-3xl border bg-surface p-4 sm:p-5",
+                  state === "active" ? "border-success/60 ring-2 ring-success/10" : "border-line",
+                )}>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex gap-2.5">
+                      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl icon-tile">
+                        <Icon className="size-5" />
+                      </span>
+                      <div>
+                        <h3 className="font-semibold">{level.name}</h3>
+                        <p className="text-xs text-slate">{PLAN_BLURB[level.id] ?? "Automated trading tier."}</p>
+                      </div>
+                    </div>
+                    <PlanStatus state={state} />
+                  </div>
+                  <div className="mt-3 grid grid-cols-2 rounded-2xl bg-brand-mist py-3 text-center sm:mt-4">
+                    <div>
+                      <p className="font-mono text-xl font-semibold tabular-nums text-success sm:text-2xl">{rateLabel(level.rateBps)}</p>
+                      <p className="text-xs text-slate">Daily Rate</p>
+                    </div>
+                    <div className="border-l border-line">
+                      <p className="font-mono text-xl font-semibold tabular-nums sm:text-2xl">{level.durationDays} Days</p>
+                      <p className="text-xs text-slate">Duration</p>
+                    </div>
+                  </div>
+                  <dl className="mt-3 space-y-2 text-sm sm:mt-4">
+                    <div className="flex justify-between gap-2">
+                      <span className="text-slate">Deposit Range</span>
+                      <span className="font-mono font-medium tabular-nums">{rangeLabel(level)}</span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-slate">Expected Daily</span>
+                      <span className="font-mono font-medium tabular-nums text-success">{expectedRange(level)}</span>
+                    </div>
+                  </dl>
+                  <HomePlanButton state={state} onActivate={() => { window.location.href = "/activate?level=" + level.id; }} />
+                </article>
+                {index === 0 && !bonusTradeClaimed ? (
+                  <article className="mt-3 card-surface rounded-3xl border border-brand/30 bg-gradient-to-r from-brand-soft via-brand-mist to-brand-soft p-4 sm:p-5">
+                    <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+                      <div className="flex items-center gap-3.5">
+                        <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brand text-white shadow-sm">
+                          <Gift className="size-5" />
+                        </div>
+                        <div>
+                          <p className="text-xs font-semibold uppercase tracking-wider text-brand">Starter Bonus</p>
+                          <h3 className="mt-0.5 text-base font-semibold sm:text-lg">Activate your first bot trade with your bonus</h3>
+                          <p className="mt-1 text-xs leading-relaxed text-slate sm:text-sm">
+                            Claim {money(level0GiftCents)} and use it to start your Level 0 starter trade without an initial deposit.
+                          </p>
+                        </div>
+                      </div>
+                      <button type="button" onClick={async () => {
+                        const res = await claimBonusTrade();
+                        if (!res.ok) toast.error(res.error);
+                        else {
+                          setBonusOffer({ amountCents: res.amountCents });
+                          toast.success((level0?.name ?? "Welcome Bonus") + " (" + money(res.amountCents) + ") added to your Trading Balance.");
+                        }
+                      }} className="btn-tactile inline-flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-brand px-5 text-sm font-semibold text-white shadow-sm hover:bg-brand-deep sm:w-auto">
+                        <Zap className="size-4" /> Claim & Start
+                      </button>
+                    </div>
+                  </article>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+      </section>
       {/* 3. CHARTS, PERFORMANCE & REFERRAL MILESTONES */}
-      <div className="mt-4 grid gap-3 sm:mt-5 sm:gap-4 xl:grid-cols-[1.6fr_0.7fr]">
+      {active ? (
+      <div className="mt-5 grid gap-3 sm:mt-5 sm:gap-4 xl:grid-cols-[1.6fr_0.7fr]">
         <article className="card-surface grid gap-4 rounded-3xl border border-line bg-surface p-4 sm:p-5 lg:grid-cols-[1.1fr_0.9fr]">
           <div className="flex flex-col justify-between">
             <div>
@@ -654,6 +704,7 @@ function HomePage() {
           </p>
         </Link>
       </div>
+      ) : null}
 
       {/* 4. QUICK ACTIONS, SETTLEMENT CLOCK & RECENT ACTIVITY */}
       <div className="mt-3 grid gap-3 sm:mt-4 sm:gap-4 xl:grid-cols-[1fr_1fr_0.9fr]">
@@ -855,6 +906,37 @@ function Clock({
       </div>
     </div>
   );
+}
+
+const PLAN_BLURB: Record<number, string> = {
+  1: "Entry level automated growth.",
+  2: "Boost your daily earnings.",
+  3: "Higher returns, accelerated growth.",
+  4: "High-yield AI strategy tier.",
+  5: "Maximum unlimited earning potential.",
+};
+
+const PLAN_ICONS = [Layers, ChartColumn, Zap, Crown, TrendingUp, Gem];
+
+function expectedRange(level: Level) {
+  const baseMin = level.id === 0 ? (level.bonusGiftCents ?? level.maxCents ?? 1000) : level.minCents;
+  const minDaily = dailyIncome(baseMin, level.rateBps);
+  if (level.maxCents == null) return money(minDaily) + "+";
+  const maxDaily = dailyIncome(level.maxCents, level.rateBps);
+  if (minDaily === maxDaily) return money(minDaily);
+  return money(minDaily) + " – " + money(maxDaily);
+}
+
+function PlanStatus({ state }: { state: "active" | "available" | "locked" }) {
+  if (state === "active") return <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-success"><span className="size-1.5 rounded-full bg-success" /> Active</span>;
+  if (state === "locked") return <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-slate"><Lock className="size-3" /> Locked</span>;
+  return <span className="shrink-0 text-xs font-semibold text-brand">Eligible</span>;
+}
+
+function HomePlanButton({ state, onActivate }: { state: "active" | "available" | "locked"; onActivate: () => void }) {
+  if (state === "active") return <button type="button" className="mt-4 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-success/15 font-semibold whitespace-nowrap text-success" disabled><Check className="size-4" /> Active Plan</button>;
+  if (state === "locked") return <button type="button" className="mt-4 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-paper px-3 text-sm font-medium whitespace-nowrap text-slate" disabled><Lock className="size-4 shrink-0" /> Unlock with higher deposit</button>;
+  return <button type="button" onClick={onActivate} className="btn-tactile group mt-4 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand font-semibold whitespace-nowrap text-white shadow-xs hover:bg-brand-deep hover:shadow-md hover:shadow-brand/20"><Zap className="size-4" /> Activate Plan</button>;
 }
 
 function formatCountdown(totalSeconds: number) {
