@@ -56,7 +56,8 @@ export const deleteTradebotUserFn = createServerFn({ method: "POST" })
 
     const operations = [
       () => supabase.from("tradebot_transactions").delete().eq("owner_email", email),
-      () => supabase.from("tradebot_referrals").delete().or(`referrer_email.eq.${email},referred_email.eq.${email}`),
+      () => supabase.from("tradebot_referrals").delete().eq("referrer_email", email),
+      () => supabase.from("tradebot_referrals").delete().eq("referred_email", email),
       () => supabase.from("tradebot_telegram_users").delete().eq("account_email", email),
       () => supabase.from("tradebot_desk_states").delete().eq("owner_key", email),
       () => supabase.from("tradebot_support_tickets").delete().eq("email", email),
