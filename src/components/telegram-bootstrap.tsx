@@ -80,10 +80,12 @@ export function TelegramBootstrap({ children }: Props) {
           if (cancelled) return;
           setStage("account");
           setSessionEmail(result.email);
+          await new Promise((resolve) => setTimeout(resolve, 420));
 
           // The server has created or recovered the Telegram-linked account.
-          // Load its persisted desk before revealing the dashboard.
+          // Keep the onboarding stages visible while preparing the desk.
           setStage("bonus");
+          await new Promise((resolve) => setTimeout(resolve, 420));
           const { useDesk } = await import("@/lib/desk/store");
           setStage("sync");
           await useDesk.getState().switchAccount({
