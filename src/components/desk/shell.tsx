@@ -72,7 +72,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <aside className={cn("fixed inset-y-0 left-0 z-30 w-[228px] flex-col border-r border-line bg-white/90 px-4 py-5 backdrop-blur-xl", isHome ? "hidden" : "hidden lg:flex")}>
         <Link to="/home" className="group flex items-center px-1">
           <img
-            src="/ally-invest/ally-invest-logo.webp"
+            src="/ally-invest/ally-invest-logo-new.png"
             alt="Ally Invest"
             onError={(event) => { event.currentTarget.src = "/assets/aistudio/Ally_Invest_Gradient_Logo_31e36206.png"; }}
             className="h-12 w-auto max-w-[190px] object-contain transition-transform duration-200 group-hover:scale-[1.02]"
@@ -121,7 +121,7 @@ export function Shell({ children }: { children: ReactNode }) {
         )}>
           <Link to="/home" className="group flex shrink-0 items-center lg:hidden">
             <img
-              src="/ally-invest/ally-invest-logo.svg"
+              src="/ally-invest/ally-invest-logo-new.png"
               alt="Ally Invest"
               onError={(event) => { event.currentTarget.src = "/assets/aistudio/Ally_Invest_Gradient_Logo_31e36206.png"; }}
               className="h-8 w-auto max-w-[145px] object-contain"
