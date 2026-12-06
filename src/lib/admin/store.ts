@@ -252,12 +252,12 @@ function seedTasks(): AdminTask[] {
 
 function seedLevels(): AdminLevel[] {
   return [
-    { id: 0, name: "Level 0 · Starter Bonus Plan", tier: "Starter", minCents: 0, maxCents: 1000, rateBps: 250, durationDays: 7, bonusGiftCents: 1000, status: "Active", expiry: "Keep balance", useGlobalEarningSchedule: true },
-    { id: 1, name: "Level 1 · Growth Plan", tier: "Silver", minCents: 2000, maxCents: 10000, rateBps: 320, durationDays: 30, status: "Active", expiry: "Keep balance", useGlobalEarningSchedule: true },
-    { id: 2, name: "Level 2 · Pro Plan", tier: "Gold", minCents: 10000, maxCents: 30000, rateBps: 420, durationDays: 30, status: "Active", expiry: "Keep balance", useGlobalEarningSchedule: true },
-    { id: 3, name: "Level 3 · Elite Plan", tier: "VIP", minCents: 30000, maxCents: 100000, rateBps: 550, durationDays: 30, status: "Active", expiry: "Keep balance", useGlobalEarningSchedule: true },
-    { id: 4, name: "Level 4 · High-Yield Plan", tier: "Elite", minCents: 100000, maxCents: 400000, rateBps: 680, durationDays: 30, status: "Active", expiry: "Keep balance", useGlobalEarningSchedule: true },
-    { id: 5, name: "Level 5 · Diamond Unlimited", tier: "Platinum", minCents: 400000, maxCents: null, rateBps: 850, durationDays: 30, status: "Active", expiry: "Keep balance", useGlobalEarningSchedule: true },
+    { id: 0, name: "Level 0", tier: "Starter", minCents: 0, maxCents: 1000, rateBps: 250, durationDays: 7, bonusGiftCents: 1000, status: "Active", expiry: "Keep balance", useGlobalEarningSchedule: true },
+    { id: 1, name: "Level 1", tier: "Silver", minCents: 2000, maxCents: 10000, rateBps: 320, durationDays: 30, status: "Active", expiry: "Keep balance", useGlobalEarningSchedule: true },
+    { id: 2, name: "Level 2", tier: "Gold", minCents: 10000, maxCents: 30000, rateBps: 420, durationDays: 30, status: "Active", expiry: "Keep balance", useGlobalEarningSchedule: true },
+    { id: 3, name: "Level 3", tier: "VIP", minCents: 30000, maxCents: 100000, rateBps: 550, durationDays: 30, status: "Active", expiry: "Keep balance", useGlobalEarningSchedule: true },
+    { id: 4, name: "Level 4", tier: "Elite", minCents: 100000, maxCents: 400000, rateBps: 680, durationDays: 30, status: "Active", expiry: "Keep balance", useGlobalEarningSchedule: true },
+    { id: 5, name: "Level 5", tier: "Platinum", minCents: 400000, maxCents: null, rateBps: 850, durationDays: 30, status: "Active", expiry: "Keep balance", useGlobalEarningSchedule: true },
   ];
 }
 
@@ -575,13 +575,14 @@ export const useAdmin = create<AdminState>()(
         }).then(() => get().hydrateFromServer());
       },
       saveLevel: (level) => {
-        set({ levels: get().levels.map((item) => (item.id === level.id ? level : item)) });
+        const canonical = { ...level, name: `Level ${level.id}`, tier: `Level ${level.id}` };
+        set({ levels: get().levels.map((item) => (item.id === canonical.id ? canonical : item)) });
         note(set, get, {
           userId: "SYSTEM",
           type: "Admin action",
           amountCents: null,
           status: "Completed",
-          note: `Updated ${level.name} level settings.`,
+          note: `Updated ${canonical.name} level settings.`,
         });
         queueAdminSync(get);
       },
@@ -591,7 +592,7 @@ export const useAdmin = create<AdminState>()(
         const previous = [...currentLevels].sort((a, b) => b.id - a.id)[0];
         const level: AdminLevel = {
           id: nextId,
-          name: `Level ${nextId} · Custom Plan`,
+          name: `Level ${nextId}`,
           tier: `Level ${nextId}`,
           minCents: previous?.maxCents ?? previous?.minCents ?? 0,
           maxCents: previous?.maxCents ?? null,
