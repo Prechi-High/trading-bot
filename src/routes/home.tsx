@@ -52,7 +52,7 @@ function HomePage() {
         <div className="pointer-events-none absolute left-1/2 top-0 size-[34rem] -translate-x-1/2 rounded-full bg-[#087F7A]/15 blur-[100px]" />
         <div className="relative mx-auto max-w-[520px] px-4 pb-10 pt-2 sm:px-5 md:max-w-[620px]">
           <HomeHeader name={profile.name} />
-          <JourneyCard totalBalance={totalBalance} trading={trading} deposited={deposited} todayIncome={todayIncome} levelProgress={levelProgress} nextLevel={nextLevel} nextTarget={nextTarget} activeLevel={activeLevel} cycle={cycle} />
+          <JourneyCard profileName={profile.name} totalBalance={totalBalance} trading={trading} deposited={deposited} todayIncome={todayIncome} levelProgress={levelProgress} nextLevel={nextLevel} nextTarget={nextTarget} activeLevel={activeLevel} cycle={cycle} />
           <QuickActions />
           <ActiveTrade cycle={cycle} activeLevel={activeLevel} accrual={accrual} daysCompleted={daysCompleted} tradeProgress={tradeProgress} />
           <TradingLevels levels={activeLevels} cycle={cycle} trading={trading} unlockedThrough={unlockedThrough} />
@@ -77,11 +77,11 @@ function HomeHeader({ name }: { name: string }) {
   </header>;
 }
 
-function JourneyCard({ totalBalance, trading, deposited, todayIncome, levelProgress, nextLevel, nextTarget, activeLevel, cycle }: { totalBalance: number; trading: number; deposited: number; todayIncome: number; levelProgress: number; nextLevel: Level | null; nextTarget: number; activeLevel: Level | null; cycle: Cycle | null }) {
+function JourneyCard({ totalBalance, trading, deposited, todayIncome, levelProgress, nextLevel, nextTarget, activeLevel, cycle, profileName }: { totalBalance: number; trading: number; deposited: number; todayIncome: number; levelProgress: number; nextLevel: Level | null; nextTarget: number; activeLevel: Level | null; cycle: Cycle | null; profileName: string }) {
   return <section className="glass-panel hero-panel mt-2">
     <img src="/ally-invest/progress-arrow.svg" alt="" aria-hidden className="pointer-events-none absolute right-0 top-8 w-36 opacity-80" />
     <div className="relative z-10">
-      <p className="text-[13px] font-medium text-[#B9E8E2]">{greeting()}, {firstName(useDesk.getState().profile.name) || "Trader"} 👋</p>
+      <p className="text-[13px] font-medium text-[#B9E8E2]">{greeting()}, {firstName(profileName) || "Trader"} 👋</p>
       <h1 className="mt-0.5 text-[27px] font-black tracking-[-.045em]">Your Trading Journey</h1>
       <p className="mt-1 max-w-[330px] text-[12px] leading-5 text-white/60">Grow your capital, complete levels, earn daily and withdraw anytime.</p>
       <div className="mt-5 grid grid-cols-[126px_1fr] items-center gap-4">
