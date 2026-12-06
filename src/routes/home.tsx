@@ -112,7 +112,7 @@ function HomePage() {
         <div className="home-screen__glow home-screen__glow--two" aria-hidden />
 
         <header className="home-header">
-          <img src="/ally-invest/ally-invest-logo.svg" alt="Ally Invest" className="home-header__logo" />
+          <img src="/ally-invest/ally-invest-logo.webp" alt="Ally Invest" className="home-header__logo" />
           <div className="home-header__actions">
             <Link to="/transactions" className="home-round-button" aria-label="Notifications"><Bell /></Link>
             <Link to="/account" className="home-avatar">{initials}</Link>
