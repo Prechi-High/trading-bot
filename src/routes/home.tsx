@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Bell, LogOut } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { Shell } from "@/components/desk/shell";
-import { greeting, money, rateLabel, type Level } from "@/lib/desk/model";
+import { greeting, money, rateLabel } from "@/lib/desk/model";
 import { useDesk } from "@/lib/desk/store";
 
 export const Route = createFileRoute("/home")({ component: HomePage });
