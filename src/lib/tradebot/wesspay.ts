@@ -87,7 +87,7 @@ async function wesspay<T>(path: string, init?: RequestInit): Promise<{ status: n
 }
 
 function safeRef(value: string) {
-  const clean = value.trim().replace(/[^A-Za-z0-9._:@\/-]/g, "-");
+  const clean = value.trim().replace(/[^A-Za-z0-9._:@/-]/g, "-");
   if (!clean || !/^[A-Za-z0-9]/.test(clean)) throw new Error("Invalid payment reference.");
   return clean.slice(0, 191);
 }

@@ -239,7 +239,7 @@ async function upsertTelegramUser(input: TelegramInit) {
 
   if (mapError) throw new Error(`Telegram account lookup failed: ${mapError.message}`);
 
-  let email = mapped?.account_email || syntheticEmail;
+  const email = mapped?.account_email || syntheticEmail;
   let deskJson = "";
   let isFirstRegistration = !mapped?.account_email;
 
