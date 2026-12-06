@@ -72,9 +72,9 @@ export function Shell({ children }: { children: ReactNode }) {
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[228px] flex-col border-r border-line bg-white/90 px-4 py-5 backdrop-blur-xl lg:flex">
         <Link to="/home" className="group flex items-center px-1">
           <img
-            src="/assets/aistudio/Ally_Invest_Ribbon_Logo__1__6c4a3d16.png"
+            src="/ally-invest/ally-invest-logo.svg"
             alt="Ally Invest"
-            className="h-16 w-auto object-contain transition-transform duration-200 group-hover:scale-[1.02]"
+            className="h-12 w-auto max-w-[190px] object-contain transition-transform duration-200 group-hover:scale-[1.02]"
           />
         </Link>
         <nav className="mt-8 flex flex-col gap-1.5">
@@ -120,9 +120,9 @@ export function Shell({ children }: { children: ReactNode }) {
         )}>
           <Link to="/home" className="group flex shrink-0 items-center lg:hidden">
             <img
-              src="/assets/aistudio/Ally_Invest_Gradient_Logo_31e36206.png"
+              src="/ally-invest/ally-invest-logo.svg"
               alt="Ally Invest"
-              className="h-9 w-auto object-contain"
+              className="h-8 w-auto max-w-[145px] object-contain"
             />
           </Link>
 
