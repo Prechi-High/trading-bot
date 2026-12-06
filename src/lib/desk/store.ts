@@ -224,6 +224,7 @@ function snapshotDeskData(state: DeskData): DeskData {
     depositTaskCents: state.depositTaskCents,
     completedTaskIds: state.completedTaskIds,
     checkedInDate: state.checkedInDate,
+    checkInDay: state.checkInDay,
     joinedAt: state.joinedAt,
     status: state.status,
     vipOverride: state.vipOverride,
