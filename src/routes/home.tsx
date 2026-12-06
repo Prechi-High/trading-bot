@@ -60,6 +60,9 @@ function HomePage() {
   const cycle = useDesk((s) => s.cycle);
   const ledger = useDesk((s) => s.ledger);
   const levels = useDesk((s) => s.levels);
+  const unlockedThrough = useDesk((s) => s.unlockedThrough);
+  const bonusTradeClaimed = useDesk((s) => Boolean(s.bonusTradeClaimed));
+  const checkedInDate = useDesk((s) => s.checkedInDate);
   const loadLevels = useDesk((s) => s.loadLevels);
   const hydrateFromServer = useDesk((s) => s.hydrateFromServer);
   const tickAccrual = useDesk((s) => s.tickAccrual);
@@ -113,7 +116,7 @@ function HomePage() {
   const returnRate = cycle ? rateLabel(cycle.rateBps) : "—";
   const checkedIn = cycle?.status === "active";
   const referredSomeone = ledger.some((entry) => entry.kind === "referral" && entry.status === "completed");
-  const missionDoneCount = [Boolean(useDesk.getState().checkedInDate === todayKey), checkedIn, referredSomeone].filter(Boolean).length;
+  const missionDoneCount = [Boolean(checkedInDate === todayKey), checkedIn, referredSomeone].filter(Boolean).length;
   const firstName = profile.name?.trim().split(/\s+/)[0] || "Trader";
   const initials = profile.name?.trim()
     ? profile.name.trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase()
@@ -246,7 +249,7 @@ function HomePage() {
             <div className="home-level-list">
               {activeLevels.slice(0, 3).map((level, index) => {
                 const isRunning = cycle?.status === "active" && cycle.level === level.id;
-                const isEligible = level.id === 0 || level.id <= useDesk.getState().unlockedThrough || trading >= level.minCents;
+                const isEligible = level.id === 0 || level.id <= unlockedThrough || trading >= level.minCents;
                 const icons = [Trophy, TrendingUp, Layers3];
                 const LevelIcon = icons[index] ?? Layers3;
                 return (
@@ -279,7 +282,7 @@ function HomePage() {
               <p className="home-eyebrow">STARTER BONUS</p>
               <h2>Get a bonus when you start your first trade.</h2>
               <p>Activate your first eligible trading plan and claim your starter reward.</p>
-              {useDesk.getState().bonusTradeClaimed ? (
+              {bonusTradeClaimed ? (
                 <span className="home-bonus-claimed"><CheckCircle2 /> Bonus claimed</span>
               ) : (
                 <Link to="/auto-trade" className="home-bonus-button">Claim &amp; Trade Now <ChevronRight /></Link>
@@ -308,7 +311,7 @@ function HomePage() {
               <span className="home-mission-count">{missionDoneCount}/3 Complete</span>
             </div>
             <div className="home-mission-list">
-              <div className={`home-mission-row ${useDesk.getState().checkedInDate === todayKey ? "is-complete" : ""}`}><span className="home-mission-icon"><CalendarCheck /></span><div><strong>Daily Check-In</strong><span>Claim your daily reward.</span></div><b>+ $0.50</b></div>
+              <div className={`home-mission-row ${checkedInDate === todayKey ? "is-complete" : ""}`}><span className="home-mission-icon"><CalendarCheck /></span><div><strong>Daily Check-In</strong><span>Claim your daily reward.</span></div><b>+ $0.50</b></div>
               <div className={`home-mission-row ${checkedIn ? "is-complete" : ""}`}><span className="home-mission-icon"><CheckCircle2 /></span><div><strong>Keep an Active Trade</strong><span>Maintain at least one active plan.</span></div><b>+ 20 pts</b></div>
               <div className={`home-mission-row ${referredSomeone ? "is-complete" : ""}`}><span className="home-mission-icon"><UserPlus /></span><div><strong>Refer a Friend</strong><span>Invite a friend to earn a bonus.</span></div><b>+ 50 pts</b></div>
             </div>
