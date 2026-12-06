@@ -37,6 +37,7 @@ export function Shell({ children }: { children: ReactNode }) {
   useDeskReady();
   const navigate = useNavigate();
   const path = useRouterState({ select: (state) => state.location.pathname });
+  const isHome = path === "/home";
   const name = useDesk((s) => s.profile.name) || "Trader";
   const ledgerCount = useDesk((s) => s.ledger.length);
   const logout = useDesk((s) => s.logout);
@@ -113,7 +114,10 @@ export function Shell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="min-w-0 lg:pl-[220px]">
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-white/92 px-4 backdrop-blur-md md:h-auto md:gap-3 md:px-6 md:py-3">
+        <header className={cn(
+          "sticky top-0 z-20 flex h-14 items-center gap-2 border-b px-4 backdrop-blur-md md:h-auto md:gap-3 md:px-6 md:py-3",
+          isHome ? "border-white/10 bg-[#073B3A]/95 text-white" : "border-line bg-white/92",
+        )}>
           <Link to="/home" className="group flex shrink-0 items-center lg:hidden">
             <img
               src="/assets/aistudio/Ally_Invest_Gradient_Logo_31e36206.png"
@@ -170,7 +174,10 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
           <Link
             to="/transactions"
-            className="btn-tactile relative ml-auto flex size-10 shrink-0 items-center justify-center rounded-2xl border border-line bg-surface hover:border-brand/50 md:ml-0"
+            className={cn(
+              "btn-tactile relative ml-auto flex size-10 shrink-0 items-center justify-center rounded-2xl border md:ml-0",
+              isHome ? "border-white/10 bg-white/10 text-white hover:bg-white/15" : "border-line bg-surface hover:border-brand/50",
+            )}
             aria-label="Activity"
           >
             <Bell className="size-4" />
@@ -178,20 +185,26 @@ export function Shell({ children }: { children: ReactNode }) {
           </Link>
           <Link
             to="/account"
-            className="btn-tactile flex shrink-0 items-center gap-2 rounded-full border border-line bg-surface p-1 hover:border-brand/50 sm:pr-3"
+            className={cn(
+            "btn-tactile flex shrink-0 items-center gap-2 rounded-full border p-1 sm:pr-3",
+            isHome ? "border-white/10 bg-white/10 hover:bg-white/15" : "border-line bg-surface hover:border-brand/50",
+          )}
           >
             <span className="flex size-8 items-center justify-center rounded-full bg-brand text-xs font-semibold text-ink">
               {initials}
             </span>
             <span className="hidden text-left sm:block">
               <span className="block text-sm leading-tight font-semibold">{name}</span>
-              <span className="block text-xs text-slate">Member</span>
+              <span className={cn("block text-xs", isHome ? "text-white/60" : "text-slate")}>Member</span>
             </span>
           </Link>
           <button
             type="button"
             onClick={handleLogout}
-            className="btn-tactile flex size-10 shrink-0 items-center justify-center rounded-2xl border border-line bg-surface text-slate hover:border-danger/30 hover:text-ink"
+            className={cn(
+              "btn-tactile flex size-10 shrink-0 items-center justify-center rounded-2xl border",
+              isHome ? "border-white/10 bg-white/10 text-white hover:bg-white/15" : "border-line bg-surface text-slate hover:border-danger/30 hover:text-ink",
+            )}
             aria-label="Log out"
             title="Log out"
           >
