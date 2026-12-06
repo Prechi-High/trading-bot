@@ -404,10 +404,6 @@ function getNextCheckInDay(currentDay: number, checkedInDate: string | null, rew
   if (checkedInDate === yesterday && currentDay > 0 && currentDay < maxDay) return currentDay + 1;
   return rewards[0].day;
 }
-      </div>
-    </Shell>
-  );
-}
 
 function rangeLabel(level: { id: number; minCents: number; maxCents: number | null }) {
   if (level.id === 0) return `$0 – ${Math.round((level.maxCents ?? 1000) / 100).toLocaleString("en-US")}`;
