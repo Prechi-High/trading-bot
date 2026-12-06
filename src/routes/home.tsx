@@ -323,7 +323,7 @@ function HomePage() {
               <Trophy className="home-section-trophy" />
             </div>
             <div className="home-leaderboard-empty"><Trophy /><strong>Rankings are coming soon</strong><span>Your performance will appear here as leaderboard data becomes available.</span></div>
-          </section>          </section>
+          </section>
         </main>
       </div>
     </Shell>
