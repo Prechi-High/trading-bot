@@ -292,7 +292,7 @@ function HomePage() {
             <div className="home-bonus-copy">
               <p className="home-eyebrow">STARTER BONUS</p>
               <h2>Get a bonus when you start your first trade.</h2>
-              <p>Activate your first eligible trading plan and claim your starter reward.</p>
+              <p>Claim your configured welcome reward and start trading with it. The amount shown here always comes from your active Level 0 configuration.</p>
               <div className="home-bonus-amount" aria-label={`Welcome bonus ${money(welcomeBonusCents)}`}>
                 <span>WELCOME BONUS</span>
                 <strong>{money(welcomeBonusCents)}</strong>
