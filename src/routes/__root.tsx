@@ -4,7 +4,6 @@ import { PageGate } from "@/components/page-gate";
 import { TelegramBootstrap } from "@/components/telegram-bootstrap";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
 import { Toaster } from "sonner";
-import { AppLoadingSkeleton } from "@/components/app-loading-skeleton";
 import appCss from "../styles.css?url";
 
 const APP_NAME = "Ally Invest";
@@ -38,7 +37,6 @@ export const Route = createRootRoute({
         <script src="https://telegram.org/js/telegram-web-app.js?65"></script>
       </head>
       <body>
-        <AppLoadingSkeleton />
         <PreviewHostBridge />
         <AuthProvider>
           <TelegramBootstrap>
