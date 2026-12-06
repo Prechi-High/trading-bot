@@ -76,7 +76,8 @@ function HomePage() {
     ready: boolean;
     releasedAmountCents: number;
   } | null>(null);
-  const [countdownSeconds, setCountdownSeconds] = useState<number | null>(null);\n  const [leaderboard, setLeaderboard] = useState<Array<{ name: string; earningsCents: number; rank: number }>>([]);
+  const [countdownSeconds, setCountdownSeconds] = useState<number | null>(null);
+  const [leaderboard, setLeaderboard] = useState<Array<{ name: string; earningsCents: number; rank: number }>>([]);
   // Prevent an older background schedule request from overwriting the fresh
   // post-claim server state. This matters when a poll was already in flight
   // while the user clicked Collect Earning.
