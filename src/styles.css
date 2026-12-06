@@ -1052,3 +1052,92 @@ body {
   text-align: center !important;
   color: #5ff9e2 !important;
 }
+
+
+/* Final home dark-surface contrast pass */
+/* The home dashboard uses dark teal glass cards, so all card copy must stay light. */
+.home-screen .home-hero-card,
+.home-screen .home-hero-card h1,
+.home-screen .home-hero-card h2,
+.home-screen .home-hero-card h3,
+.home-screen .home-hero-card p,
+.home-screen .home-hero-card span,
+.home-screen .home-stat-card,
+.home-screen .home-stat-card strong,
+.home-screen .home-stat-card span,
+.home-screen .home-balance-card,
+.home-screen .home-balance-card h1,
+.home-screen .home-balance-card h2,
+.home-screen .home-balance-card h3,
+.home-screen .home-balance-card p,
+.home-screen .home-balance-card span,
+.home-screen .home-balance-card strong,
+.home-screen .home-active-card,
+.home-screen .home-active-card h1,
+.home-screen .home-active-card h2,
+.home-screen .home-active-card h3,
+.home-screen .home-active-card p,
+.home-screen .home-active-card span,
+.home-screen .home-active-card strong,
+.home-screen .home-active-card b,
+.home-screen .home-flow-section,
+.home-screen .home-flow-section h1,
+.home-screen .home-flow-section h2,
+.home-screen .home-flow-section h3,
+.home-screen .home-flow-section p,
+.home-screen .home-flow-section span,
+.home-screen .home-flow-section strong,
+.home-screen .home-flow-section b,
+.home-screen .home-flow-section em {
+  color: #f3fffd !important;
+}
+
+.home-screen .home-hero-card .home-hero-copy p,
+.home-screen .home-flow-heading p,
+.home-screen .home-level-card span,
+.home-screen .home-bonus-copy > p,
+.home-screen .home-performance-card p,
+.home-screen .home-mission-row span,
+.home-screen .home-mission-row b {
+  color: rgba(232, 255, 251, .78) !important;
+}
+
+.home-screen .home-level-card strong,
+.home-screen .home-bonus-copy h2,
+.home-screen .home-performance-stats strong,
+.home-screen .home-mission-row strong,
+.home-screen .home-active-heading h2,
+.home-screen .home-active-heading span,
+.home-screen .home-trade-info strong,
+.home-screen .home-trade-info b,
+.home-screen .home-trade-earnings,
+.home-screen .home-trade-earnings b {
+  color: #f7fffe !important;
+}
+
+.home-screen .home-flow-heading a,
+.home-screen .home-level-button,
+.home-screen .home-bonus-button,
+.home-screen .home-empty-trade {
+  color: #effffc !important;
+}
+
+.home-screen .home-performance-stats span,
+.home-screen .home-level-stats span,
+.home-screen .home-trade-info span,
+.home-screen .home-trade-info em {
+  color: rgba(226, 255, 250, .68) !important;
+}
+
+/* Keep decorative SVG/icon strokes readable on dark cards. */
+.home-screen .home-active-card svg,
+.home-screen .home-flow-section svg,
+.home-screen .home-hero-card svg {
+  color: #dffff9;
+}
+
+/* Remove any artificial progress/splash transition: the only loading state is PageGate's skeleton. */
+.home-screen,
+.home-screen * {
+  animation-delay: 0s;
+}
