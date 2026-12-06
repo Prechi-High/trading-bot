@@ -2289,7 +2289,7 @@ export const loadPublicLevelsFn = createServerFn({ method: "POST" }).handler(
         .eq("id", "default")
         .maybeSingle<{ data: unknown }>();
       if (!error) {
-        const parsed = parseJsonData<{ levels?: unknown[]; referralConfig?: unknown }>(row?.data);
+        const parsed = parseJsonData<{ levels?: unknown[]; referralConfig?: unknown; settings?: { dailyCheckIn?: unknown } }>(row?.data);
         return {
           levelsJson:
             Array.isArray(parsed?.levels) && parsed.levels.length > 0
@@ -2306,7 +2306,7 @@ export const loadPublicLevelsFn = createServerFn({ method: "POST" }).handler(
       const rows = await pgSql<{ data: unknown }>`
         SELECT data FROM tradebot_admin_states WHERE id = 'default' LIMIT 1
       `;
-      const parsed = parseJsonData<{ levels?: unknown[]; referralConfig?: unknown }>(rows[0]?.data);
+      const parsed = parseJsonData<{ levels?: unknown[]; referralConfig?: unknown; settings?: { dailyCheckIn?: unknown } }>(rows[0]?.data);
       return {
         levelsJson:
           Array.isArray(parsed?.levels) && parsed.levels.length > 0
