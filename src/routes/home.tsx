@@ -21,28 +21,28 @@ const CAROUSEL_SLIDES = [
   {
     title: <>Grow Your<br />Capital</>,
     body: <>Activate a trading plan and<br />let our bot trade for you 24/7.</>,
-    image: "/ally-invest/icon-bot.svg",
+    image: "/ally-invest/slider-robot.webp",
     imageClass: "home-carousel-image--robot",
     position: "home-carousel-slide--grow",
   },
   {
     title: <>Refer &amp; Earn</>,
     body: <>Invite friends and<br />earn bonus rewards<br />instantly.</>,
-    image: "https://images.rawpixel.com/image_png_social_square/cHJpdmF0ZS9sci9pbWFnZXMvd2Vic2l0ZS8yMDIzLTA4L2hpcHBvdW5pY29ybl9ibGVuZGVyXzNkX21vZGVsX29mX2dpZnRfYm94X3NpbXBsZV9jb2xvcl9hZXN0aGV0aV9lMTdhNzFmNy1mOGI0LTQzYTItYTIyMS03ODlkNzNkZmFlZjYucG5n.png",
+    image: "/ally-invest/slider-gift.webp",
     imageClass: "home-carousel-image--gift",
     position: "home-carousel-slide--refer",
   },
   {
     title: <>Earn Daily<br />Returns</>,
     body: <>Get consistent<br />earnings with<br />flexible trading plans.</>,
-    image: "https://images.rawpixel.com/dark_image_png_800/cHJpdmF0ZS9sci9pbWFnZXMvd2Vic2l0ZS8yMDI2LTAzL3NyLWltYWdlLTI0MDMyMDI2LWFtMTItcy0wNjctbW5jbXgwOHkucG5n.png",
+    image: "/ally-invest/slider-coins.webp",
     imageClass: "home-carousel-image--coins",
     position: "home-carousel-slide--returns",
   },
   {
     title: <>Track Your<br />Progress</>,
     body: <>See your growth,<br />earnings, and<br />next level in real time.</>,
-    image: "https://images.rawpixel.com/dark_image_png_social_square/cHJpdmF0ZS9sci9pbWFnZXMvd2Vic2l0ZS8yMDI1LTA2L3NyLWltYWdlLTAyMDYyNS1wYWEwNy1zLTI1NF8xLnBuZw.png",
+    image: "/ally-invest/slider-growth.webp",
     imageClass: "home-carousel-image--growth",
     position: "home-carousel-slide--progress",
   },
@@ -162,11 +162,11 @@ function HomePage() {
 
           <section className="home-stat-row">
             <div className="home-stat-card">
-              <span className="home-stat-icon home-stat-icon--fire"><Flame /></span>
+              <span className="home-stat-icon home-stat-icon--fire" aria-hidden="true"><i className="fa-solid fa-fire-flame-curved" /></span>
               <div><strong>{streak} Day Streak</strong><span>Keep it up!</span></div>
             </div>
             <div className="home-stat-card">
-              <span className="home-stat-icon home-stat-icon--gold"><Trophy /></span>
+              <span className="home-stat-icon home-stat-icon--gold" aria-hidden="true"><i className="fa-solid fa-trophy" /></span>
               <div><strong>Today's Earn</strong><span>{money(todayEarn)}</span></div>
             </div>
           </section>
@@ -178,8 +178,8 @@ function HomePage() {
               <strong>{money(totalBalance)}</strong>
             </div>
             <div className="home-balance-split">
-              <BalanceItem icon={<Layers3 />} label="Trading Balance" value={money(trading)} />
-              <BalanceItem icon={<WalletCards />} label="Total Deposited" value={money(deposited)} />
+              <BalanceItem icon={<i className="fa-solid fa-chart-line" />} label="Trading Balance" value={money(trading)} />
+              <BalanceItem icon={<i className="fa-solid fa-wallet" />} label="Total Deposited" value={money(deposited)} />
             </div>
           </section>
 
