@@ -19,7 +19,9 @@ export const Route = createRootRoute({
     ],
     links: [
       { rel: "icon", type: "image/webp", href: "/ally-invest/favicon.webp" },
+      { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
       { rel: "shortcut icon", type: "image/webp", href: "/ally-invest/favicon.webp" },
+      { rel: "shortcut icon", type: "image/svg+xml", href: "/favicon.svg" },
       { rel: "stylesheet", href: appCss },
       { rel: "stylesheet", href: "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" },
       { rel: "preconnect", href: "https://telegram.org" },
