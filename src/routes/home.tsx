@@ -356,10 +356,12 @@ function HomePage() {
           </div>
         ) : null}
 
-        <section className="overflow-hidden rounded-[2rem] bg-[#073B3A] text-white shadow-[0_24px_70px_rgba(7,59,58,0.24)]">
+        <section className="relative overflow-hidden rounded-[2rem] bg-[#073B3A] bg-[url('/ally-invest/hero-dark-gradient.svg')] bg-cover bg-center text-white shadow-[0_24px_70px_rgba(7,59,58,0.24)]">
           <div className="relative p-5 sm:p-7">
             <div className="pointer-events-none absolute -right-24 -top-24 size-80 rounded-full bg-[#62D6C9]/20 blur-3xl" />
             <div className="pointer-events-none absolute bottom-0 left-1/3 h-40 w-72 rounded-full bg-[#087F7A]/30 blur-3xl" />
+            <img src="/ally-invest/progress-arrow.svg" alt="" aria-hidden="true" className="pointer-events-none absolute right-[-70px] top-20 hidden h-40 w-72 opacity-80 sm:block" />
+            <img src="/ally-invest/dot-grid.svg" alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 hidden h-28 w-44 opacity-25 sm:block" />
 
             <div className="relative">
               <div className="flex items-start justify-between gap-4">
@@ -445,7 +447,8 @@ function HomePage() {
                 </div>
               </div>
 
-              <div className="mt-4 rounded-3xl border border-[#087F7A] bg-[#083F3D]/90 p-4">
+              <div className="relative mt-4 overflow-hidden rounded-3xl border border-[#087F7A] bg-[#083F3D]/90 p-4">
+                <img src="/ally-invest/glow-wave.svg" alt="" aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-24 w-full object-cover opacity-45" />
                 <div className="flex items-end justify-between gap-3">
                   <div>
                     <p className="text-xs text-[#9ED8D2]">Total Balance</p>
@@ -478,26 +481,26 @@ function HomePage() {
                 </div>
               </div>
 
-              <div className="mt-3 grid grid-cols-3 gap-2">
+              <div className="relative z-10 mt-3 grid grid-cols-3 gap-2">
                 <Link
                   to="/deposit"
                   className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl bg-[#62D6C9] px-2 text-xs font-bold text-[#073B3A] transition-transform hover:-translate-y-0.5"
                 >
-                  <ArrowDownToLine className="size-5" />
+                  <img src="/ally-invest/icon-deposit.svg" alt="" aria-hidden="true" className="size-8 object-contain" />
                   Deposit
                 </Link>
                 <Link
                   to="/withdrawal"
                   className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl border border-white/15 bg-white/10 px-2 text-xs font-bold text-white hover:bg-white/15"
                 >
-                  <ArrowUpFromLine className="size-5 text-[#62D6C9]" />
+                  <img src="/ally-invest/icon-withdraw.svg" alt="" aria-hidden="true" className="size-8 object-contain" />
                   Withdraw
                 </Link>
                 <Link
                   to="/auto-trade"
                   className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl border border-white/15 bg-white/10 px-2 text-xs font-bold text-white hover:bg-white/15"
                 >
-                  <Layers className="size-5 text-[#62D6C9]" />
+                  <img src="/ally-invest/icon-trade.svg" alt="" aria-hidden="true" className="size-8 object-contain" />
                   Trade
                 </Link>
               </div>
@@ -506,7 +509,8 @@ function HomePage() {
         </section>
 
         <div className="mt-4 grid gap-4 xl:grid-cols-[1.1fr_0.9fr]">
-          <section className="rounded-[1.75rem] border border-[#087F7A]/20 bg-[#073B3A] p-4 text-white shadow-[0_18px_50px_rgba(7,59,58,0.16)] sm:p-5">
+          <section className="relative overflow-hidden rounded-[1.75rem] border border-[#087F7A]/20 bg-[#073B3A] p-4 text-white shadow-[0_18px_50px_rgba(7,59,58,0.16)] sm:p-5">
+            <img src="/ally-invest/icon-bot.svg" alt="" aria-hidden="true" className="pointer-events-none absolute -right-5 -top-5 size-24 opacity-20" />
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#62D6C9]">
@@ -525,7 +529,7 @@ function HomePage() {
 
             {active && cycle && activeLevelMeta ? (
               <>
-                <div className="mt-4 grid grid-cols-3 gap-2">
+                <div className="relative z-10 mt-4 grid grid-cols-3 gap-2">
                   <Metric label="Trade" value={money(cycle.amountCents)} />
                   <Metric label="Daily" value={"+" + money(cycleExpectedDaily)} />
                   <Metric
@@ -633,7 +637,8 @@ function HomePage() {
               />
             </div>
 
-            <div className="mt-4 flex h-20 items-end gap-1 rounded-2xl bg-brand-mist/60 p-3">
+            <div className="relative mt-4 flex h-24 items-end gap-1 overflow-hidden rounded-2xl bg-[#073B3A] p-3">
+              <img src="/ally-invest/chart-bars.svg" alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-40" />
               {totals.buckets.map((value, index) => {
                 const max = Math.max(...totals.buckets, 1);
                 const height = Math.max(8, Math.round((value / max) * 100));
@@ -650,7 +655,8 @@ function HomePage() {
           </section>
         </div>
 
-        <section className="mt-4 rounded-[1.75rem] border border-line bg-white p-4 shadow-sm sm:p-5">
+        <section className="relative mt-4 overflow-hidden rounded-[1.75rem] border border-line bg-white p-4 shadow-sm sm:p-5">
+          <img src="/ally-invest/dot-grid.svg" alt="" aria-hidden="true" className="pointer-events-none absolute -right-16 -top-10 h-36 w-56 opacity-[0.06]" />
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-brand">
@@ -678,8 +684,8 @@ function HomePage() {
                       trading >= level.minCents
                     ? "available"
                     : "locked";
-              const icons = [Crown, ChartColumn, Zap];
-              const PlanIcon = icons[index] || Layers;
+              const planAssets = ["/ally-invest/icon-crown.svg", "/ally-invest/icon-bot.svg", "/ally-invest/icon-trade.svg"];
+              const planAsset = planAssets[index] || "/ally-invest/icon-crown.svg";
 
               return (
                 <article
@@ -693,8 +699,8 @@ function HomePage() {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-3">
-                      <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-brand-mist text-brand">
-                        <PlanIcon className="size-5" />
+                      <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#073B3A]">
+                        <img src={planAsset} alt="" aria-hidden="true" className="size-10 object-contain" />
                       </span>
                       <div className="min-w-0">
                         <h3 className="truncate font-bold">{level.name}</h3>
@@ -774,10 +780,10 @@ function HomePage() {
         </section>
 
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          <section className="overflow-hidden rounded-[1.75rem] bg-[#087F7A] p-5 text-white shadow-[0_18px_50px_rgba(8,127,122,0.2)]">
+          <section className="relative overflow-hidden rounded-[1.75rem] bg-[#087F7A] bg-[url('/ally-invest/glow-wave.svg')] bg-cover bg-center p-5 text-white shadow-[0_18px_50px_rgba(8,127,122,0.2)]">
             <div className="flex items-center gap-4">
-              <div className="flex size-16 shrink-0 items-center justify-center rounded-3xl bg-white/15 text-4xl">
-                🎁
+              <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-3xl bg-[#073B3A]">
+                <img src="/ally-invest/icon-trophy.svg" alt="" aria-hidden="true" className="size-16 object-contain" />
               </div>
               <div className="min-w-0">
                 <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#DDF5F3]">
@@ -808,7 +814,7 @@ function HomePage() {
             </button>
           </section>
 
-          <section className="rounded-[1.75rem] border border-line bg-white p-5 shadow-sm">
+          <section className="relative overflow-hidden rounded-[1.75rem] border border-line bg-[#F1FAF9] bg-[url('/ally-invest/mint-surface-gradient.svg')] bg-cover bg-center p-5 shadow-sm">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-brand">
@@ -860,7 +866,8 @@ function HomePage() {
           </section>
         </div>
 
-        <section className="mt-4 rounded-[1.75rem] border border-[#087F7A]/30 bg-[#073B3A] p-5 text-white shadow-[0_18px_50px_rgba(7,59,58,0.16)]">
+        <section className="relative mt-4 overflow-hidden rounded-[1.75rem] border border-[#087F7A]/30 bg-[#073B3A] p-5 text-white shadow-[0_18px_50px_rgba(7,59,58,0.16)]">
+          <img src="/ally-invest/icon-trophy.svg" alt="" aria-hidden="true" className="pointer-events-none absolute -right-4 -top-4 size-24 opacity-20" />
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#62D6C9]">
@@ -908,7 +915,7 @@ function HomePage() {
           </div>
         </section>
 
-        <section className="mt-4 rounded-[1.75rem] border border-brand/30 bg-white p-5 shadow-sm">
+        <section className="relative mt-4 overflow-hidden rounded-[1.75rem] border border-brand/30 bg-[#F1FAF9] bg-[url('/ally-invest/mint-surface-gradient.svg')] bg-cover bg-center p-5 shadow-sm">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-brand">
               Your Journey
