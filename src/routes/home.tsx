@@ -51,7 +51,6 @@ function HomePage() {
         <img src="/ally-invest/hero-dark-gradient.svg" alt="" aria-hidden className="pointer-events-none absolute inset-0 h-[520px] w-full object-cover opacity-90" />
         <div className="pointer-events-none absolute left-1/2 top-0 size-[34rem] -translate-x-1/2 rounded-full bg-[#087F7A]/15 blur-[100px]" />
         <div className="relative mx-auto max-w-[520px] px-4 pb-10 pt-2 sm:px-5 md:max-w-[620px]">
-          <HomeHeader name={profile.name} />
           <JourneyCard profileName={profile.name} totalBalance={totalBalance} trading={trading} deposited={deposited} todayIncome={todayIncome} levelProgress={levelProgress} nextLevel={nextLevel} nextTarget={nextTarget} activeLevel={activeLevel} cycle={cycle} />
           <QuickActions />
           <ActiveTrade cycle={cycle} activeLevel={activeLevel} accrual={accrual} daysCompleted={daysCompleted} tradeProgress={tradeProgress} />
