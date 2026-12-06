@@ -230,7 +230,7 @@ function HomePage() {
                 <div className="home-trade-summary">
                   <img src="/ally-invest/icon-bot.svg" alt="" />
                   <div className="home-trade-info">
-                    <strong>{activeLevel.tier || activeLevel.name}</strong>
+                    <strong>Level {activeLevel.id}</strong>
                     <div>
                       <b>{money(cycle.amountCents)}</b>
                       <em>+</em>
@@ -331,7 +331,6 @@ function HomePage() {
                 <div><strong>Daily Check-In</strong><span>{checkedInDate === todayKey ? "Checked in today." : "Open your daily reward."}</span></div>
                 <b>{checkedInDate === todayKey ? "Claimed" : "+ " + money(nextCheckInReward)}</b>
               </button>
-              <div className={`home-mission-row ${checkedInDate === todayKey ? "is-complete" : ""}`}><span className="home-mission-icon"><CalendarCheck /></span><div><strong>Daily Check-In</strong><span>Claim your daily reward.</span></div><b>+ $0.50</b></div>
               <div className={`home-mission-row ${checkedIn ? "is-complete" : ""}`}><span className="home-mission-icon"><CheckCircle2 /></span><div><strong>Keep an Active Trade</strong><span>Maintain at least one active plan.</span></div><b>+ 20 pts</b></div>
               <div className={`home-mission-row ${referredSomeone ? "is-complete" : ""}`}><span className="home-mission-icon"><UserPlus /></span><div><strong>Refer a Friend</strong><span>Invite a friend to earn a bonus.</span></div><b>+ 50 pts</b></div>
             </div>
