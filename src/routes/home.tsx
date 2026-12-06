@@ -129,8 +129,12 @@ function HomePage() {
             onMouseEnter={() => undefined}
           >
             <div className="home-carousel-track" style={{ transform: `translate3d(-${slide * 100}%, 0, 0)` }}>
-              {CAROUSEL_SLIDES.map((item) => (
-                <article key={item.position} className={`home-carousel-slide ${item.position}`}>
+              {CAROUSEL_SLIDES.map((item, index) => (
+                <article
+                  key={item.position}
+                  className={`home-carousel-slide ${item.position} ${index === slide ? "is-active" : ""}`}
+                  aria-hidden={index !== slide}
+                >
                   <div className="home-hero-copy">
                     <h1>{item.title}</h1>
                     <p>{item.body}</p>
@@ -227,7 +231,7 @@ function HomePage() {
 function BalanceItem({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
     <div className="home-balance-item">
-      <span className="home-balance-icon">{icon}</span>
+      <span className="home-balance-icon" aria-hidden="true">{icon}</span>
       <div><span>{label}</span><strong>{value}</strong></div>
     </div>
   );
