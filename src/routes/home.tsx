@@ -4,11 +4,8 @@ import {
   ArrowUpToLine,
   Bell,
   Eye,
-  Flame,
   Layers3,
   LogOut,
-  Trophy,
-  WalletCards,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Shell } from "@/components/desk/shell";
