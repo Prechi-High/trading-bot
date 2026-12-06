@@ -18,12 +18,13 @@ export const Route = createRootRoute({
       { name: "theme-color", content: "#073B3A" },
     ],
     links: [
-      { rel: "icon", type: "image/png", href: "/assets/aistudio/Gradient_Stylized_A_Logo_38dca2d7.png" },
-      { rel: "shortcut icon", type: "image/png", href: "/assets/aistudio/Gradient_Stylized_A_Logo_38dca2d7.png" },
+      { rel: "icon", type: "image/webp", href: "/ally-invest/favicon.webp" },
+      { rel: "shortcut icon", type: "image/webp", href: "/ally-invest/favicon.webp" },
       { rel: "stylesheet", href: appCss },
+      { rel: "stylesheet", href: "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" },
       { rel: "preconnect", href: "https://telegram.org" },
       { rel: "manifest", href: "/__grok/manifest.webmanifest" },
-      { rel: "apple-touch-icon", href: "/assets/aistudio/Gradient_Stylized_A_Logo_38dca2d7.png" },
+      { rel: "apple-touch-icon", href: "/ally-invest/favicon.webp" },
       {
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap",
