@@ -920,3 +920,46 @@ body:has(.home-screen) > div { background:#021b1b; }
   68% { opacity:1; transform:translate3d(-2px,-1px,0) scale(1.055) rotate(-.5deg); filter:blur(0) drop-shadow(0 0 26px rgba(42,255,220,.42)); }
   100% { opacity:1; transform:translate3d(0,0,0) scale(1) rotate(0); filter:blur(0) drop-shadow(0 0 18px rgba(42,255,220,.28)); }
 }
+
+
+/* Global pure-white page background override */
+html,
+body {
+  background: #ffffff !important;
+  color: #073b3a;
+}
+
+.app-main {
+  background: #ffffff !important;
+}
+
+.app-main::before {
+  display: none !important;
+  background: none !important;
+}
+
+.home-screen {
+  background: #ffffff !important;
+  color: #073b3a;
+}
+
+.home-screen::before {
+  display: none !important;
+  background: none !important;
+}
+
+.home-screen__glow {
+  display: none !important;
+}
+
+.home-greeting {
+  color: #073b3a !important;
+}
+
+@media (min-width: 700px) {
+  .home-screen {
+    border-left: 0 !important;
+    border-right: 0 !important;
+    box-shadow: none !important;
+  }
+}
