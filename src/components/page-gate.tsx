@@ -2,9 +2,8 @@ import { useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 
 /**
- * Full-page gate: shows a layout-matching skeleton until the document,
- * fonts, and images are ready, then reveals the real page in one step.
- * Prevents progressive/broken first paint on every route.
+ * Full-page gate: the only startup loading state is the layout-matching skeleton.
+ * There is no percentage/progress preloader or artificial splash screen.
  */
 export function PageGate({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
@@ -15,15 +14,8 @@ export function PageGate({ children }: { children: ReactNode }) {
     setReady(false);
 
     async function waitUntilReady() {
-      const minDelay = new Promise((r) => window.setTimeout(r, 220));
       const fonts = document.fonts?.ready ?? Promise.resolve();
-      const load = new Promise<void>((resolve) => {
-        if (document.readyState === "complete") resolve();
-        else window.addEventListener("load", () => resolve(), { once: true });
-      });
-
-      await Promise.all([minDelay, fonts, load]);
-      await new Promise((r) => window.setTimeout(r, 60));
+      await fonts;
 
       if (!cancelled) setReady(true);
     }
