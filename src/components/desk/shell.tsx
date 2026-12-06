@@ -74,6 +74,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <img
             src="/ally-invest/ally-invest-logo.webp"
             alt="Ally Invest"
+            onError={(event) => { event.currentTarget.src = "/assets/aistudio/Ally_Invest_Gradient_Logo_31e36206.png"; }}
             className="h-12 w-auto max-w-[190px] object-contain transition-transform duration-200 group-hover:scale-[1.02]"
           />
         </Link>
@@ -122,6 +123,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <img
               src="/ally-invest/ally-invest-logo.svg"
               alt="Ally Invest"
+              onError={(event) => { event.currentTarget.src = "/assets/aistudio/Ally_Invest_Gradient_Logo_31e36206.png"; }}
               className="h-8 w-auto max-w-[145px] object-contain"
             />
           </Link>
