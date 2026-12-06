@@ -2297,6 +2297,56 @@ export const loadPublicLevelsFn = createServerFn({ method: "POST" }).handler(
   },
 );
 
+export const loadLeaderboardFn = createServerFn({ method: "POST" }).handler(
+  async (): Promise<{ ok: true; rows: Array<{ name: string; earningsCents: number; rank: number }> }> => {
+    const rows: Array<{ name: string; earningsCents: number }> = [];
+
+    const addDesk = (data: unknown) => {
+      const desk = parseJsonData<StoredDeskData>(data);
+      if (!desk) return;
+      const earningsCents = Array.isArray(desk.ledger)
+        ? desk.ledger
+            .filter((entry) => entry.kind === "income" && entry.status === "completed")
+            .reduce((sum, entry) => sum + Math.max(0, Number(entry.amountCents) || 0), 0)
+        : 0;
+      rows.push({
+        name: desk.profile?.name?.trim() || "Trader",
+        earningsCents,
+      });
+    };
+
+    const { getSupabaseAdmin } = await import("@/lib/supabase.server");
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const { data, error } = await supabase.from("tradebot_desk_states").select("data");
+      if (!error && Array.isArray(data)) {
+        for (const row of data as Array<{ data: unknown }>) addDesk(row.data);
+      }
+    }
+
+    if (rows.length === 0) {
+      const pgSql = await getPostgresSql();
+      if (pgSql) {
+        const data = await pgSql<{ data: unknown }>`SELECT data FROM tradebot_desk_states`;
+        for (const row of data) addDesk(row.data);
+      }
+    }
+
+    if (rows.length === 0) {
+      await withLocalStore((store) => {
+        for (const row of Object.values(store.deskStates)) addDesk(row.data);
+        return { dirty: false, result: undefined };
+      });
+    }
+
+    rows.sort((a, b) => b.earningsCents - a.earningsCents);
+    return {
+      ok: true,
+      rows: rows.slice(0, 3).map((row, index) => ({ ...row, rank: index + 1 })),
+    };
+  },
+);
+
 export const saveAdminStateFn = createServerFn({ method: "POST" })
   .validator((input: { json: string }) => input)
   .handler(async ({ data }): Promise<{ ok: true }> => {
