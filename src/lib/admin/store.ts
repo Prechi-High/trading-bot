@@ -7,7 +7,9 @@ import {
   type WithdrawalNetwork,
   type WithdrawalGateMode,
   type BonusTaskConfig,
+  type DailyCheckInConfig,
   DEFAULT_BONUS_TASK,
+  DEFAULT_DAILY_CHECK_IN,
 } from "@/lib/desk/model";
 import {
   adminUpdateUserDeskFn,
@@ -142,6 +144,7 @@ export type PlatformSettings = {
   withdrawalMinimumLevel: number;
   withdrawalNetworks: WithdrawalNetwork[];
   bonusTask: BonusTaskConfig;
+  dailyCheckIn: DailyCheckInConfig;
 };
 
 type AdminState = {
@@ -208,6 +211,10 @@ const settingsSeed = (): PlatformSettings => ({
     { id: "trc20", name: "TRC20", addressPattern: "^T[1-9A-HJ-NP-Za-km-z]{33}$", enabled: true },
     { id: "bep20", name: "BEP20", addressPattern: "^0x[a-fA-F0-9]{40}$", enabled: true },
   ],
+  dailyCheckIn: {
+    enabled: DEFAULT_DAILY_CHECK_IN.enabled,
+    days: DEFAULT_DAILY_CHECK_IN.days.map((item) => ({ ...item })),
+  },
 });
 
 function seedTasks(): AdminTask[] {
@@ -667,6 +674,13 @@ export const useAdmin = create<AdminState>()(
                   ...get().settings.globalEarningSchedule,
                   ...((parsed.settings as Partial<PlatformSettings> | undefined)?.globalEarningSchedule ?? {}),
                 },
+                dailyCheckIn: {
+                  ...get().settings.dailyCheckIn,
+                  ...((parsed.settings as Partial<PlatformSettings> | undefined)?.dailyCheckIn ?? {}),
+                  days: Array.isArray((parsed.settings as Partial<PlatformSettings> | undefined)?.dailyCheckIn?.days)
+                    ? (parsed.settings as Partial<PlatformSettings>).dailyCheckIn!.days
+                    : get().settings.dailyCheckIn.days,
+                },
               },
               savedSettings: {
                 ...get().savedSettings,
@@ -674,6 +688,13 @@ export const useAdmin = create<AdminState>()(
                 globalEarningSchedule: {
                   ...get().savedSettings.globalEarningSchedule,
                   ...((parsed.savedSettings as Partial<PlatformSettings> | undefined)?.globalEarningSchedule ?? {}),
+                },
+                dailyCheckIn: {
+                  ...get().savedSettings.dailyCheckIn,
+                  ...((parsed.savedSettings as Partial<PlatformSettings> | undefined)?.dailyCheckIn ?? {}),
+                  days: Array.isArray((parsed.savedSettings as Partial<PlatformSettings> | undefined)?.dailyCheckIn?.days)
+                    ? (parsed.savedSettings as Partial<PlatformSettings>).dailyCheckIn!.days
+                    : get().savedSettings.dailyCheckIn.days,
                 },
               },
               referralConfig:

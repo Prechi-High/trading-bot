@@ -4,6 +4,7 @@ import {
   addDays,
   computeMilestoneRewardCents,
   DEFAULT_LEVELS,
+  DEFAULT_DAILY_CHECK_IN,
   dailyIncome,
   levelById,
   type Cycle,
@@ -39,6 +40,7 @@ type StoredDeskData = {
   depositTaskCents: number;
   completedTaskIds?: string[];
   checkedInDate?: string | null;
+  checkInDay?: number;
   joinedAt?: string;
   status?: "Active" | "Inactive" | "Blocked";
   vipOverride?: string;
@@ -1552,9 +1554,41 @@ export const mutateDeskStateFn = createServerFn({ method: "POST" })
       if (data.action === "checkIn") {
         const today = now.slice(0, 10);
         if (desk.checkedInDate === today) return { ok: false as const, error: "Already checked in today." };
+
+        const configured = (admin.dailyCheckIn as any) ?? DEFAULT_DAILY_CHECK_IN;
+        const rewards = Array.isArray(configured?.days)
+          ? configured.days
+              .map((item: any) => ({ day: Math.max(1, Math.floor(Number(item?.day) || 0)), amountCents: Math.max(0, Math.round(Number(item?.amountCents) || 0)) }))
+              .filter((item: any) => item.day > 0 && item.amountCents > 0)
+              .sort((x: any, y: any) => x.day - y.day)
+          : DEFAULT_DAILY_CHECK_IN.days;
+        if (configured?.enabled === false || rewards.length === 0) {
+          return { ok: false as const, error: "Daily check-in is currently unavailable." };
+        }
+
+        const previousDate = desk.checkedInDate;
+        const previousDay = Math.max(0, Number(desk.checkInDay || 0));
+        const yesterdayDate = new Date(now);
+        yesterdayDate.setUTCDate(yesterdayDate.getUTCDate() - 1);
+        const yesterday = yesterdayDate.toISOString().slice(0, 10);
+        const maxDay = rewards[rewards.length - 1].day;
+        const nextDay = previousDate === yesterday && previousDay > 0 && previousDay < maxDay ? previousDay + 1 : 1;
+        const reward = rewards.find((item: any) => item.day === nextDay) ?? rewards[0];
+
         desk.checkedInDate = today;
+        desk.checkInDay = reward.day;
+        desk.withdrawableCents = (desk.withdrawableCents ?? 0) + reward.amountCents;
+        desk.ledger = [{
+          id: `led_${Date.now().toString(36)}`,
+          createdAt: now,
+          status: "completed",
+          kind: "income",
+          amountCents: reward.amountCents,
+          source: `Daily Check-In · Day ${reward.day}`,
+        }, ...(desk.ledger ?? [])];
+
         await save();
-        return { ok: true as const, json: JSON.stringify(desk) };
+        return { ok: true as const, amountCents: reward.amountCents, day: reward.day, json: JSON.stringify(desk) };
       }
 
       return { ok: false as const, error: "Unsupported server mutation." };
@@ -2244,7 +2278,7 @@ export const submitWithdrawalFn = createServerFn({ method: "POST" })
   });
 
 export const loadPublicLevelsFn = createServerFn({ method: "POST" }).handler(
-  async (): Promise<{ levelsJson: string | null; referralConfigJson: string | null }> => {
+  async (): Promise<{ levelsJson: string | null; referralConfigJson: string | null; dailyCheckInJson: string | null }> => {
     const { getSupabaseAdmin } = await import("@/lib/supabase.server");
     const supabase = getSupabaseAdmin();
 
@@ -2262,6 +2296,7 @@ export const loadPublicLevelsFn = createServerFn({ method: "POST" }).handler(
               ? JSON.stringify(parsed.levels)
               : null,
           referralConfigJson: parsed?.referralConfig ? JSON.stringify(parsed.referralConfig) : null,
+          dailyCheckInJson: parsed?.settings?.dailyCheckIn ? JSON.stringify(parsed.settings.dailyCheckIn) : JSON.stringify(DEFAULT_DAILY_CHECK_IN),
         };
       }
     }
@@ -2278,6 +2313,7 @@ export const loadPublicLevelsFn = createServerFn({ method: "POST" }).handler(
             ? JSON.stringify(parsed.levels)
             : null,
         referralConfigJson: parsed?.referralConfig ? JSON.stringify(parsed.referralConfig) : null,
+        dailyCheckInJson: parsed?.settings?.dailyCheckIn ? JSON.stringify(parsed.settings.dailyCheckIn) : JSON.stringify(DEFAULT_DAILY_CHECK_IN),
       };
     }
 
@@ -2291,6 +2327,7 @@ export const loadPublicLevelsFn = createServerFn({ method: "POST" }).handler(
               ? JSON.stringify(parsed.levels)
               : null,
           referralConfigJson: parsed?.referralConfig ? JSON.stringify(parsed.referralConfig) : null,
+          dailyCheckInJson: parsed?.settings?.dailyCheckIn ? JSON.stringify(parsed.settings.dailyCheckIn) : JSON.stringify(DEFAULT_DAILY_CHECK_IN),
         },
       };
     });

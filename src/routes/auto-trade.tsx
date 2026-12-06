@@ -110,8 +110,8 @@ function AutoTradePage() {
                     <Icon className="size-5" />
                   </span>
                   <div>
-                    <h3 className="font-semibold">{level.name}</h3>
-                    <p className="text-xs text-slate">{level.tier ? `${level.tier} trading tier.` : "Automated trading tier."}</p>
+                    <h3 className="font-semibold">Level {level.id}</h3>
+                    <p className="text-xs text-slate">Trading level</p>
                   </div>
                 </div>
                 <Status state={state} />

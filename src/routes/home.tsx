@@ -8,6 +8,8 @@ import {
   CheckCircle2,
   ChevronRight,
   Eye,
+  Gift,
+  X,
   Layers3,
   LogOut,
   Trophy,
@@ -63,10 +65,15 @@ function HomePage() {
   const unlockedThrough = useDesk((s) => s.unlockedThrough);
   const bonusTradeClaimed = useDesk((s) => Boolean(s.bonusTradeClaimed));
   const checkedInDate = useDesk((s) => s.checkedInDate);
+  const checkInDay = useDesk((s) => s.checkInDay);
+  const dailyCheckIn = useDesk((s) => s.dailyCheckIn);
+  const checkIn = useDesk((s) => s.checkIn);
   const loadLevels = useDesk((s) => s.loadLevels);
   const hydrateFromServer = useDesk((s) => s.hydrateFromServer);
   const tickAccrual = useDesk((s) => s.tickAccrual);
   const [slide, setSlide] = useState(0);
+  const [checkInOpen, setCheckInOpen] = useState(false);
+  const [checkInBusy, setCheckInBusy] = useState(false);
 
   useEffect(() => { void loadLevels(); }, [loadLevels]);
   useEffect(() => { if (profile.email) void hydrateFromServer(profile.email); }, [hydrateFromServer, profile.email]);
@@ -117,6 +124,10 @@ function HomePage() {
   const checkedIn = cycle?.status === "active";
   const referredSomeone = ledger.some((entry) => entry.kind === "referral" && entry.status === "completed");
   const missionDoneCount = [Boolean(checkedInDate === todayKey), checkedIn, referredSomeone].filter(Boolean).length;
+  const checkInRewards = [...(dailyCheckIn?.days ?? [])].sort((x, y) => x.day - y.day);
+  const nextCheckInDay = getNextCheckInDay(checkInDay, checkedInDate, checkInRewards);
+  const nextCheckInReward = checkInRewards.find((item) => item.day === nextCheckInDay)?.amountCents ?? 0;
+  const welcomeBonusCents = activeLevels.find((level) => level.id === 0)?.bonusGiftCents ?? 0;
   const firstName = profile.name?.trim().split(/\s+/)[0] || "Trader";
   const initials = profile.name?.trim()
     ? profile.name.trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase()
@@ -257,8 +268,8 @@ function HomePage() {
                     <div className="home-level-top">
                       <div className="home-level-icon"><LevelIcon /></div>
                       <div className="home-level-title">
-                        <strong>Level {index + 1}</strong>
-                        <span>{level.tier || level.name.replace(/^Level\s*\d+\s*[·-]?\s*/i, "")}</span>
+                        <strong>Level {level.id}</strong>
+                        <span>Trading level</span>
                       </div>
                       {isRunning ? <span className="home-level-status">Active</span> : !isEligible ? <span className="home-level-status home-level-status--locked">Locked</span> : null}
                     </div>
@@ -282,6 +293,10 @@ function HomePage() {
               <p className="home-eyebrow">STARTER BONUS</p>
               <h2>Get a bonus when you start your first trade.</h2>
               <p>Activate your first eligible trading plan and claim your starter reward.</p>
+              <div className="home-bonus-amount" aria-label={`Welcome bonus ${money(welcomeBonusCents)}`}>
+                <span>WELCOME BONUS</span>
+                <strong>{money(welcomeBonusCents)}</strong>
+              </div>
               {bonusTradeClaimed ? (
                 <span className="home-bonus-claimed"><CheckCircle2 /> Bonus claimed</span>
               ) : (
@@ -311,20 +326,84 @@ function HomePage() {
               <span className="home-mission-count">{missionDoneCount}/3 Complete</span>
             </div>
             <div className="home-mission-list">
+              <button type="button" className={"home-mission-row home-mission-row--button " + (checkedInDate === todayKey ? "is-complete" : "")} onClick={() => setCheckInOpen(true)}>
+                <span className="home-mission-icon"><CalendarCheck /></span>
+                <div><strong>Daily Check-In</strong><span>{checkedInDate === todayKey ? "Checked in today." : "Open your daily reward."}</span></div>
+                <b>{checkedInDate === todayKey ? "Claimed" : "+ " + money(nextCheckInReward)}</b>
+              </button>
               <div className={`home-mission-row ${checkedInDate === todayKey ? "is-complete" : ""}`}><span className="home-mission-icon"><CalendarCheck /></span><div><strong>Daily Check-In</strong><span>Claim your daily reward.</span></div><b>+ $0.50</b></div>
               <div className={`home-mission-row ${checkedIn ? "is-complete" : ""}`}><span className="home-mission-icon"><CheckCircle2 /></span><div><strong>Keep an Active Trade</strong><span>Maintain at least one active plan.</span></div><b>+ 20 pts</b></div>
               <div className={`home-mission-row ${referredSomeone ? "is-complete" : ""}`}><span className="home-mission-icon"><UserPlus /></span><div><strong>Refer a Friend</strong><span>Invite a friend to earn a bonus.</span></div><b>+ 50 pts</b></div>
             </div>
           </section>
 
-          <section className="home-flow-section home-leaderboard-card">
-            <div className="home-flow-heading">
-              <div><h2>Leaderboard</h2><p>Top Traders This Week</p></div>
-              <Trophy className="home-section-trophy" />
-            </div>
-            <div className="home-leaderboard-empty"><Trophy /><strong>Rankings are coming soon</strong><span>Your performance will appear here as leaderboard data becomes available.</span></div>
-          </section>
         </main>
+
+        {checkInOpen ? (
+          <div className="home-checkin-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCheckInOpen(false); }}>
+            <section className="home-checkin-modal" role="dialog" aria-modal="true" aria-labelledby="daily-checkin-title">
+              <div className="home-checkin-header">
+                <div className="home-checkin-title">
+                  <div className="home-checkin-gift"><img src="/ally-invest/slider-gift.svg" alt="" /></div>
+                  <div><p>DAILY REWARD</p><h2 id="daily-checkin-title">Daily Check-In</h2></div>
+                </div>
+                <button type="button" className="home-checkin-close" aria-label="Close" onClick={() => setCheckInOpen(false)}><X /></button>
+              </div>
+              <p className="home-checkin-subtitle">Check in each day to unlock the configured reward for that day.</p>
+              <div className="home-checkin-days">
+                {checkInRewards.map((reward) => {
+                  const claimed = nextCheckInDay != null && reward.day < nextCheckInDay;
+                  const active = reward.day === nextCheckInDay && checkedInDate !== todayKey;
+                  return (
+                    <button
+                      key={reward.day}
+                      type="button"
+                      className={"home-checkin-day " + (active ? "is-active" : "") + (claimed ? " is-claimed" : "")}
+                      disabled={!active || checkInBusy || dailyCheckIn?.enabled === false}
+                      onClick={async () => {
+                        if (!active) return;
+                        setCheckInBusy(true);
+                        try {
+                          const result = await checkIn();
+                          if (result.ok) setCheckInOpen(false);
+                        } finally {
+                          setCheckInBusy(false);
+                        }
+                      }}
+                    >
+                      <span>Day {reward.day}</span>
+                      <strong>{money(reward.amountCents)}</strong>
+                      {claimed ? <CheckCircle2 /> : active ? <Gift /> : null}
+                    </button>
+                  );
+                })}
+              </div>
+              {checkedInDate === todayKey ? (
+                <p className="home-checkin-note">You have already claimed today’s reward. Come back tomorrow for the next configured day.</p>
+              ) : nextCheckInDay == null ? (
+                <p className="home-checkin-note">Daily check-in is currently unavailable.</p>
+              ) : (
+                <p className="home-checkin-note">Today’s available reward: <strong>{money(nextCheckInReward)}</strong></p>
+              )}
+            </section>
+          </div>
+        ) : null}
+      </div>
+    </Shell>
+  );
+}
+
+function getNextCheckInDay(currentDay: number, checkedInDate: string | null, rewards: { day: number; amountCents: number }[]) {
+  if (!rewards.length) return null;
+  const today = new Date().toISOString().slice(0, 10);
+  if (checkedInDate === today) return currentDay || rewards[0].day;
+  const yesterdayDate = new Date();
+  yesterdayDate.setUTCDate(yesterdayDate.getUTCDate() - 1);
+  const yesterday = yesterdayDate.toISOString().slice(0, 10);
+  const maxDay = rewards[rewards.length - 1].day;
+  if (checkedInDate === yesterday && currentDay > 0 && currentDay < maxDay) return currentDay + 1;
+  return rewards[0].day;
+}
       </div>
     </Shell>
   );

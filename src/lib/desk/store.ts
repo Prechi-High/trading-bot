@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import {
   DEFAULT_LEVELS,
+  DEFAULT_DAILY_CHECK_IN,
   DEFAULT_REFERRAL_MILESTONES,
   LEVELS,
   addDays,
@@ -69,12 +70,14 @@ export type DeskData = {
   depositTaskCents: number;
   completedTaskIds: string[];
   checkedInDate: string | null;
+  checkInDay: number;
   joinedAt: string;
   status: "Active" | "Inactive" | "Blocked";
   vipOverride?: string;
   debugEarningEnabled?: boolean;
   debugEarningIntervalSeconds?: number;
   referralConfig: ReferralConfig;
+  dailyCheckIn: typeof DEFAULT_DAILY_CHECK_IN;
 };
 
 type DeskState = DeskData & {
@@ -124,6 +127,7 @@ export function emptyDeskData(name = "", email = ""): DeskData {
     depositTaskCents: 0,
     completedTaskIds: [],
     checkedInDate: null,
+    checkInDay: 0,
     joinedAt: new Date().toISOString(),
     status: "Active",
     referralConfig: {
@@ -169,6 +173,7 @@ function normalizeDeskData(parsed: Partial<DeskData>, fallbackName = "", fallbac
         ? Math.max(1, Math.floor(parsed.debugEarningIntervalSeconds))
         : 86400,
     referralConfig: parsed.referralConfig ?? base.referralConfig,
+    checkInDay: typeof parsed.checkInDay === "number" ? Math.max(0, Math.floor(parsed.checkInDay)) : 0,
   };
 }
 
@@ -255,6 +260,7 @@ export const useDesk = create<DeskState>()(
       hydrated: false,
       accrualAt: 0,
       levels: DEFAULT_LEVELS,
+      dailyCheckIn: { ...DEFAULT_DAILY_CHECK_IN, days: DEFAULT_DAILY_CHECK_IN.days.map((item) => ({ ...item })) },
       ...emptyDeskData(),
       setLevels: (levels) => set({ levels }),
       loadLevels: async () => {
@@ -270,6 +276,20 @@ export const useDesk = create<DeskState>()(
             const parsedCfg = JSON.parse(res.referralConfigJson) as ReferralConfig;
             if (parsedCfg && Array.isArray(parsedCfg.milestones)) {
               set({ referralConfig: parsedCfg });
+            }
+          }
+          if (res.dailyCheckInJson) {
+            const parsedCheckIn = JSON.parse(res.dailyCheckInJson) as typeof DEFAULT_DAILY_CHECK_IN;
+            if (parsedCheckIn && Array.isArray(parsedCheckIn.days)) {
+              set({
+                dailyCheckIn: {
+                  enabled: parsedCheckIn.enabled !== false,
+                  days: parsedCheckIn.days
+                    .map((item) => ({ day: Math.max(1, Math.floor(Number(item.day) || 0)), amountCents: Math.max(0, Math.round(Number(item.amountCents) || 0)) }))
+                    .filter((item) => item.day > 0 && item.amountCents > 0)
+                    .sort((x, y) => x.day - y.day),
+                },
+              });
             }
           }
         } catch {
@@ -487,7 +507,7 @@ export const useDesk = create<DeskState>()(
       checkIn: async () => {
         const result = await authoritativeMutation(get, "checkIn");
         if (!result.ok) return result;
-        return { ok: true };
+        return { ok: true, amountCents: Number(result.amountCents || 0), day: Number(result.day || 1) };
       },
     }),
     {
@@ -508,6 +528,7 @@ export const useDesk = create<DeskState>()(
         depositTaskCents: state.depositTaskCents,
         completedTaskIds: state.completedTaskIds,
         checkedInDate: state.checkedInDate,
+        checkInDay: state.checkInDay,
         joinedAt: state.joinedAt,
         status: state.status,
         vipOverride: state.vipOverride,

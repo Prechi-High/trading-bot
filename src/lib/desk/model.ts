@@ -15,6 +15,21 @@ export type EarningSchedule = {
   intervalMinutes?: number;
 };
 
+export type DailyCheckInReward = {
+  day: number;
+  amountCents: number;
+};
+
+export type DailyCheckInConfig = {
+  enabled: boolean;
+  days: DailyCheckInReward[];
+};
+
+export const DEFAULT_DAILY_CHECK_IN: DailyCheckInConfig = {
+  enabled: true,
+  days: Array.from({ length: 7 }, (_, index) => ({ day: index + 1, amountCents: 50 })),
+};
+
 export type Level = {
   id: LevelId;
   name: string;

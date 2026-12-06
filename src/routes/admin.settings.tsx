@@ -30,6 +30,7 @@ function SettingsAdmin() {
   const [wessPayAsset, setWessPayAsset] = useState<"btc" | "trx" | "usdt_trc20" | "bnb" | "usdt_bep20" | "usdc_bep20">("usdt_trc20");
   const [wessPayBusy, setWessPayBusy] = useState(false);
   const [wessPayAdminPassword, setWessPayAdminPassword] = useState("");
+  const [customCheckInDay, setCustomCheckInDay] = useState("");
 
   useEffect(() => {
     void getWessPayStatusFn().then((status) => {
@@ -126,6 +127,53 @@ function SettingsAdmin() {
       withdrawalNetworks: settings.withdrawalNetworks.map((network, itemIndex) =>
         itemIndex === index ? { ...network, ...patch } : network,
       ),
+    });
+  }
+
+  function setCheckInPreset(days: number) {
+    const existing = new Map((settings.dailyCheckIn?.days ?? []).map((item) => [item.day, item.amountCents]));
+    update({
+      dailyCheckIn: {
+        ...(settings.dailyCheckIn ?? { enabled: true, days: [] }),
+        enabled: true,
+        days: Array.from({ length: days }, (_, index) => ({
+          day: index + 1,
+          amountCents: existing.get(index + 1) ?? 50,
+        })),
+      },
+    });
+  }
+
+  function addCustomCheckInDay() {
+    const day = Math.max(1, Math.floor(Number(customCheckInDay) || 0));
+    if (!day) return;
+    const current = settings.dailyCheckIn?.days ?? [];
+    if (current.some((item) => item.day === day)) return;
+    update({
+      dailyCheckIn: {
+        ...(settings.dailyCheckIn ?? { enabled: true, days: [] }),
+        enabled: true,
+        days: [...current, { day, amountCents: 50 }].sort((x, y) => x.day - y.day),
+      },
+    });
+    setCustomCheckInDay("");
+  }
+
+  function updateCheckInDay(day: number, amountCents: number) {
+    update({
+      dailyCheckIn: {
+        ...(settings.dailyCheckIn ?? { enabled: true, days: [] }),
+        days: (settings.dailyCheckIn?.days ?? []).map((item) => item.day === day ? { ...item, amountCents: Math.max(0, amountCents) } : item),
+      },
+    });
+  }
+
+  function removeCheckInDay(day: number) {
+    update({
+      dailyCheckIn: {
+        ...(settings.dailyCheckIn ?? { enabled: true, days: [] }),
+        days: (settings.dailyCheckIn?.days ?? []).filter((item) => item.day !== day),
+      },
     });
   }
 
@@ -266,6 +314,39 @@ function SettingsAdmin() {
             <input className={inputClass} inputMode="decimal" value={(settings.minWithdrawCents / 100).toFixed(2)} onChange={(event) => update({ minWithdrawCents: Math.round(Number(event.target.value || 0) * 100) })} />
           </Field></div>
         </article>
+        <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="font-semibold">Daily Check-In Rewards</h2>
+              <p className="mt-1 text-sm text-slate">Configure the exact reward schedule members see and claim. This is stored with the platform settings in Supabase.</p>
+            </div>
+            <input type="checkbox" className="mt-1 size-5 accent-brand" checked={settings.dailyCheckIn?.enabled ?? true} onChange={(event) => update({ dailyCheckIn: { ...(settings.dailyCheckIn ?? { enabled: true, days: [] }), enabled: event.target.checked } })} />
+          </div>
+          <AdminBrief example="Choose 7, 14 or 30 days, then edit each day's reward. You can also add any custom day number. The server uses this schedule when crediting a check-in.">The database schedule is the source of truth for daily check-in rewards.</AdminBrief>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {[7, 14, 30].map((days) => (
+              <button key={days} type="button" onClick={() => setCheckInPreset(days)} className="h-9 rounded-full border border-brand px-3 text-sm font-semibold text-brand">Set {days} days</button>
+            ))}
+            <div className="flex gap-2">
+              <input className={inputClass + " w-28"} inputMode="numeric" placeholder="Custom day" value={customCheckInDay} onChange={(event) => setCustomCheckInDay(event.target.value)} />
+              <button type="button" onClick={addCustomCheckInDay} className="h-11 rounded-xl bg-brand px-3 text-sm font-semibold text-surface">Add day</button>
+            </div>
+          </div>
+          <div className="mt-3 max-h-72 space-y-2 overflow-y-auto pr-1">
+            {(settings.dailyCheckIn?.days ?? []).map((item) => (
+              <div key={item.day} className="grid grid-cols-[auto_1fr_auto] items-center gap-2 rounded-2xl border border-line p-2.5">
+                <span className="min-w-14 text-sm font-semibold">Day {item.day}</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-slate">$</span>
+                  <input className={inputClass} inputMode="decimal" value={(item.amountCents / 100).toFixed(2)} onChange={(event) => updateCheckInDay(item.day, Math.round(Number(event.target.value || 0) * 100))} />
+                </div>
+                <button type="button" onClick={() => removeCheckInDay(item.day)} className="h-10 rounded-xl border border-line px-3 text-xs font-semibold text-danger">Remove</button>
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-slate">Members can only claim the current eligible day. Missing a day resets the sequence to Day 1.</p>
+        </article>
+
         <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <h2 className="font-semibold">Withdrawal eligibility rule</h2>
           <p className="mb-3 text-sm text-slate">Choose which level rule must pass before a member can enter a withdrawal address.</p>
