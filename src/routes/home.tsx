@@ -230,7 +230,7 @@ function HomePage() {
 
 function BalanceItem({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
-    <div className="home-balance-item">
+    <div className={`home-balance-item ${label === "Total Deposited" ? "home-balance-item--deposited" : ""}`}>
       <span className="home-balance-icon" aria-hidden="true">{icon}</span>
       <div><span>{label}</span><strong>{value}</strong></div>
     </div>
