@@ -69,7 +69,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen bg-paper text-ink">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[228px] flex-col border-r border-line bg-white/90 px-4 py-5 backdrop-blur-xl lg:flex">
+      <aside className={cn("fixed inset-y-0 left-0 z-30 w-[228px] flex-col border-r border-line bg-white/90 px-4 py-5 backdrop-blur-xl", isHome ? "hidden" : "hidden lg:flex")}>
         <Link to="/home" className="group flex items-center px-1">
           <img
             src="/ally-invest/ally-invest-logo.svg"
@@ -113,7 +113,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <div className="min-w-0 lg:pl-[220px]">
+      <div className={cn("min-w-0", !isHome && "lg:pl-[220px]")}>
         <header className={cn(
           "sticky top-0 z-20 flex h-14 items-center gap-2 border-b px-4 backdrop-blur-md md:h-auto md:gap-3 md:px-6 md:py-3",
           isHome ? "border-white/10 bg-[#073B3A]/95 text-white" : "border-line bg-white/92",
