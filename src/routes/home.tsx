@@ -3,9 +3,16 @@ import {
   ArrowDownToLine,
   ArrowUpToLine,
   Bell,
+  Bot,
+  CalendarCheck,
+  CheckCircle2,
+  ChevronRight,
   Eye,
   Layers3,
   LogOut,
+  Trophy,
+  TrendingUp,
+  UserPlus,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Shell } from "@/components/desk/shell";
@@ -97,6 +104,16 @@ function HomePage() {
     ? Math.min(100, Math.round((completedDays / Math.max(1, activeLevel.durationDays)) * 100))
     : 0;
 
+  const totalEarnings = ledger
+    .filter((entry) => entry.kind === "income" && entry.status === "completed")
+    .reduce((sum, entry) => sum + Math.max(0, entry.amountCents), 0) + Math.max(0, accrual);
+  const tradeDays = cycle && activeLevel
+    ? Math.max(0, activeLevel.durationDays - cycle.daysLeft)
+    : 0;
+  const returnRate = cycle ? rateLabel(cycle.rateBps) : "—";
+  const checkedIn = cycle?.status === "active";
+  const referredSomeone = ledger.some((entry) => entry.kind === "referral" && entry.status === "completed");
+  const missionDoneCount = [Boolean(useDesk.getState().checkedInDate === todayKey), checkedIn, referredSomeone].filter(Boolean).length;
   const firstName = profile.name?.trim().split(/\s+/)[0] || "Trader";
   const initials = profile.name?.trim()
     ? profile.name.trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase()
@@ -214,15 +231,106 @@ function HomePage() {
               </>
             ) : (
               <Link to="/auto-trade" className="home-empty-trade">
-                <img src="/ally-invest/icon-bot.svg" alt="" />
-                <span>Choose a trading plan to start</span><b>›</b>
+                <Bot />
+                <span>No active trade yet — choose a trading plan to get started.</span>
+                <ChevronRight />
               </Link>
             )}
           </section>
+
+          <section className="home-flow-section">
+            <div className="home-flow-heading">
+              <div><h2>Trading Levels</h2><p>Choose a plan and grow your earnings.</p></div>
+              <Link to="/auto-trade">View All <ChevronRight /></Link>
+            </div>
+            <div className="home-level-list">
+              {activeLevels.slice(0, 3).map((level, index) => {
+                const isRunning = cycle?.status === "active" && cycle.level === level.id;
+                const isEligible = level.id === 0 || level.id <= useDesk.getState().unlockedThrough || trading >= level.minCents;
+                const icons = [Trophy, TrendingUp, Layers3];
+                const LevelIcon = icons[index] ?? Layers3;
+                return (
+                  <article key={level.id} className={`home-level-card ${isRunning ? "is-active" : ""}`}>
+                    <div className="home-level-top">
+                      <div className="home-level-icon"><LevelIcon /></div>
+                      <div className="home-level-title">
+                        <strong>Level {index + 1}</strong>
+                        <span>{level.tier || level.name.replace(/^Level\s*\d+\s*[·-]?\s*/i, "")}</span>
+                      </div>
+                      {isRunning ? <span className="home-level-status">Active</span> : !isEligible ? <span className="home-level-status home-level-status--locked">Locked</span> : null}
+                    </div>
+                    <div className="home-level-stats">
+                      <div><strong>{rateLabel(level.rateBps)}</strong><span>Daily Rate</span></div>
+                      <div><strong>{level.durationDays} Days</strong><span>Duration</span></div>
+                      <div><strong>{rangeLabel(level)}</strong><span>Deposit Range</span></div>
+                    </div>
+                    <Link to="/activate" search={{ level: level.id }} className={`home-level-button ${isRunning ? "is-disabled" : ""}`}>
+                      {isRunning ? "Active Plan" : "Activate Plan"} <ChevronRight />
+                    </Link>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="home-flow-section home-bonus-card">
+            <div className="home-bonus-art"><img src="/ally-invest/slider-gift.svg" alt="" /></div>
+            <div className="home-bonus-copy">
+              <p className="home-eyebrow">STARTER BONUS</p>
+              <h2>Get a bonus when you start your first trade.</h2>
+              <p>Activate your first eligible trading plan and claim your starter reward.</p>
+              {useDesk.getState().bonusTradeClaimed ? (
+                <span className="home-bonus-claimed"><CheckCircle2 /> Bonus claimed</span>
+              ) : (
+                <Link to="/auto-trade" className="home-bonus-button">Claim &amp; Trade Now <ChevronRight /></Link>
+              )}
+            </div>
+          </section>
+
+          <section className="home-flow-section home-performance-card">
+            <div className="home-flow-heading">
+              <div><h2>Performance Summary</h2><p>Track your live earnings and plan progress.</p></div>
+              <span className="home-live-pill">{cycle?.status === "active" ? "Active Trade" : "No Active Trade"}</span>
+            </div>
+            <div className="home-performance-chart" aria-hidden="true">
+              {[22, 30, 26, 42, 50, 64, 78, 92].map((height, index) => <span key={index} style={{ height: `${height}%` }} />)}
+            </div>
+            <div className="home-performance-stats">
+              <div><strong>{money(totalEarnings)}</strong><span>Total Earnings</span></div>
+              <div><strong>{returnRate}</strong><span>Return Rate</span></div>
+              <div><strong>{cycle && activeLevel ? `Day ${tradeDays}/${activeLevel.durationDays}` : "—"}</strong><span>Trade Duration</span></div>
+            </div>
+          </section>
+
+          <section className="home-flow-section home-missions-card">
+            <div className="home-flow-heading">
+              <div><h2>Today’s Missions</h2><p>Keep your account active and moving forward.</p></div>
+              <span className="home-mission-count">{missionDoneCount}/3 Complete</span>
+            </div>
+            <div className="home-mission-list">
+              <div className={`home-mission-row ${useDesk.getState().checkedInDate === todayKey ? "is-complete" : ""}`}><span className="home-mission-icon"><CalendarCheck /></span><div><strong>Daily Check-In</strong><span>Claim your daily reward.</span></div><b>+ $0.50</b></div>
+              <div className={`home-mission-row ${checkedIn ? "is-complete" : ""}`}><span className="home-mission-icon"><CheckCircle2 /></span><div><strong>Keep an Active Trade</strong><span>Maintain at least one active plan.</span></div><b>+ 20 pts</b></div>
+              <div className={`home-mission-row ${referredSomeone ? "is-complete" : ""}`}><span className="home-mission-icon"><UserPlus /></span><div><strong>Refer a Friend</strong><span>Invite a friend to earn a bonus.</span></div><b>+ 50 pts</b></div>
+            </div>
+          </section>
+
+          <section className="home-flow-section home-leaderboard-card">
+            <div className="home-flow-heading">
+              <div><h2>Leaderboard</h2><p>Top Traders This Week</p></div>
+              <Trophy className="home-section-trophy" />
+            </div>
+            <div className="home-leaderboard-empty"><Trophy /><strong>Rankings are coming soon</strong><span>Your performance will appear here as leaderboard data becomes available.</span></div>
+          </section>          </section>
         </main>
       </div>
     </Shell>
   );
+}
+
+function rangeLabel(level: { id: number; minCents: number; maxCents: number | null }) {
+  if (level.id === 0) return `$0 – ${Math.round((level.maxCents ?? 1000) / 100).toLocaleString("en-US")}`;
+  if (level.maxCents == null) return `${Math.round(level.minCents / 100).toLocaleString("en-US")}+ (Unlimited)`;
+  return `${Math.round(level.minCents / 100).toLocaleString("en-US")} – ${Math.round(level.maxCents / 100).toLocaleString("en-US")}`;
 }
 
 function BalanceItem({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
