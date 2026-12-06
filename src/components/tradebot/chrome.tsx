@@ -13,8 +13,8 @@ export function Mark({
 }) {
   const src =
     variant === "stacked"
-      ? "/assets/aistudio/Ally_Invest_Ribbon_Logo__1__6c4a3d16.png"
-      : "/assets/aistudio/Ally_Invest_Gradient_Logo_31e36206.png";
+      ? "/ally-invest/ally-invest-logo.webp"
+      : "/ally-invest/ally-invest-logo.webp";
   return (
     <Link to="/" className={cn("group inline-flex shrink-0 items-center", className)}>
       <img
