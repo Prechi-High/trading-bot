@@ -140,7 +140,7 @@ function HomePage() {
         <div className="home-screen__glow home-screen__glow--two" aria-hidden />
 
         <header className="home-header">
-          <img src="/ally-invest/ally-invest-logo.webp" alt="Ally Invest" className="home-header__logo" onError={(event) => { event.currentTarget.src = "/assets/aistudio/Ally_Invest_Gradient_Logo_31e36206.png"; }} />
+          <img src="/ally-invest/ally-invest-logo-new.png" alt="Ally Invest" className="home-header__logo" />
           <div className="home-header__actions">
             <Link to="/transactions" className="home-round-button" aria-label="Notifications"><Bell /></Link>
             <Link to="/account" className="home-avatar">{initials}</Link>
