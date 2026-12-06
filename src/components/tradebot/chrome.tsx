@@ -20,6 +20,7 @@ export function Mark({
       <img
         src={src}
         alt="Ally Invest"
+        onError={(event) => { event.currentTarget.src = "/assets/aistudio/Ally_Invest_Gradient_Logo_31e36206.png"; }}
         className={cn(
           "w-auto object-contain transition-transform duration-200 group-hover:scale-[1.02]",
           variant === "stacked" ? "h-20 sm:h-24" : "h-10 sm:h-11",
