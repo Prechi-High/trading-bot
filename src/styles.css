@@ -627,13 +627,8 @@
 
 /* Exact mobile Home reference screen */
 .home-screen{
-  position:relative;
-  width:min(100%, 420px);
-  min-height:calc(100vh - 0px);
-  margin:0 auto;
-  overflow:hidden;
-  color:#f3fffd;
-  background:
+  position:relative;width:min(100%,420px);min-height:100vh;margin:0 auto;overflow:hidden;
+  color:#f3fffd;background:
     radial-gradient(ellipse at 50% -8%,rgba(20,255,218,.18),transparent 38%),
     radial-gradient(ellipse at 100% 55%,rgba(0,125,111,.13),transparent 34%),
     linear-gradient(180deg,#002f2d 0%,#002321 45%,#001c1c 100%);
@@ -641,127 +636,110 @@
 }
 .home-screen::before{
   content:"";position:absolute;inset:0;pointer-events:none;
-  background:
-    linear-gradient(90deg,rgba(0,0,0,.20),transparent 14%,transparent 86%,rgba(0,0,0,.22)),
-    url("/ally-invest/dot-grid.svg") center/320px 320px;
+  background:linear-gradient(90deg,rgba(0,0,0,.20),transparent 14%,transparent 86%,rgba(0,0,0,.22)),url("/ally-invest/dot-grid.svg") center/320px 320px;
   opacity:.12;
 }
 .home-screen__glow{position:absolute;border-radius:999px;filter:blur(45px);pointer-events:none}
 .home-screen__glow--one{width:210px;height:170px;left:-90px;top:120px;background:rgba(0,255,218,.12)}
 .home-screen__glow--two{width:190px;height:190px;right:-100px;top:520px;background:rgba(0,220,189,.12)}
 .home-header,.home-content{position:relative;z-index:2}
-.home-header{
-  display:flex;align-items:center;justify-content:space-between;
-  height:68px;padding:14px 18px 8px;
-}
+.home-header{display:flex;align-items:center;justify-content:space-between;height:68px;padding:14px 18px 8px}
 .home-header__logo{width:143px;height:auto}
 .home-header__actions{display:flex;align-items:center;gap:9px}
 .home-round-button,.home-avatar{
-  display:grid;place-items:center;width:34px;height:34px;border-radius:50%;
-  text-decoration:none;color:#effffc;
-  border:1px solid rgba(119,255,238,.32);
-  background:linear-gradient(145deg,rgba(2,83,78,.76),rgba(0,38,37,.82));
-  box-shadow:inset 0 1px rgba(255,255,255,.13),0 0 18px rgba(42,246,218,.08);
+  display:grid;place-items:center;width:34px;height:34px;border-radius:50%;text-decoration:none;color:#effffc;
+  border:1px solid rgba(119,255,238,.32);background:linear-gradient(145deg,rgba(2,83,78,.76),rgba(0,38,37,.82));
+  box-shadow:inset 0 1px rgba(255,255,255,.13),0 0 18px rgba(42,246,218,.08)
 }
 .home-round-button svg{width:17px;height:17px;stroke-width:1.8}
-.home-avatar{
-  color:#073b37;background:linear-gradient(145deg,#b8fff5,#25ddc6);
-  border-color:rgba(176,255,246,.55);font-size:11px;font-weight:900;
-}
+.home-avatar{color:#073b37;background:linear-gradient(145deg,#b8fff5,#25ddc6);border-color:rgba(176,255,246,.55);font-size:11px;font-weight:900}
 .home-content{padding:0 19px 96px}
 .home-greeting{margin:11px 5px 14px;font-size:15px;font-weight:500;color:#f2fffd}
 .home-greeting span{font-size:14px}
+
 .home-hero-card{
-  position:relative;min-height:160px;overflow:hidden;border-radius:23px;
-  border:1px solid rgba(79,255,230,.80);
-  background:
-    radial-gradient(circle at 86% 30%,rgba(40,255,218,.28),transparent 30%),
-    url("/ally-invest/glass-card-bg.svg") center/cover,
-    linear-gradient(145deg,rgba(9,111,99,.86),rgba(1,52,50,.92));
-  box-shadow:
-    inset 0 1px 0 rgba(255,255,255,.20),
-    inset 0 -1px 0 rgba(0,0,0,.28),
-    0 0 0 1px rgba(27,242,214,.08),
-    0 0 30px rgba(34,255,221,.14),
-    0 18px 45px rgba(0,0,0,.28);
+  position:relative;height:160px;overflow:hidden;border-radius:23px;border:1px solid rgba(79,255,230,.82);
+  background:url("/ally-invest/glass-card-bright-bg.svg") center/cover,linear-gradient(145deg,rgba(9,111,99,.86),rgba(1,52,50,.92));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.20),inset 0 -1px 0 rgba(0,0,0,.28),0 0 0 1px rgba(27,242,214,.08),0 0 30px rgba(34,255,221,.14),0 18px 45px rgba(0,0,0,.28)
 }
 .home-hero-card::after{
   content:"";position:absolute;inset:1px;border-radius:22px;pointer-events:none;
-  background:linear-gradient(115deg,rgba(255,255,255,.14),transparent 22%,transparent 72%,rgba(88,255,235,.10));
+  background:linear-gradient(115deg,rgba(255,255,255,.16),transparent 22%,transparent 72%,rgba(88,255,235,.12));z-index:5
 }
-.home-hero-copy{position:relative;z-index:3;padding:24px 0 0 27px}
+.home-carousel-track{display:flex;width:100%;height:100%;transition:transform 720ms cubic-bezier(.22,.75,.2,1);will-change:transform}
+.home-carousel-slide{position:relative;flex:0 0 100%;height:100%;overflow:hidden}
+.home-carousel-slide::before{
+  content:"";position:absolute;inset:auto -30px -70px auto;width:210px;height:150px;border-radius:50%;
+  background:radial-gradient(circle,rgba(65,255,222,.28),transparent 68%);filter:blur(5px)
+}
+.home-carousel-slide--refer::before{background:radial-gradient(circle,rgba(79,255,222,.30),transparent 68%)}
+.home-carousel-slide--returns::before{background:radial-gradient(circle,rgba(255,205,50,.20),transparent 68%)}
+.home-carousel-slide--progress::before{background:radial-gradient(circle,rgba(48,255,206,.30),transparent 68%)}
+.home-hero-copy{position:relative;z-index:4;padding:24px 0 0 27px}
 .home-hero-copy h1{margin:0;font-size:27px;line-height:1.02;letter-spacing:-.045em;font-weight:850}
 .home-hero-copy p{margin:10px 0 0;font-size:11px;line-height:1.5;color:rgba(236,255,251,.84)}
-.home-hero-art{position:absolute;inset:0;pointer-events:none}
-.home-hero-bot{
-  position:absolute;right:45px;top:37px;width:78px;height:78px;
-  filter:drop-shadow(0 0 15px rgba(57,255,229,.30));
-  transform:rotate(-3deg);
-}
-.home-hero-chart{
-  position:absolute;right:8px;bottom:-2px;width:123px;height:106px;
-  filter:drop-shadow(0 0 13px rgba(44,255,210,.50));
-}
-.home-carousel-dots{display:flex;justify-content:center;gap:7px;margin:13px 0 17px}
-.home-carousel-dots span{width:10px;height:10px;border-radius:50%;background:rgba(116,255,236,.24)}
-.home-carousel-dots .is-active{background:#54f8df;box-shadow:0 0 12px rgba(84,248,223,.8)}
+.home-hero-art{position:absolute;inset:0;pointer-events:none;z-index:2}
+.home-carousel-image{position:absolute;object-fit:contain;user-select:none;pointer-events:none;filter:drop-shadow(0 0 17px rgba(42,255,220,.25));animation:home-float 4.5s ease-in-out infinite}
+.home-carousel-image--robot{right:17px;top:18px;width:150px;height:138px;filter:drop-shadow(0 0 18px rgba(55,255,225,.38))}
+.home-carousel-image--gift{right:17px;top:18px;width:140px;height:130px;filter:drop-shadow(0 12px 18px rgba(0,0,0,.22))}
+.home-carousel-image--coins{right:4px;bottom:-2px;width:150px;height:138px;filter:drop-shadow(0 12px 20px rgba(255,203,55,.22))}
+.home-carousel-image--growth{right:3px;bottom:-2px;width:155px;height:142px;filter:drop-shadow(0 0 20px rgba(57,255,220,.34))}
+@keyframes home-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+
+.home-carousel-dots{display:flex;justify-content:center;align-items:center;gap:7px;margin:13px 0 17px}
+.home-carousel-dots button{width:10px;height:10px;padding:0;border:0;border-radius:50%;cursor:pointer;background:rgba(116,255,236,.24);transition:all 220ms ease}
+.home-carousel-dots button.is-active{width:11px;height:11px;background:#54f8df;box-shadow:0 0 12px rgba(84,248,223,.8)}
+.home-carousel-dots button:focus-visible{outline:2px solid #a9fff2;outline-offset:3px}
+
 .home-stat-row{display:grid;grid-template-columns:1fr 1fr;gap:11px}
 .home-stat-card{
-  min-height:55px;display:flex;align-items:center;gap:9px;padding:8px 11px;
-  border:1px solid rgba(73,255,229,.16);border-radius:17px;
-  background:
-    url("/ally-invest/glass-card-mint-bg.svg") center/cover,
-    linear-gradient(145deg,rgba(7,94,87,.78),rgba(2,48,46,.84));
-  box-shadow:inset 0 1px rgba(255,255,255,.08),0 10px 26px rgba(0,0,0,.18);
+  min-height:55px;display:flex;align-items:center;gap:9px;padding:8px 11px;border:1px solid rgba(73,255,229,.16);border-radius:17px;
+  background:url("/ally-invest/glass-card-mint-bg.svg") center/cover,linear-gradient(145deg,rgba(7,94,87,.78),rgba(2,48,46,.84));
+  box-shadow:inset 0 1px rgba(255,255,255,.08),0 10px 26px rgba(0,0,0,.18)
 }
-.home-stat-card img{width:34px;height:34px;object-fit:contain;filter:drop-shadow(0 0 8px rgba(255,210,75,.25))}
+.home-stat-icon{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.9),rgba(255,255,255,.18) 26%,rgba(0,70,65,.9) 72%);box-shadow:inset 0 1px rgba(255,255,255,.32),0 0 13px rgba(50,255,220,.18)}
+.home-stat-icon svg{width:21px;height:21px;stroke-width:2.4}
+.home-stat-icon--fire svg{color:#ffe05a;fill:#ffbe2e;filter:drop-shadow(0 0 5px rgba(255,190,40,.55))}
+.home-stat-icon--gold svg{color:#ffe35a;fill:#ffc72f;filter:drop-shadow(0 0 5px rgba(255,194,42,.55))}
 .home-stat-card strong,.home-stat-card span{display:block}
 .home-stat-card strong{font-size:11px;font-weight:850;white-space:nowrap}
 .home-stat-card span{margin-top:2px;font-size:10px;color:rgba(236,255,251,.78);white-space:nowrap}
+
 .home-balance-card{
-  position:relative;overflow:hidden;margin-top:13px;border-radius:19px;
-  border:1px solid rgba(79,255,230,.25);
-  background:
-    url("/ally-invest/glass-card-bg.svg") center/cover,
-    linear-gradient(145deg,rgba(5,84,79,.82),rgba(2,45,44,.90));
-  box-shadow:inset 0 1px rgba(255,255,255,.11),0 14px 34px rgba(0,0,0,.22);
+  position:relative;overflow:hidden;margin-top:13px;border-radius:19px;border:1px solid rgba(79,255,230,.25);
+  background:url("/ally-invest/glass-card-bright-bg.svg") center/cover,linear-gradient(145deg,rgba(5,84,79,.82),rgba(2,45,44,.90));
+  box-shadow:inset 0 1px rgba(255,255,255,.11),0 14px 34px rgba(0,0,0,.22)
 }
-.home-balance-card::before{
-  content:"";position:absolute;inset:0;
-  background:radial-gradient(circle at 86% 54%,rgba(57,255,222,.17),transparent 34%);
-}
+.home-balance-card::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 86% 54%,rgba(57,255,222,.17),transparent 34%)}
 .home-balance-wave{position:absolute;right:-2px;bottom:20px;width:170px;height:86px;object-fit:cover;opacity:.95;filter:drop-shadow(0 0 7px rgba(72,255,227,.65))}
 .home-balance-heading{position:relative;z-index:2;padding:11px 14px 0}
 .home-balance-heading span{display:flex;align-items:center;gap:7px;font-size:14px;color:#f2fffd}
-.home-balance-heading span b{font-size:11px;color:#a7fff4}
+.home-balance-heading span svg{width:15px;height:15px;color:#a7fff4;stroke-width:2}
 .home-balance-heading strong{display:block;margin-top:2px;font-size:38px;line-height:1;font-weight:850;letter-spacing:-.055em}
 .home-balance-split{position:relative;z-index:2;display:grid;grid-template-columns:1fr 1fr;margin-top:18px;padding:0 10px 12px}
 .home-balance-item{display:flex;align-items:center;gap:8px;padding:0 5px}
-.home-balance-item+ .home-balance-item{border-left:1px solid rgba(255,255,255,.13);padding-left:14px}
-.home-balance-item img{width:29px;height:29px}
+.home-balance-item+.home-balance-item{border-left:1px solid rgba(255,255,255,.13);padding-left:14px}
+.home-balance-icon{display:grid;place-items:center;flex:0 0 29px;width:29px;height:29px;border-radius:9px;background:linear-gradient(145deg,rgba(32,255,226,.28),rgba(0,96,88,.55));border:1px solid rgba(96,255,234,.22);box-shadow:inset 0 1px rgba(255,255,255,.15)}
+.home-balance-icon svg{width:17px;height:17px;color:#5ff9e2;stroke-width:1.9}
 .home-balance-item span,.home-balance-item strong{display:block}
 .home-balance-item span{font-size:10px;color:rgba(235,255,251,.70)}
 .home-balance-item strong{margin-top:1px;font-size:14px;font-weight:850}
+
 .home-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:13px;margin-top:15px}
 .home-action{
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
-  min-height:64px;border-radius:16px;text-decoration:none;color:#f4fffd;
-  border:1px solid rgba(80,255,231,.25);
-  background:
-    url("/ally-invest/glass-card-mint-bg.svg") center/cover,
-    linear-gradient(145deg,rgba(7,128,115,.84),rgba(3,68,65,.90));
-  box-shadow:inset 0 1px rgba(255,255,255,.14),0 10px 25px rgba(0,0,0,.18),0 0 18px rgba(49,246,219,.08);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:64px;border-radius:16px;text-decoration:none;color:#f4fffd;
+  border:1px solid rgba(80,255,231,.25);background:url("/ally-invest/glass-card-mint-bg.svg") center/cover,linear-gradient(145deg,rgba(7,128,115,.84),rgba(3,68,65,.90));
+  box-shadow:inset 0 1px rgba(255,255,255,.14),0 10px 25px rgba(0,0,0,.18),0 0 18px rgba(49,246,219,.08)
 }
 .home-action:last-child{background:linear-gradient(145deg,#77ffe9,#27d8c0);color:#063d39;border-color:rgba(190,255,247,.8);box-shadow:0 0 22px rgba(62,244,218,.22),inset 0 1px rgba(255,255,255,.75)}
-.home-action img{width:25px;height:25px}
+.home-action__icon{display:grid;place-items:center}
+.home-action__icon svg{width:25px;height:25px;stroke-width:2.1}
 .home-action strong{font-size:12px;font-weight:800}
+
 .home-active-card{
-  margin-top:15px;padding:14px 14px 13px;border-radius:18px;
-  border:1px solid rgba(78,255,229,.27);
-  background:
-    url("/ally-invest/glass-card-bg.svg") center/cover,
-    linear-gradient(145deg,rgba(4,87,80,.82),rgba(1,45,44,.91));
-  box-shadow:inset 0 1px rgba(255,255,255,.10),0 14px 32px rgba(0,0,0,.20);
+  margin-top:15px;padding:14px 14px 13px;border-radius:18px;border:1px solid rgba(78,255,229,.27);
+  background:url("/ally-invest/glass-card-bg.svg") center/cover,linear-gradient(145deg,rgba(4,87,80,.82),rgba(1,45,44,.91));
+  box-shadow:inset 0 1px rgba(255,255,255,.10),0 14px 32px rgba(0,0,0,.20)
 }
 .home-active-heading{display:flex;justify-content:space-between;align-items:center}
 .home-active-heading h2{margin:0;font-size:16px;font-weight:850;letter-spacing:-.025em}
@@ -773,8 +751,7 @@
 .home-trade-info{min-width:0}
 .home-trade-info>strong{display:block;font-size:15px;font-weight:850}
 .home-trade-info>div{display:flex;align-items:center;gap:6px;margin-top:3px;font-size:12px;white-space:nowrap}
-.home-trade-info b{font-weight:700}
-.home-trade-info em{font-style:normal;color:#54f5dc}
+.home-trade-info b{font-weight:700}.home-trade-info em{font-style:normal;color:#54f5dc}
 .home-trade-progress{height:9px;margin:11px 0 7px;border-radius:999px;background:rgba(255,255,255,.10);overflow:hidden}
 .home-trade-progress span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#13bfa9,#69f8e2);box-shadow:0 0 13px rgba(76,250,225,.42)}
 .home-trade-earnings{font-size:10px;color:#effffb}
@@ -783,29 +760,22 @@
 .home-empty-trade{display:flex;align-items:center;gap:10px;margin-top:13px;padding:10px;border-radius:13px;color:#effffb;text-decoration:none;background:rgba(255,255,255,.04)}
 .home-empty-trade img{width:38px;height:38px}.home-empty-trade span{flex:1;font-size:11px}.home-empty-trade b{font-size:22px}
 .home-bottom-nav{
-  left:50%!important;right:auto!important;bottom:10px!important;
-  width:min(calc(100% - 24px),396px);transform:translateX(-50%);
-  border-color:rgba(0,67,64,.10)!important;background:rgba(249,255,254,.97)!important;
-  box-shadow:0 12px 35px rgba(0,0,0,.30)!important;
+  left:50%!important;right:auto!important;bottom:10px!important;width:min(calc(100% - 24px),396px);transform:translateX(-50%);
+  border-color:rgba(0,67,64,.10)!important;background:rgba(249,255,254,.97)!important;box-shadow:0 12px 35px rgba(0,0,0,.30)!important
 }
 .home-bottom-nav a{color:#183b3a!important}
 .home-bottom-nav a .text-brand{color:#00b9a5!important}
 .home-bottom-nav a:first-child{color:#073d39!important}
-.home-bottom-nav a:first-child::before{
-  content:"";position:absolute;width:48px;height:40px;margin-top:-5px;border-radius:14px;
-  background:linear-gradient(145deg,#b8fff5,#6df5df);box-shadow:0 0 18px rgba(74,245,219,.20);z-index:-1;
-}
+.home-bottom-nav a:first-child::before{content:"";position:absolute;width:48px;height:40px;margin-top:-5px;border-radius:14px;background:linear-gradient(145deg,#b8fff5,#6df5df);box-shadow:0 0 18px rgba(74,245,219,.20);z-index:-1}
 .home-bottom-nav a>span{position:relative}
-.home-bottom-nav a:nth-child(3)>span:first-child{
-  width:auto!important;height:auto!important;transform:none!important;border-radius:0!important;
-  background:none!important;box-shadow:none!important;color:inherit!important;
-}
+.home-bottom-nav a:nth-child(3)>span:first-child{width:auto!important;height:auto!important;transform:none!important;border-radius:0!important;background:none!important;box-shadow:none!important;color:inherit!important}
 .home-bottom-nav a:nth-child(3)>span:first-child svg{width:20px;height:20px}
 @media (min-width:700px){
-  .home-screen{min-height:calc(100vh - 0px);border-left:1px solid rgba(104,255,239,.06);border-right:1px solid rgba(104,255,239,.06);box-shadow:0 0 80px rgba(0,0,0,.32)}
+  .home-screen{min-height:100vh;border-left:1px solid rgba(104,255,239,.06);border-right:1px solid rgba(104,255,239,.06);box-shadow:0 0 80px rgba(0,0,0,.32)}
 }
 @media (max-width:560px){
-  .home-screen{width:100%}
-  .home-content{padding-left:18px;padding-right:18px}
-  .home-header{padding-left:17px;padding-right:17px}
+  .home-screen{width:100%}.home-content{padding-left:18px;padding-right:18px}.home-header{padding-left:17px;padding-right:17px}
+}
+@media (prefers-reduced-motion:reduce){
+  .home-carousel-track{transition:none!important}.home-carousel-image{animation:none!important}
 }
