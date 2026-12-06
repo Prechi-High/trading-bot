@@ -42,6 +42,8 @@ import { useDesk } from "@/lib/desk/store";
 import { getEarningScheduleStatusFn, loadLeaderboardFn } from "@/lib/tradebot/storage";
 import { cn } from "@/lib/utils";
 
+type LeaderboardRow = { name: string; earningsCents: number; rank: number };
+
 export const Route = createFileRoute("/home")({
   component: HomePage,
 });
@@ -77,7 +79,7 @@ function HomePage() {
     releasedAmountCents: number;
   } | null>(null);
   const [countdownSeconds, setCountdownSeconds] = useState<number | null>(null);
-  const [leaderboard, setLeaderboard] = useState<Array<{ name: string; earningsCents: number; rank: number }>>([]);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardRow[]>([]);
   // Prevent an older background schedule request from overwriting the fresh
   // post-claim server state. This matters when a poll was already in flight
   // while the user clicked Collect Earning.
