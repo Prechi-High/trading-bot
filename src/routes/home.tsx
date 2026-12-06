@@ -1,8 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Bell, ChartColumn, Check, ChevronRight, Eye, Sparkles, Trophy, Users } from "lucide-react";
+import { Bell, Check, ChevronRight, Eye, LogOut, Sparkles, Target, TrendingUp } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { Shell } from "@/components/desk/shell";
-import { DEFAULT_LEVELS, dailyIncome, money, rangeLabel, rateLabel, type Cycle, type Level } from "@/lib/desk/model";
+import { dailyIncome, greeting, money, rangeLabel, rateLabel, type Cycle, type Level } from "@/lib/desk/model";
 import { useDesk } from "@/lib/desk/store";
 import { cn } from "@/lib/utils";
 
@@ -19,201 +19,489 @@ function HomePage() {
   const checkedInDate = useDesk((s) => s.checkedInDate);
   const referralConfig = useDesk((s) => s.referralConfig);
   const unlockedThrough = useDesk((s) => s.unlockedThrough);
-  const levels = useDesk((s) => s.levels?.length ? s.levels : DEFAULT_LEVELS);
+  const bonusTradeClaimed = useDesk((s) => s.bonusTradeClaimed);
+  const levels = useDesk((s) => s.levels);
   const loadLevels = useDesk((s) => s.loadLevels);
   const hydrateFromServer = useDesk((s) => s.hydrateFromServer);
   const tickAccrual = useDesk((s) => s.tickAccrual);
 
   useEffect(() => { void loadLevels(); }, [loadLevels]);
   useEffect(() => { if (profile.email) void hydrateFromServer(profile.email); }, [hydrateFromServer, profile.email]);
-  useEffect(() => { const id = window.setInterval(tickAccrual, 2000); return () => window.clearInterval(id); }, [tickAccrual]);
+  useEffect(() => {
+    const id = window.setInterval(tickAccrual, 2000);
+    return () => window.clearInterval(id);
+  }, [tickAccrual]);
 
-  const activeLevels = useMemo(() => levels.filter((l) => l.status !== "Inactive").sort((a, b) => a.id - b.id), [levels]);
-  const totalBalance = withdrawable + trading + accrual;
-  const deposited = ledger.filter((e) => e.kind === "deposit" && e.status === "completed").reduce((s, e) => s + Math.max(0, e.amountCents), 0);
-  const today = new Date().toISOString().slice(0, 10);
-  const todayIncome = ledger.filter((e) => e.kind === "income" && e.status === "completed" && e.createdAt.slice(0, 10) === today).reduce((s, e) => s + Math.max(0, e.amountCents), 0);
-  const activeLevel = cycle ? activeLevels.find((l) => l.id === cycle.level) || null : null;
-  const daysCompleted = cycle && activeLevel ? Math.max(0, activeLevel.durationDays - cycle.daysLeft) : 0;
-  const tradeProgress = cycle && activeLevel ? Math.min(100, Math.round(daysCompleted / Math.max(1, activeLevel.durationDays) * 100)) : 0;
-  const nextLevel = activeLevels.find((l) => l.id > (cycle?.level ?? unlockedThrough)) || null;
-  const nextTarget = nextLevel?.minCents || 0;
-  const levelProgress = nextTarget > 0 ? Math.min(100, Math.round(trading / nextTarget * 100)) : (cycle ? tradeProgress : 70);
-  const missionState = [checkedInDate === today, cycle?.status === "active", referrals.length > 0];
-  const leaderboard = [
-    { name: profile.name || "You", value: totalBalance, mine: true },
-    ...referrals.filter((r) => r.status === "active").sort((a, b) => (b.activatedLevelCents ?? b.depositCents ?? 0) - (a.activatedLevelCents ?? a.depositCents ?? 0)).slice(0, 2).map((r) => ({ name: r.name, value: r.activatedLevelCents ?? r.depositCents ?? 0, mine: false }))
-  ].sort((a, b) => b.value - a.value).slice(0, 3);
+  const activeLevels = useMemo(
+    () => levels.filter((level) => level.status !== "Inactive").sort((a, b) => a.id - b.id),
+    [levels],
+  );
+
+  const totalBalance = Math.max(0, withdrawable + trading + accrual);
+  const deposited = ledger
+    .filter((entry) => entry.kind === "deposit" && entry.status === "completed")
+    .reduce((sum, entry) => sum + Math.max(0, entry.amountCents), 0);
+
+  const today = new Date();
+  const todayKey = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, "0"), String(today.getDate()).padStart(2, "0")].join("-");
+  const todayIncome = ledger
+    .filter((entry) => entry.kind === "income" && entry.status === "completed" && entry.createdAt.slice(0, 10) === todayKey)
+    .reduce((sum, entry) => sum + Math.max(0, entry.amountCents), 0) + Math.max(0, accrual);
+
+  const activeLevel = cycle ? activeLevels.find((level) => level.id === cycle.level) || null : null;
+  const completedDays = cycle && activeLevel ? Math.max(0, activeLevel.durationDays - cycle.daysLeft) : 0;
+  const tradeProgress = cycle && activeLevel
+    ? Math.min(100, Math.round((completedDays / Math.max(1, activeLevel.durationDays)) * 100))
+    : 0;
+
+  const nextLevel = activeLevels.find((level) => level.id > (cycle ? cycle.level : unlockedThrough)) || null;
+  const nextTarget = nextLevel ? nextLevel.minCents : (activeLevel ? (activeLevel.maxCents || 0) : 0);
+  const journeyProgress = nextTarget > 0
+    ? Math.min(100, Math.round((trading / nextTarget) * 100))
+    : (cycle ? tradeProgress : 0);
+
+  const missionState = [
+    checkedInDate === todayKey,
+    cycle?.status === "active",
+    referrals.some((referral) => referral.status === "active"),
+  ];
+
+  const streakDays = deriveStreak(ledger);
+  const leaderboard = buildLeaderboard(profile.name || "Trader", totalBalance, referrals);
+  const performanceBars = buildPerformanceBars({
+    totalBalance,
+    trading,
+    todayIncome,
+    progress: tradeProgress || journeyProgress,
+    duration: activeLevel?.durationDays || 0,
+  });
 
   return (
     <Shell>
-      <div className="home-design relative -mx-4 -my-5 min-h-[calc(100vh-3.5rem)] overflow-hidden bg-[#021817] text-[#F5FFFE] md:-mx-6 md:-my-7">
-        <img src="/ally-invest/hero-dark-gradient.svg" alt="" aria-hidden className="pointer-events-none absolute inset-0 h-[520px] w-full object-cover opacity-90" />
-        <div className="pointer-events-none absolute left-1/2 top-0 size-[34rem] -translate-x-1/2 rounded-full bg-[#087F7A]/15 blur-[100px]" />
-        <div className="relative mx-auto max-w-[520px] px-4 pb-10 pt-2 sm:px-5 md:max-w-[620px]">
-          <JourneyCard profileName={profile.name} totalBalance={totalBalance} trading={trading} deposited={deposited} todayIncome={todayIncome} levelProgress={levelProgress} nextLevel={nextLevel} nextTarget={nextTarget} activeLevel={activeLevel} cycle={cycle} />
-          <QuickActions />
-          <ActiveTrade cycle={cycle} activeLevel={activeLevel} accrual={accrual} daysCompleted={daysCompleted} tradeProgress={tradeProgress} />
-          <TradingLevels levels={activeLevels} cycle={cycle} trading={trading} unlockedThrough={unlockedThrough} />
-          <StarterBonus level={activeLevels[0]} />
-          <Performance cycle={cycle} activeLevel={activeLevel} todayIncome={todayIncome} accrual={accrual} />
-          <Missions state={missionState} cycle={cycle} activeLevel={activeLevel} referrals={referrals} referralConfig={referralConfig} />
-          <Leaderboard entries={leaderboard} />
-          <JourneyFlow />
+      <div className="ally-home min-h-screen overflow-hidden text-white">
+        <HomeTopBar name={profile.name} />
+
+        <div className="ally-home__ambient" aria-hidden="true">
+          <span className="ambient ambient-a" />
+          <span className="ambient ambient-b" />
+          <span className="ambient ambient-c" />
+          <span className="ambient ambient-d" />
+          <span className="ambient-grid" />
         </div>
+
+        <main className="ally-home__content">
+          <div className="ally-home__columns">
+            <section className="ally-column">
+              <JourneySection
+                name={profile.name}
+                totalBalance={totalBalance}
+                trading={trading}
+                deposited={deposited}
+                todayIncome={todayIncome}
+                journeyProgress={journeyProgress}
+                nextLevel={nextLevel}
+                nextTarget={nextTarget}
+                activeLevel={activeLevel}
+                streakDays={streakDays}
+              />
+              <QuickActions />
+              <ActiveTrade cycle={cycle} activeLevel={activeLevel} accrual={accrual} completedDays={completedDays} tradeProgress={tradeProgress} />
+            </section>
+
+            <section className="ally-column">
+              <TradingLevels levels={activeLevels} cycle={cycle} trading={trading} unlockedThrough={unlockedThrough} />
+              <StarterBonus level={activeLevels[0]} claimed={Boolean(bonusTradeClaimed)} />
+            </section>
+
+            <section className="ally-column">
+              <Performance cycle={cycle} activeLevel={activeLevel} todayIncome={todayIncome} bars={performanceBars} />
+              <Missions state={missionState} cycle={cycle} activeLevel={activeLevel} referrals={referrals} referralConfig={referralConfig} />
+              <Leaderboard entries={leaderboard} />
+            </section>
+          </div>
+          <JourneyFlow />
+        </main>
       </div>
     </Shell>
   );
 }
 
-function HomeHeader({ name }: { name: string }) {
-  return <header className="flex items-center justify-between py-2">
-    <img src="/ally-invest/ally-invest-logo.svg" alt="Ally Invest" className="h-9 w-auto max-w-[155px]" />
-    <div className="flex items-center gap-2">
-      <button type="button" className="glass-icon"><Bell className="size-4" /></button>
-      <Link to="/account" className="flex size-9 items-center justify-center rounded-full bg-[#62D6C9] text-[11px] font-black text-[#073B3A]">{initials(name || "PO")}</Link>
-    </div>
-  </header>;
+function HomeTopBar({ name }: { name: string }) {
+  const first = name.trim().split(" ")[0] || "Trader";
+  const initials = name.trim()
+    ? name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()
+    : "TR";
+
+  return (
+    <header className="ally-home__topbar">
+      <div className="ally-home__brand">
+        <img src="/ally-invest/ally-invest-logo.svg" alt="Ally Invest" className="ally-home__logo" />
+        <span className="ally-home__divider" />
+        <div>
+          <p className="ally-home__eyebrow">Home Screen</p>
+          <h1>Complete Flow &amp; Key Sections</h1>
+        </div>
+      </div>
+
+      <nav className="ally-home__journey-nav" aria-label="Trading journey">
+        <Link to="/auto-trade"><span>◎</span> Trade</Link>
+        <span className="nav-dot">•</span>
+        <Link to="/income">Earn</Link>
+        <span className="nav-dot">•</span>
+        <Link to="/income">Progress</Link>
+        <span className="nav-dot">•</span>
+        <Link to="/withdrawal">Withdraw</Link>
+      </nav>
+
+      <div className="ally-home__user-actions">
+        <Link to="/transactions" className="home-icon-button" aria-label="Activity"><Bell className="size-4" /></Link>
+        <Link to="/account" className="home-avatar" title={first}>{initials}</Link>
+        <Link to="/account" className="home-icon-button" aria-label="Profile"><LogOut className="size-4 rotate-180" /></Link>
+      </div>
+    </header>
+  );
 }
 
-function JourneyCard({ totalBalance, trading, deposited, todayIncome, levelProgress, nextLevel, nextTarget, activeLevel, cycle, profileName }: { totalBalance: number; trading: number; deposited: number; todayIncome: number; levelProgress: number; nextLevel: Level | null; nextTarget: number; activeLevel: Level | null; cycle: Cycle | null; profileName: string }) {
-  return <section className="glass-panel hero-panel mt-2">
-    <img src="/ally-invest/progress-arrow.svg" alt="" aria-hidden className="pointer-events-none absolute right-0 top-8 w-36 opacity-80" />
-    <div className="relative z-10">
-      <p className="text-[13px] font-medium text-[#B9E8E2]">{greeting()}, {firstName(profileName) || "Trader"} 👋</p>
-      <h1 className="mt-0.5 text-[27px] font-black tracking-[-.045em]">Your Trading Journey</h1>
-      <p className="mt-1 max-w-[330px] text-[12px] leading-5 text-white/60">Grow your capital, complete levels, earn daily and withdraw anytime.</p>
-      <div className="mt-5 grid grid-cols-[126px_1fr] items-center gap-4">
-        <ProgressRing value={levelProgress} activeLevel={activeLevel} />
-        <div className="min-w-0">
-          <p className="text-[10px] text-white/45">Next Level</p>
-          <p className="mt-0.5 text-[15px] font-black text-[#62D6C9]">{nextLevel ? (Math.max(0, 100 - levelProgress) + "% to Level " + (nextLevel.id + 1)) : "All levels unlocked"}</p>
-          <div className="mt-2.5 h-2.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-[#087F7A] via-[#62D6C9] to-[#DDF5F3] shadow-[0_0_16px_rgba(98,214,201,.7)]" style={{ width: levelProgress + "%" }} /></div>
-          <div className="mt-2 flex items-center justify-between text-[11px]"><span className="text-white/60">{money(trading)} / {money(nextTarget)}</span><ChevronRight className="size-4 text-white/70" /></div>
+function JourneySection(props: {
+  name: string;
+  totalBalance: number;
+  trading: number;
+  deposited: number;
+  todayIncome: number;
+  journeyProgress: number;
+  nextLevel: Level | null;
+  nextTarget: number;
+  activeLevel: Level | null;
+  streakDays: number;
+}) {
+  return (
+    <section className="glass-card glass-card--hero">
+      <div className="section-atmosphere section-atmosphere--hero" />
+      <div className="hero-copy">
+        <p className="greeting">{greeting()}, {firstName(props.name)} <span className="wave">👋</span></p>
+        <h2>Your Trading Journey</h2>
+        <p className="hero-subtitle">Grow your capital, complete levels, earn daily and withdraw anytime.</p>
+      </div>
+
+      <img src="/ally-invest/progress-arrow.svg" alt="" aria-hidden className="hero-growth-art" />
+
+      <div className="journey-progress-row">
+        <ProgressRing value={props.journeyProgress} activeLevel={props.activeLevel} />
+        <div className="next-level">
+          <p className="muted-label">Next Level</p>
+          <h3>{props.nextLevel ? (Math.max(0, 100 - props.journeyProgress) + "% to Level " + (props.nextLevel.id + 1)) : "Journey complete"}</h3>
+          <div className="glow-progress"><span style={{ width: props.journeyProgress + "%" }} /></div>
+          <div className="next-level-meta">
+            <span>{money(props.trading)} / {money(props.nextTarget)}</span>
+            <ChevronRight className="size-4" />
+          </div>
         </div>
       </div>
-      <div className="mt-4 grid grid-cols-2 gap-2.5">
-        <div className="small-stat"><img src="/ally-invest/fire-premium.svg" alt="" className="size-11" /><div><p className="text-[12px] font-bold">3 Day Streak</p><p className="text-[10px] text-white/50">Keep it up!</p></div></div>
-        <div className="small-stat"><img src="/ally-invest/trophy-premium.svg" alt="" className="size-11" /><div><p className="text-[12px] font-bold">Today's Earn</p><p className="text-[15px] font-black">{money(todayIncome)}</p></div></div>
-      </div>
-      <div className="balance-card mt-3.5">
-        <div className="relative z-10 flex items-start justify-between"><div><p className="flex items-center gap-1.5 text-[12px] font-medium text-white/75"><Eye className="size-4 text-[#62D6C9]" />Total Balance</p><p className="mt-0.5 text-[34px] font-black tracking-[-.055em]">{money(totalBalance)}</p></div><Sparkles className="size-4 text-[#62D6C9]" /></div>
-        <img src="/ally-invest/glow-wave.svg" alt="" aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-24 w-full object-cover opacity-55" />
-        <div className="relative z-10 mt-4 grid grid-cols-2 divide-x divide-white/10">
-          <BalanceItem icon="/ally-invest/icon-layers.svg" label="Trading Balance" value={money(trading)} />
-          <BalanceItem icon="/ally-invest/icon-wallet.svg" label="Total Deposited" value={money(deposited)} />
+
+      <div className="mini-stats">
+        <div className="mini-stat glass-subcard">
+          <img src="/ally-invest/fire-premium.svg" alt="" />
+          <div><strong>{props.streakDays} Day Streak</strong><span>{props.streakDays > 0 ? "Keep it up!" : "Check in to start"}</span></div>
+        </div>
+        <div className="mini-stat glass-subcard">
+          <img src="/ally-invest/trophy-premium.svg" alt="" />
+          <div><strong>Today's Earn</strong><span>{money(props.todayIncome)}</span></div>
         </div>
       </div>
-    </div>
-  </section>;
+
+      <div className="balance-card">
+        <div className="balance-wave" aria-hidden="true"><img src="/ally-invest/glow-wave.svg" alt="" /></div>
+        <div className="balance-top">
+          <div><p><Eye className="size-4" /> Total Balance</p><strong>{money(props.totalBalance)}</strong></div>
+          <Sparkles className="size-5 balance-sparkle" />
+        </div>
+        <div className="balance-split">
+          <BalanceMetric icon="/ally-invest/icon-layers.svg" label="Trading Balance" value={money(props.trading)} />
+          <BalanceMetric icon="/ally-invest/icon-wallet.svg" label="Total Deposited" value={money(props.deposited)} />
+        </div>
+      </div>
+    </section>
+  );
 }
 
 function ProgressRing({ value, activeLevel }: { value: number; activeLevel: Level | null }) {
-  return <div className="mx-auto flex size-[122px] items-center justify-center rounded-full p-[8px]" style={{ background: "conic-gradient(#62D6C9 " + value + "%, rgba(255,255,255,.10) 0)" }}>
-    <div className="flex size-full flex-col items-center justify-center rounded-full bg-[#063533] text-center shadow-[inset_0_0_30px_rgba(0,0,0,.2)]">
-      <img src="/ally-invest/icon-crown.svg" alt="" className="size-5" />
-      <span className="text-[11px] font-bold text-white/75">Level {activeLevel ? activeLevel.id + 1 : 1}</span>
-      <span className="text-[19px] font-black">{Math.round(value)}%</span>
+  const safe = Math.max(0, Math.min(100, value));
+  return (
+    <div className="progress-ring" style={{ background: "conic-gradient(#58f5dd " + safe + "%, rgba(255,255,255,.08) 0)" }}>
+      <div className="progress-ring__inner">
+        <img src="/ally-invest/icon-crown.svg" alt="" />
+        <strong>Level {activeLevel ? activeLevel.id + 1 : 1}</strong>
+        <span>{Math.round(safe)}%</span>
+      </div>
     </div>
-  </div>;
+  );
 }
 
-function BalanceItem({ icon, label, value }: { icon: string; label: string; value: string }) {
-  return <div className="flex min-w-0 items-center gap-2.5 px-1 first:pr-3 last:pl-3"><img src={icon} alt="" className="size-7 shrink-0" /><div className="min-w-0"><p className="truncate text-[9px] text-white/45">{label}</p><p className="text-[12px] font-black">{value}</p></div></div>;
+function BalanceMetric({ icon, label, value }: { icon: string; label: string; value: string }) {
+  return <div className="balance-metric"><img src={icon} alt="" /><div><span>{label}</span><strong>{value}</strong></div></div>;
 }
 
 function QuickActions() {
-  return <section className="mt-3 grid grid-cols-3 gap-2.5">
-    <QuickAction to="/deposit" icon="/ally-invest/icon-deposit.svg" label="Deposit" primary />
-    <QuickAction to="/withdrawal" icon="/ally-invest/icon-withdraw.svg" label="Withdraw" />
-    <QuickAction to="/auto-trade" icon="/ally-invest/icon-trade.svg" label="Trade" primary />
-  </section>;
-}
-function QuickAction({ to, icon, label, primary }: { to: any; icon: string; label: string; primary?: boolean }) {
-  return <Link to={to} className={cn("quick-action", primary && "quick-action-primary")}><img src={icon} alt="" className="size-8" /><span>{label}</span></Link>;
-}
-
-function ActiveTrade({ cycle, activeLevel, accrual, daysCompleted, tradeProgress }: { cycle: Cycle | null; activeLevel: Level | null; accrual: number; daysCompleted: number; tradeProgress: number }) {
-  return <section className="glass-panel mt-3">
-    <div className="flex items-center justify-between"><div><p className="text-[14px] font-black">Your Active Trade</p><p className="mt-0.5 text-[11px] text-white/50">{activeLevel?.name || "No active plan"}</p></div><span className={cn("rounded-full px-2.5 py-1 text-[9px] font-black uppercase", cycle?.status === "active" ? "bg-[#B9FF58] text-[#073B3A]" : "bg-white/10 text-white/45")}>{cycle?.status === "active" ? "Live" : "Idle"}</span></div>
-    {cycle?.status === "active" && activeLevel ? <><div className="mt-3 grid grid-cols-3 gap-2"><Metric value={money(cycle.amountCents)} label="Capital" /><Metric value={rateLabel(cycle.rateBps)} label="Daily Rate" /><Metric value={"Day " + daysCompleted + "/" + activeLevel.durationDays} label="Duration" /></div><div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-[#087F7A] to-[#62D6C9]" style={{ width: tradeProgress + "%" }} /></div><div className="mt-2 flex justify-between text-[10px] text-white/45"><span>Accrued earnings</span><strong className="text-[#62D6C9]">{money(accrual)}</strong></div></> : <Link to="/auto-trade" className="mt-3 flex items-center justify-between rounded-xl bg-white/[.04] px-3 py-3 text-[11px] text-white/55">Choose a plan to start <ChevronRight className="size-4 text-[#62D6C9]" /></Link>}
-  </section>;
+  return (
+    <section className="quick-actions glass-card">
+      <QuickAction to="/deposit" icon="/ally-invest/icon-deposit.svg" title="Deposit" subtitle="Add funds instantly" />
+      <QuickAction to="/withdrawal" icon="/ally-invest/icon-withdraw.svg" title="Withdraw" subtitle="Cash out your earnings" />
+      <QuickAction to="/auto-trade" icon="/ally-invest/icon-trade.svg" title="Trade" subtitle="Choose or manage a plan" />
+    </section>
+  );
 }
 
-function TradingLevels({ levels, cycle, trading, unlockedThrough }: { levels: Level[]; cycle: Cycle | null; trading: number; unlockedThrough: number }) {
-  return <section className="mt-5"><div className="flex items-end justify-between"><div><h2 className="text-[22px] font-black tracking-[-.03em]">Trading Levels</h2><p className="text-[11px] text-white/50">Choose a plan and grow your earnings.</p></div><Link to="/auto-trade" className="text-[11px] font-black text-[#62D6C9]">View All →</Link></div><div className="mt-3 space-y-2.5">{levels.slice(0, 3).map((level, index) => <PlanCard key={level.id} level={level} index={index} cycle={cycle} trading={trading} unlockedThrough={unlockedThrough} />)}</div><div className="mt-3 flex justify-center gap-1.5"><span className="h-1.5 w-6 rounded-full bg-[#62D6C9]" /><span className="h-1.5 w-1.5 rounded-full bg-white/20" /><span className="h-1.5 w-1.5 rounded-full bg-white/20" /></div></section>;
+function QuickAction({ to, icon, title, subtitle }: { to: string; icon: string; title: string; subtitle: string }) {
+  return <Link to={to} className="quick-action"><span className="quick-action__icon"><img src={icon} alt="" /></span><span className="quick-action__copy"><strong>{title}</strong><small>{subtitle}</small></span></Link>;
 }
 
-function PlanCard({ level, index, cycle, trading, unlockedThrough }: { level: Level; index: number; cycle: Cycle | null; trading: number; unlockedThrough: number }) {
-  const active = cycle?.status === "active" && cycle.level === level.id;
-  const eligible = level.id === 0 || level.id <= unlockedThrough || trading >= level.minCents;
+function ActiveTrade(props: {
+  cycle: Cycle | null;
+  activeLevel: Level | null;
+  accrual: number;
+  completedDays: number;
+  tradeProgress: number;
+}) {
+  return (
+    <section className="glass-card active-trade-card">
+      <div className="card-heading">
+        <div><h3>Your Active Trade</h3><p>{props.activeLevel?.tier || props.activeLevel?.name || "No active plan"}</p></div>
+        <span className={cn("status-pill", props.cycle?.status === "active" ? "status-pill--live" : "status-pill--idle")}>{props.cycle?.status === "active" ? "LIVE" : "IDLE"}</span>
+      </div>
+
+      {props.cycle?.status === "active" && props.activeLevel ? (
+        <>
+          <div className="trade-inline-metrics">
+            <div><span>Capital</span><strong>{money(props.cycle.amountCents)}</strong></div>
+            <div><span>Rate</span><strong>{rateLabel(props.cycle.rateBps)}</strong></div>
+            <div><span>Day</span><strong>{props.completedDays}/{props.activeLevel.durationDays}</strong></div>
+          </div>
+          <div className="trade-progress"><span style={{ width: props.tradeProgress + "%" }} /></div>
+          <div className="trade-footer"><span>Earnings</span><strong>{money(props.accrual)}</strong></div>
+        </>
+      ) : (
+        <Link to="/auto-trade" className="empty-trade"><span>Choose a plan to start trading</span><ChevronRight className="size-4" /></Link>
+      )}
+    </section>
+  );
+}
+
+function TradingLevels(props: { levels: Level[]; cycle: Cycle | null; trading: number; unlockedThrough: number }) {
+  return (
+    <section className="levels-section">
+      <div className="section-title-row">
+        <div><h2>Trading Levels</h2><p>Choose a plan and grow your earnings.</p></div>
+        <Link to="/auto-trade">View All →</Link>
+      </div>
+      <div className="levels-stack">
+        {props.levels.slice(0, 3).map((level, index) => (
+          <PlanCard key={level.id} level={level} index={index} cycle={props.cycle} trading={props.trading} unlockedThrough={props.unlockedThrough} />
+        ))}
+      </div>
+      <div className="level-dots" aria-hidden="true"><span className="active" /><span /><span /></div>
+    </section>
+  );
+}
+
+function PlanCard(props: { level: Level; index: number; cycle: Cycle | null; trading: number; unlockedThrough: number }) {
+  const active = props.cycle?.status === "active" && props.cycle.level === props.level.id;
+  const eligible = props.level.id === 0 || props.level.id <= props.unlockedThrough || props.trading >= props.level.minCents;
   const icons = ["/ally-invest/icon-crown.svg", "/ally-invest/icon-income.svg", "/ally-invest/icon-bolt.svg"];
-  return <article className={cn("plan-card", active && "plan-card-active")}><img src="/ally-invest/glow-wave.svg" alt="" aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-20 w-full object-cover opacity-25" />{index === 0 && <span className="popular-badge">Popular</span>}<div className="relative z-10 flex items-center gap-3"><img src={icons[index] || icons[0]} alt="" className="size-10" /><div className="min-w-0"><p className="text-[17px] font-black">Level {level.id + 1}</p><p className="text-[11px] text-white/55">{level.tier || level.name}</p></div>{active && <span className="ml-auto rounded-full bg-[#B9FF58] px-2 py-1 text-[8px] font-black text-[#073B3A]">LIVE</span>}</div><div className="relative z-10 mt-3 grid grid-cols-3 divide-x divide-white/10 rounded-2xl bg-[#032a29]/70 py-2.5 text-center"><PlanMetric value={rateLabel(level.rateBps)} label="Daily Rate" /><PlanMetric value={level.durationDays + " Days"} label="Duration" /><PlanMetric value={rangeLabel(level).replace(" (", " · ").replace(")", "")} label="Deposit Range" /></div><Link to="/activate" search={{ level: level.id }} className={cn("relative z-10 mt-2.5 flex h-10 items-center justify-center rounded-full text-[11px] font-black", eligible ? "bg-gradient-to-r from-[#62D6C9] to-[#DDF5F3] text-[#073B3A] shadow-[0_0_20px_rgba(98,214,201,.18)]" : "pointer-events-none bg-white/10 text-white/35")}>{active ? "Active Plan" : eligible ? "Activate Plan →" : "Unlock with higher deposit"}</Link></article>;
+
+  return (
+    <article className={cn("plan-glass-card", active && "plan-glass-card--active")}>
+      <div className="plan-card-glow" />
+      {props.index === 0 ? <span className="popular-badge">Popular</span> : null}
+      <div className="plan-card-top">
+        <span className="plan-icon"><img src={icons[props.index] || icons[0]} alt="" /></span>
+        <div><strong>Level {props.level.id + 1}</strong><span>{props.level.tier || props.level.name}</span></div>
+        {active ? <em>LIVE</em> : null}
+      </div>
+      <div className="plan-metrics">
+        <PlanMetric value={rateLabel(props.level.rateBps)} label="Daily Rate" />
+        <PlanMetric value={props.level.durationDays + " Days"} label="Duration" />
+        <PlanMetric value={rangeLabel(props.level).replace(" (", " · ").replace(")", "")} label="Deposit Range" />
+      </div>
+      <Link to="/activate" search={{ level: props.level.id }} className={cn("plan-button", !eligible && "plan-button--locked")}>
+        {active ? "Active Plan" : eligible ? "Activate Plan →" : "Unlock with higher deposit"}
+      </Link>
+    </article>
+  );
 }
 
-function StarterBonus({ level }: { level?: Level }) {
-  return <section className="starter-card mt-4"><img src="/ally-invest/starter-gift.svg" alt="" className="absolute -left-2 bottom-1 size-28 object-contain" /><div className="relative z-10 ml-28 min-h-[112px] pr-1"><p className="text-[18px] font-black">Starter Bonus</p><p className="mt-1 text-[11px] leading-4 text-white/65">{level?.bonusGiftCents ? "Activate your first bot trade with a " + money(level.bonusGiftCents) + " bonus." : "Activate your first bot trade and unlock your starter reward."}</p><Link to="/auto-trade" className="mt-3 inline-flex rounded-full bg-gradient-to-r from-[#62D6C9] to-[#DDF5F3] px-4 py-2 text-[10px] font-black text-[#073B3A]">Claim & Trade Now →</Link></div></section>;
+function PlanMetric({ value, label }: { value: string; label: string }) {
+  return <div><strong>{value}</strong><span>{label}</span></div>;
 }
 
-function Performance({ cycle, activeLevel, todayIncome, accrual }: { cycle: Cycle | null; activeLevel: Level | null; todayIncome: number; accrual: number }) {
-  const day = cycle && activeLevel ? activeLevel.durationDays - cycle.daysLeft : 0;
-  const heights = [12, 18, 25, 35, 42, 54, 66, 86];
-  return <section className="glass-panel mt-5"><div className="flex items-start justify-between"><div><h2 className="text-[21px] font-black">Performance Summary</h2><p className="text-[11px] text-white/50">Track your live earnings and plan progress.</p></div><span className="rounded-full bg-[#B9FF58]/15 px-2 py-1 text-[8px] font-black text-[#B9FF58]">{cycle?.status === "active" ? "Active Trade" : "Ready"}</span></div><div className="mt-4 flex h-16 items-end gap-1.5">{heights.map((h, i) => <span key={i} className="flex-1 rounded-t-md bg-gradient-to-t from-[#087F7A] to-[#62D6C9]" style={{ height: h + "%" }} />)}</div><div className="mt-2 grid grid-cols-3 divide-x divide-white/10 rounded-2xl border border-white/10 bg-white/[.025]"><Metric value={money(todayIncome + accrual)} label="Total Earnings" /><Metric value={cycle ? rateLabel(cycle.rateBps) : "—"} label="Return Rate" /><Metric value={cycle && activeLevel ? "Day " + day + "/" + activeLevel.durationDays : "—"} label="Trade Duration" /></div></section>;
+function StarterBonus({ level, claimed }: { level?: Level; claimed: boolean }) {
+  const amount = level?.bonusGiftCents || 0;
+  return (
+    <section className="starter-bonus glass-card">
+      <div className="starter-bonus__light" />
+      <img src="/ally-invest/starter-gift.svg" alt="Starter bonus gift" className="starter-gift" />
+      <div className="starter-copy">
+        <p className="eyebrow">FIRST TRADE REWARD</p>
+        <h3>Starter Bonus</h3>
+        <p>{amount > 0 ? "Activate your first bot trade with a " + money(amount) + " bonus." : "Activate your first bot trade and unlock your starter reward."}</p>
+        <Link to="/auto-trade" className="mint-button">{claimed ? "View My Trade →" : "Claim & Trade Now →"}</Link>
+      </div>
+    </section>
+  );
 }
 
-function Missions({ state, cycle, activeLevel, referrals, referralConfig }: { state: boolean[]; cycle: Cycle | null; activeLevel: Level | null; referrals: any[]; referralConfig: any }) {
-  const daily = cycle ? dailyIncome(cycle.amountCents, cycle.rateBps) : dailyIncome(10000, activeLevel?.rateBps || 100);
+function Performance(props: { cycle: Cycle | null; activeLevel: Level | null; todayIncome: number; bars: number[] }) {
+  const durationDay = props.cycle && props.activeLevel ? Math.max(0, props.activeLevel.durationDays - props.cycle.daysLeft) : 0;
+  return (
+    <section className="glass-card performance-card">
+      <div className="card-heading">
+        <div><h2>Performance Summary</h2><p>Track your live earnings and plan progress.</p></div>
+        <span className="active-trade-badge">{props.cycle?.status === "active" ? "Active Trade" : "Ready"}</span>
+      </div>
+      <div className="performance-chart" aria-label="Performance trend">
+        {props.bars.map((height, index) => <span key={index} style={{ height: height + "%", animationDelay: index * 55 + "ms" }} />)}
+      </div>
+      <div className="performance-metrics">
+        <Metric value={money(props.todayIncome)} label="Total Earnings" />
+        <Metric value={props.cycle ? rateLabel(props.cycle.rateBps) : "—"} label="Return Rate" />
+        <Metric value={props.cycle && props.activeLevel ? "Day " + durationDay + "/" + props.activeLevel.durationDays : "—"} label="Trade Duration" />
+      </div>
+    </section>
+  );
+}
+
+function Metric({ value, label }: { value: string; label: string }) {
+  return <div><strong>{value}</strong><span>{label}</span></div>;
+}
+
+function Missions(props: {
+  state: boolean[];
+  cycle: Cycle | null;
+  activeLevel: Level | null;
+  referrals: { status: string }[];
+  referralConfig: { rewardType: string; rewardValue: number };
+}) {
+  const daily = props.cycle ? dailyIncome(props.cycle.amountCents, props.cycle.rateBps) : 0;
+  const reward = props.referralConfig.rewardType === "percentage"
+    ? "+" + props.referralConfig.rewardValue + "%"
+    : "+$" + Number(props.referralConfig.rewardValue || 0).toFixed(0);
+
   const rows = [
-    { title: "Daily Check-In", desc: state[0] ? "Today's reward has been claimed." : "Claim your daily reward.", done: state[0], value: money(daily) },
-    { title: "Keep an Active Trade", desc: state[1] ? "Maintain at least one active plan." : "Activate a plan to unlock.", done: state[1], value: state[1] ? "+20 pts" : "Locked" },
-    { title: "Refer a Friend", desc: referrals.length ? referrals.length + " referral" + (referrals.length === 1 ? "" : "s") + " in your network." : "Invite a friend to earn a bonus.", done: state[2], value: referralConfig.rewardType === "percentage" ? "+" + referralConfig.rewardValue + "%" : "+$" + Number(referralConfig.rewardValue || 0).toFixed(0) }
+    { title: "Daily Check-In", desc: props.state[0] ? "Today's reward has been claimed." : "Claim your daily reward.", done: props.state[0], value: daily > 0 ? "+" + money(daily) : "Ready" },
+    { title: "Keep an Active Trade", desc: props.state[1] && props.activeLevel ? "Maintain " + (props.activeLevel.tier || props.activeLevel.name) + "." : "Activate a plan to unlock.", done: props.state[1], value: props.state[1] ? "+20 pts" : "Locked" },
+    { title: "Refer a Friend", desc: props.referrals.length ? props.referrals.length + " referral" + (props.referrals.length === 1 ? "" : "s") + " in your network." : "Invite a friend to earn a bonus.", done: props.state[2], value: reward },
   ];
-  return <section className="mission-card mt-4"><div className="flex items-center justify-between"><div className="flex items-center gap-2"><img src="/ally-invest/icon-target.svg" alt="" className="size-6" /><h3 className="text-[17px] font-black">Today's Missions</h3></div><span className="rounded-full bg-[#087F7A]/10 px-2.5 py-1 text-[8px] font-black text-[#087F7A]">{state.filter(Boolean).length}/3 Complete</span></div><div className="mt-3 space-y-1.5">{rows.map((row) => <div key={row.title} className="flex items-center justify-between gap-2 rounded-xl bg-white/65 p-2.5"><div className="flex min-w-0 items-center gap-2.5"><span className={cn("flex size-7 shrink-0 items-center justify-center rounded-full", row.done ? "bg-[#087F7A] text-white" : "border border-[#087F7A]/30 text-[#087F7A]")}>{row.done ? <Check className="size-3.5" /> : <span className="size-2 rounded-sm border border-current" />}</span><div className="min-w-0"><p className="truncate text-[11px] font-bold text-[#073B3A]">{row.title}</p><p className="truncate text-[9px] text-[#073B3A]/50">{row.desc}</p></div></div><span className="shrink-0 text-[10px] font-black text-[#087F7A]">{row.value}</span></div>)}</div></section>;
+
+  return (
+    <section className="missions-card">
+      <div className="missions-heading">
+        <div className="mission-title"><span className="mission-icon"><Target className="size-4" /></span><h3>Today's Missions</h3></div>
+        <span>{props.state.filter(Boolean).length}/3 Complete</span>
+      </div>
+      <div className="mission-list">
+        {rows.map((row) => (
+          <div key={row.title} className="mission-row">
+            <span className={cn("mission-check", row.done && "mission-check--done")}>{row.done ? <Check className="size-4" /> : null}</span>
+            <div><strong>{row.title}</strong><small>{row.desc}</small></div>
+            <b>{row.value}</b>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
 }
 
 function Leaderboard({ entries }: { entries: Array<{ name: string; value: number; mine: boolean }> }) {
-  return <section className="leader-card mt-4"><img src="/ally-invest/glow-wave.svg" alt="" aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-24 w-full object-cover opacity-30" /><div className="relative z-10 flex items-center justify-between"><div><h3 className="flex items-center gap-2 text-[18px] font-black"><img src="/ally-invest/trophy-premium.svg" alt="" className="size-8" />Leaderboard</h3><p className="ml-10 text-[10px] text-white/45">Top traders in your network</p></div><Users className="size-4 text-[#62D6C9]" /></div><div className="relative z-10 mt-4 grid grid-cols-3 gap-2">{entries.map((person, i) => <div key={person.name + i} className={cn("flex flex-col items-center rounded-2xl px-2 py-2.5 text-center", person.mine && "bg-[#62D6C9]/10 ring-1 ring-[#62D6C9]/25")}><span className={cn("flex size-12 items-center justify-center rounded-full border-2 text-[10px] font-black", i === 0 ? "border-[#ffd84d] bg-[#ffd84d]/15 text-[#ffd84d]" : "border-[#62D6C9]/30 bg-[#087F7A]")}>{initials(person.name)}</span><p className="mt-1.5 max-w-full truncate text-[9px] font-bold">{person.name}</p><p className="font-mono text-[11px] font-black text-[#62D6C9]">{money(person.value)}</p><span className="text-[8px] text-white/25">#{i + 1}</span></div>)}</div></section>;
+  return (
+    <section className="leaderboard-card glass-card">
+      <div className="leaderboard-wave" />
+      <div className="leaderboard-heading">
+        <div><h3><img src="/ally-invest/trophy-premium.svg" alt="" />Leaderboard</h3><p>Top Traders This Week</p></div>
+      </div>
+      <div className="podium">
+        {entries.map((entry, index) => {
+          const rank = index + 1;
+          return (
+            <div key={entry.name + "-" + rank} className={cn("podium-item", rank === 1 && "podium-item--winner")}>
+              <div className={cn("rank-medal", "rank-" + rank)}>{rank}</div>
+              <div className="avatar-wrap"><img src={"/ally-invest/avatar" + Math.min(rank, 3) + ".jpg"} alt="" /></div>
+              <strong>{entry.mine ? "You" : entry.name}</strong>
+              <span>{money(entry.value)}</span>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
 }
 
 function JourneyFlow() {
   const steps = [
-    { label: "Deposit", icon: "/ally-invest/icon-deposit.svg", to: "/deposit" },
-    { label: "Activate Plan", icon: "/ally-invest/icon-layers.svg", to: "/auto-trade" },
-    { label: "Earn Daily", icon: "/ally-invest/icon-income.svg", to: "/income" },
-    { label: "Withdraw Anytime", icon: "/ally-invest/icon-withdraw.svg", to: "/withdrawal" }
+    { label: "Deposit", sub: "Add funds", icon: "/ally-invest/icon-deposit.svg", to: "/deposit" },
+    { label: "Activate Plan", sub: "Choose level", icon: "/ally-invest/icon-layers.svg", to: "/auto-trade" },
+    { label: "Earn Daily", sub: "Grow daily", icon: "/ally-invest/icon-income.svg", to: "/income" },
+    { label: "Withdraw Anytime", sub: "Cash out", icon: "/ally-invest/icon-wallet.svg", to: "/withdrawal" },
   ];
-  return <section className="journey-card mt-4"><h3 className="text-[17px] font-black">Your Journey</h3><div className="mt-4 flex items-start">{steps.map((step, i) => <div key={step.label} className="flex min-w-0 flex-1 items-start"><Link to={step.to as any} className="flex min-w-0 flex-1 flex-col items-center text-center"><span className="flex size-10 items-center justify-center rounded-full bg-[#62D6C9] shadow-[0_0_22px_rgba(98,214,201,.25)]"><img src={step.icon} alt="" className="size-6" /></span><span className="mt-1.5 text-[8px] font-bold text-white/70">{step.label}</span></Link>{i < steps.length - 1 && <span className="mt-5 w-3 shrink-0 text-center text-[#62D6C9]">→</span>}</div>)}</div></section>;
+
+  return (
+    <section className="journey-flow glass-card">
+      <div className="journey-flow__heading">
+        <div><p className="eyebrow">YOUR PATH</p><h3>Your Journey Flow</h3></div>
+        <TrendingUp className="size-5" />
+      </div>
+      <div className="journey-flow__steps">
+        {steps.map((step, index) => (
+          <div className="journey-step-wrap" key={step.label}>
+            <Link to={step.to} className="journey-step"><span><img src={step.icon} alt="" /></span><strong>{step.label}</strong><small>{step.sub}</small></Link>
+            {index < steps.length - 1 ? <div className="journey-arrow">→</div> : null}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
 }
 
-function Metric({ value, label }: { value: string; label: string }) { return <div className="p-2 text-center"><p className="font-mono text-[11px] font-black">{value}</p><p className="mt-0.5 text-[8px] text-white/40">{label}</p></div>; }
-function PlanMetric({ value, label }: { value: string; label: string }) { return <div className="min-w-0 px-1"><p className="truncate font-mono text-[12px] font-black">{value}</p><p className="mt-0.5 text-[8px] text-white/45">{label}</p></div>; }
-function initials(name: string) { const parts = name.trim().split(/\s+/).filter(Boolean); return (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : parts[0]?.slice(0, 2) || "TR").toUpperCase(); }
-function firstName(name: string) { return name.trim().split(/\s+/)[0] || ""; }
-function greeting() { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"; }
+function buildLeaderboard(name: string, balance: number, referrals: Array<{ name: string; status: string; activatedLevelCents?: number; depositCents?: number }>) {
+  return [
+    { name, value: balance, mine: true },
+    ...referrals
+      .filter((referral) => referral.status === "active")
+      .map((referral) => ({ name: referral.name, value: referral.activatedLevelCents || referral.depositCents || 0, mine: false })),
+  ].sort((a, b) => b.value - a.value).slice(0, 3);
+}
 
-const styles = [
-".home-design{font-family:Inter,ui-sans-serif,system-ui,sans-serif}",
-".home-design .glass-panel,.home-design .plan-card,.home-design .leader-card,.home-design .journey-card,.home-design .balance-card,.home-design .starter-card{position:relative;overflow:hidden;border-radius:24px;border:1px solid rgba(98,214,201,.34);background:linear-gradient(145deg,rgba(9,75,71,.96),rgba(3,39,38,.94));box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 18px 50px rgba(0,0,0,.25)}",
-".home-design .glass-panel{padding:18px}",
-".home-design .hero-panel{border-color:rgba(98,214,201,.48);background-image:linear-gradient(135deg,rgba(8,74,70,.96),rgba(2,31,31,.94)),url('/ally-invest/hero-dark-gradient.svg');background-size:cover}",
-".home-design .small-stat{display:flex;align-items:center;gap:9px;border:1px solid rgba(98,214,201,.2);border-radius:18px;padding:7px 9px;background:linear-gradient(145deg,rgba(7,70,66,.96),rgba(2,35,34,.9));box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 8px 24px rgba(0,0,0,.15)}",
-".home-design .balance-card{padding:14px;background-image:linear-gradient(145deg,rgba(8,70,66,.98),rgba(2,39,38,.95)),url('/ally-invest/glow-wave.svg');background-size:cover}",
-".home-design .quick-action{min-height:70px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:18px;border:1px solid rgba(98,214,201,.28);background:linear-gradient(145deg,rgba(7,77,73,.98),rgba(3,40,39,.95));font-size:11px;font-weight:900;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10px 28px rgba(0,0,0,.18);transition:.2s}",
-".home-design .quick-action:hover{transform:translateY(-2px);box-shadow:0 14px 34px rgba(0,0,0,.24),0 0 22px rgba(98,214,201,.1)}",
-".home-design .quick-action-primary{background:linear-gradient(145deg,#13a99d,#62d6c9);color:#073b3a}",
-".home-design .plan-card{padding:13px;border-radius:20px;background-image:linear-gradient(145deg,rgba(8,74,70,.97),rgba(2,38,37,.96)),url('/ally-invest/glow-wave.svg');background-size:cover}",
-".home-design .plan-card-active{border-color:rgba(98,214,201,.82);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 0 30px rgba(98,214,201,.14),0 18px 45px rgba(0,0,0,.25)}",
-".home-design .popular-badge{position:absolute;right:12px;top:12px;z-index:20;border-radius:999px;padding:4px 8px;background:#dfff58;color:#073b3a;font-size:8px;font-weight:900}",
-".home-design .starter-card{min-height:138px;padding:15px;background-image:linear-gradient(135deg,rgba(10,81,77,.98),rgba(3,42,41,.96)),url('/ally-invest/glow-wave.svg');background-size:cover;border-color:rgba(98,214,201,.5)}",
-".home-design .mission-card{position:relative;overflow:hidden;border-radius:24px;padding:15px;background:linear-gradient(145deg,#effbf9,#dff5f2);color:#073b3a;border:1px solid rgba(221,245,243,.8);box-shadow:0 18px 50px rgba(0,0,0,.16)}",
-".home-design .leader-card{padding:15px;background-image:linear-gradient(145deg,rgba(7,66,63,.98),rgba(2,35,34,.96)),url('/ally-invest/glow-wave.svg');background-size:cover}",
-".home-design .journey-card{padding:15px;background:linear-gradient(145deg,rgba(7,72,68,.98),rgba(2,36,35,.96))}",
-".home-design .glass-icon{display:flex;width:34px;height:34px;align-items:center;justify-content:center;border:1px solid rgba(98,214,201,.28);border-radius:999px;background:rgba(255,255,255,.06);color:#fff}"
-].join("\\n");
+function buildPerformanceBars(input: { totalBalance: number; trading: number; todayIncome: number; progress: number; duration: number }) {
+  const values = [
+    input.trading,
+    input.trading * 1.08,
+    input.todayIncome,
+    input.totalBalance * 0.18,
+    input.totalBalance * 0.31,
+    input.totalBalance * 0.47,
+    input.progress * 100,
+    input.duration * 10,
+  ];
+  const peak = Math.max(1, ...values);
+  return values.map((value, index) => Math.max(14, Math.min(100, Math.round((Math.abs(value) / peak) * 100) + index * 2)));
+}
 
-if (typeof document !== "undefined" && !document.getElementById("ally-home-styles")) {
-  const tag = document.createElement("style");
-  tag.id = "ally-home-styles";
-  tag.textContent = styles;
-  document.head.appendChild(tag);
+function deriveStreak(ledger: Array<{ kind: string; status: string; createdAt: string }>) {
+  const earningDays = new Set(
+    ledger
+      .filter((entry) => entry.kind === "income" && entry.status === "completed")
+      .map((entry) => entry.createdAt.slice(0, 10)),
+  );
+  if (!earningDays.size) return 0;
+  let streak = 0;
+  const cursor = new Date();
+  for (;;) {
+    const key = [cursor.getFullYear(), String(cursor.getMonth() + 1).padStart(2, "0"), String(cursor.getDate()).padStart(2, "0")].join("-");
+    if (!earningDays.has(key)) break;
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}
+
+function firstName(value: string) {
+  return value.trim().split(/\s+/)[0] || "Trader";
 }
