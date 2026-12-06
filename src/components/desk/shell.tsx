@@ -114,9 +114,9 @@ export function Shell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className={cn("min-w-0", !isHome && "lg:pl-[220px]")}>
-        <header className={cn(
+        {!isHome ? <header className={cn(
           "sticky top-0 z-20 flex h-14 items-center gap-2 border-b px-4 backdrop-blur-md md:h-auto md:gap-3 md:px-6 md:py-3",
-          isHome ? "border-white/10 bg-[#073B3A]/95 text-white" : "border-line bg-white/92",
+          "border-line bg-white/92",
         )}>
           <Link to="/home" className="group flex shrink-0 items-center lg:hidden">
             <img
@@ -210,8 +210,8 @@ export function Shell({ children }: { children: ReactNode }) {
           >
             <LogOut className="size-4" />
           </button>
-        </header>
-        <main className="app-main overflow-x-hidden px-4 py-5 pb-32 md:px-6 md:py-7 lg:pb-10">{children}</main>
+        </header> : null}
+        <main className={isHome ? "overflow-x-hidden bg-transparent p-0 pb-24" : "app-main overflow-x-hidden px-4 py-5 pb-32 md:px-6 md:py-7 lg:pb-10"}>{children}</main>
       </div>
 
       <nav className="pb-safe fixed inset-x-3 bottom-3 z-30 flex items-end justify-around rounded-3xl border border-line bg-white/95 px-2 pt-2 pb-2 shadow-[0_14px_40px_rgba(15,23,42,0.16)] backdrop-blur-xl lg:hidden">
