@@ -32,6 +32,15 @@ export function TelegramBootstrap({ children }: Props) {
         };
 
         const telegram = await waitForTelegramBridge();
+
+        // Telegram users should never see the public landing page. Move them
+        // straight into the dashboard as soon as the Telegram bridge is ready;
+        // account bootstrap continues in the background.
+        if (telegram && pathname === "/") {
+          await navigate({ to: "/home", replace: true });
+          if (cancelled) return;
+        }
+
         telegram?.ready?.();
         telegram?.expand?.();
 
