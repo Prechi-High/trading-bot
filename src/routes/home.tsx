@@ -69,6 +69,7 @@ function HomePage() {
   const checkInDay = useDesk((s) => s.checkInDay);
   const dailyCheckIn = useDesk((s) => s.dailyCheckIn);
   const checkIn = useDesk((s) => s.checkIn);
+  const claimBonusTrade = useDesk((s) => s.claimBonusTrade);
   const loadLevels = useDesk((s) => s.loadLevels);
   const hydrateFromServer = useDesk((s) => s.hydrateFromServer);
   const tickAccrual = useDesk((s) => s.tickAccrual);
@@ -76,6 +77,10 @@ function HomePage() {
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [checkInBusy, setCheckInBusy] = useState(false);
   const [checkInSuccessAmount, setCheckInSuccessAmount] = useState<number | null>(null);
+  const [bonusClaimOpen, setBonusClaimOpen] = useState(false);
+  const [bonusClaimBusy, setBonusClaimBusy] = useState(false);
+  const [bonusClaimSuccessAmount, setBonusClaimSuccessAmount] = useState<number | null>(null);
+  const [bonusClaimError, setBonusClaimError] = useState<string | null>(null);
 
   useEffect(() => { void loadLevels(); }, [loadLevels]);
   useEffect(() => { if (profile.email) void hydrateFromServer(profile.email); }, [hydrateFromServer, profile.email]);
@@ -307,9 +312,38 @@ function HomePage() {
                 <strong>{money(welcomeBonusCents)}</strong>
               </div>
               {bonusTradeClaimed ? (
-                <span className="home-bonus-claimed"><CheckCircle2 /> Bonus claimed</span>
+                <div className="home-bonus-claimed-wrap">
+                  <span className="home-bonus-claimed"><CheckCircle2 /> Bonus claimed</span>
+                  {!cycle?.status === "active" ? null : null}
+                </div>
               ) : (
-                <Link to="/auto-trade" className="home-bonus-button">Claim &amp; Trade Now <ChevronRight /></Link>
+                <button
+                  type="button"
+                  className="home-bonus-button"
+                  disabled={bonusClaimBusy || welcomeBonusCents <= 0}
+                  onClick={async () => {
+                    if (bonusClaimBusy || welcomeBonusCents <= 0) return;
+                    setBonusClaimBusy(true);
+                    setBonusClaimError(null);
+                    try {
+                      const result = await claimBonusTrade();
+                      if (result.ok) {
+                        setBonusClaimSuccessAmount(result.amountCents);
+                        setBonusClaimOpen(true);
+                      } else {
+                        setBonusClaimError(result.error);
+                        setBonusClaimOpen(true);
+                      }
+                    } catch (error) {
+                      setBonusClaimError(error instanceof Error ? error.message : "Unable to claim the welcome bonus.");
+                      setBonusClaimOpen(true);
+                    } finally {
+                      setBonusClaimBusy(false);
+                    }
+                  }}
+                >
+                  {bonusClaimBusy ? "Claiming..." : "Claim & Trade Now"} <ChevronRight />
+                </button>
               )}
             </div>
           </section>
@@ -346,6 +380,73 @@ function HomePage() {
           </section>
 
         </main>
+
+        {bonusClaimOpen ? (
+          <div
+            className="home-checkin-backdrop home-bonus-backdrop"
+            role="presentation"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget && !bonusClaimBusy) {
+                setBonusClaimOpen(false);
+                setBonusClaimError(null);
+              }
+            }}
+          >
+            <section
+              className={"home-checkin-modal home-bonus-success-modal " + (bonusClaimSuccessAmount != null ? "is-success" : "")}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="welcome-bonus-title"
+            >
+              <div className="home-checkin-header">
+                <div className="home-checkin-title">
+                  <div className="home-checkin-gift"><img src="/ally-invest/slider-gift.svg" alt="" /></div>
+                  <div><p>STARTER REWARD</p><h2 id="welcome-bonus-title">Welcome Bonus</h2></div>
+                </div>
+                <button
+                  type="button"
+                  className="home-checkin-close"
+                  aria-label="Close"
+                  onClick={() => { if (!bonusClaimBusy) { setBonusClaimOpen(false); setBonusClaimError(null); } }}
+                ><X /></button>
+              </div>
+
+              {bonusClaimSuccessAmount != null ? (
+                <div className="home-checkin-success home-bonus-success" role="status" aria-live="polite">
+                  <div className="home-bonus-success-burst" aria-hidden="true">
+                    <span>✦</span><span>✦</span><span>✦</span><span>✦</span><span>✦</span>
+                  </div>
+                  <div className="home-checkin-success-ring"><CheckCircle2 /></div>
+                  <p className="home-checkin-success-eyebrow">BONUS CLAIMED SUCCESSFULLY</p>
+                  <h2>Welcome bonus received!</h2>
+                  <strong>+{money(bonusClaimSuccessAmount)}</strong>
+                  <span>The amount has been added to your <b>Trading Balance</b> and is ready to use.</span>
+                  <Link
+                    to="/activate"
+                    search={{ level: 0 }}
+                    className="home-bonus-activate-button"
+                    onClick={() => setBonusClaimOpen(false)}
+                  >
+                    <Bot /> Activate Level 0 &amp; Start Earning <ChevronRight />
+                  </Link>
+                  <button type="button" className="home-bonus-later-button" onClick={() => setBonusClaimOpen(false)}>
+                    I'll do it later
+                  </button>
+                </div>
+              ) : (
+                <div className="home-checkin-success home-bonus-error-state">
+                  <div className="home-bonus-error-icon">!</div>
+                  <p className="home-checkin-success-eyebrow">CLAIM NOT COMPLETED</p>
+                  <h2>We couldn't add your bonus</h2>
+                  <span>{bonusClaimError || "Please try again."}</span>
+                  <button type="button" className="home-bonus-activate-button" onClick={() => setBonusClaimOpen(false)}>
+                    Try Again <ChevronRight />
+                  </button>
+                </div>
+              )}
+            </section>
+          </div>
+        ) : null}
 
         {checkInOpen ? (
           <div className="home-checkin-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !checkInBusy && checkInSuccessAmount == null) setCheckInOpen(false); }}>
