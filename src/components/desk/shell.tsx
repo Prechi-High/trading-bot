@@ -39,7 +39,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (state) => state.location.pathname });
   const isHome = path === "/home";
   const name = useDesk((s) => s.profile.name) || "Trader";
-  const ledgerCount = useDesk((s) => s.ledger.length);\n  const deskHydrated = useDesk((s) => s.hydrated);
+  const ledgerCount = useDesk((s) => s.ledger.length);
+  const deskHydrated = useDesk((s) => s.hydrated);
   const logout = useDesk((s) => s.logout);
   const first = name.split(" ")[0] ?? name;
   const initials = `${first.slice(0, 1)}${name.split(" ")[1]?.slice(0, 1) ?? ""}`.toUpperCase() || "T";
@@ -222,7 +223,8 @@ export function Shell({ children }: { children: ReactNode }) {
         <main className={isHome ? "overflow-x-hidden bg-transparent p-0 pb-24" : "app-main overflow-x-hidden px-4 py-5 pb-32 md:px-6 md:py-7 lg:pb-10"}>{children}</main>
       </div>
 
-      {deskHydrated ? (\n      <nav className="pb-safe fixed inset-x-3 bottom-3 z-30 flex items-end justify-around rounded-3xl border border-line bg-white/95 px-2 pt-2 pb-2 shadow-[0_14px_40px_rgba(15,23,42,0.16)] backdrop-blur-xl lg:hidden">
+      {deskHydrated ? (
+      <nav className="pb-safe fixed inset-x-3 bottom-3 z-30 flex items-end justify-around rounded-3xl border border-line bg-white/95 px-2 pt-2 pb-2 shadow-[0_14px_40px_rgba(15,23,42,0.16)] backdrop-blur-xl lg:hidden">
         {NAV.map((item, i) => {
           const Icon = item.icon;
           const active = isActive(path, item.to);
