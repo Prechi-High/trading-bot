@@ -209,7 +209,7 @@ function SettingsAdmin() {
           <Field label="WessPay Merchant API key">
             <input className={inputClass} type="password" value={wessPayKey} onChange={(e) => setWessPayKey(e.target.value)} placeholder={wessPayStatus?.configured ? "Saved — paste a new key to rotate" : "Paste Merchant API key"} autoComplete="off" />
           </Field>
-          <Field label="Admin authorization password">
+          <Field label="WessPay configuration password"><p className="mb-2 text-xs text-slate">This is the server-side authorization password configured in Vercel. It is not your WessPay dashboard password or Merchant API key.</p>
             <input className={inputClass} type="password" value={wessPayAdminPassword} onChange={(e) => setWessPayAdminPassword(e.target.value)} placeholder="Required for payment settings" autoComplete="off" />
           </Field>
           <Field label="Default network">
