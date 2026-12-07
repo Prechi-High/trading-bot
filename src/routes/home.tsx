@@ -314,7 +314,6 @@ function HomePage() {
               {bonusTradeClaimed ? (
                 <div className="home-bonus-claimed-wrap">
                   <span className="home-bonus-claimed"><CheckCircle2 /> Bonus claimed</span>
-                  {!cycle?.status === "active" ? null : null}
                 </div>
               ) : (
                 <button
