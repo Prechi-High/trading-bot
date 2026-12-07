@@ -32,7 +32,9 @@ function ActivatePage() {
   const activate = useDesk((s) => s.activate);
   const navigate = useNavigate();
   const chips = chipsFor(level.minCents, level.maxCents);
-  const [dollars, setDollars] = useState(String(chips[1] ?? chips[0]));
+  const [dollars, setDollars] = useState(
+    String(level.id === 0 ? Math.max(1, Math.round(Number(level.bonusGiftCents ?? 0) / 100)) : (chips[1] ?? chips[0])),
+  );
   const cents = Math.round(Number(dollars || 0) * 100);
   const expected = Number.isFinite(cents) ? dailyIncome(cents, level.rateBps) : 0;
   const inRange = Number.isFinite(cents) && cents >= level.minCents && (level.maxCents == null || cents <= level.maxCents);
