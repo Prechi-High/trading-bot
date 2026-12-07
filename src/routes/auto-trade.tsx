@@ -99,44 +99,29 @@ function AutoTradePage() {
           return (
             <article
               key={level.id}
-              className={cn(
-                "card-surface plan-card card-interactive flex flex-col rounded-3xl border bg-surface p-4 sm:p-5",
-                state === "active" ? "border-success/60 ring-2 ring-success/10" : "border-line",
-              )}
+              className={cn("home-level-card trade-level-card", state === "active" && "is-active")}
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex gap-2.5">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl icon-tile">
-                    <Icon className="size-5" />
-                  </span>
-                  <div>
-                    <h3 className="font-semibold">Level {level.id}</h3>
-                    <p className="text-xs text-slate">Trading level</p>
-                  </div>
+              <div className="home-level-top">
+                <div className="home-level-icon"><Icon /></div>
+                <div className="home-level-title">
+                  <strong>Level {level.id}</strong>
+                  <span>Trading level</span>
                 </div>
                 <Status state={state} />
               </div>
-              <div className="mt-3 grid grid-cols-2 rounded-2xl bg-brand-mist py-3 text-center sm:mt-4">
-                <div>
-                  <p className="font-mono text-xl font-semibold tabular-nums text-success sm:text-2xl">{rateLabel(level.rateBps)}</p>
-                  <p className="text-xs text-slate">Daily Rate</p>
-                </div>
-                <div className="border-l border-line">
-                  <p className="font-mono text-xl font-semibold tabular-nums sm:text-2xl">{level.durationDays} Days</p>
-                  <p className="text-xs text-slate">Duration</p>
-                </div>
+
+              <div className="home-level-stats trade-level-stats">
+                <div><strong>{rateLabel(level.rateBps)}</strong><span>Daily Rate</span></div>
+                <div><strong>{level.durationDays} Days</strong><span>Duration</span></div>
+                <div><strong>{rangeLabel(level)}</strong><span>Deposit Range</span></div>
+                <div><strong>{expectedRange(level)}</strong><span>Expected Daily</span></div>
               </div>
-              <dl className="mt-3 space-y-2 text-sm sm:mt-4">
-                <div className="flex justify-between gap-2">
-                  <span className="text-slate">Deposit Range</span>
-                  <span className="font-mono font-medium tabular-nums">{rangeLabel(level)}</span>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <span className="text-slate">Expected Daily</span>
-                  <span className="font-mono font-medium tabular-nums text-success">{expectedRange(level)}</span>
-                </div>
-              </dl>
-              <PlanButton state={state} level={level} onActivate={() => navigate({ to: "/activate", search: { level: level.id } })} />
+
+              <PlanButton
+                state={state}
+                level={level}
+                onActivate={() => navigate({ to: "/activate", search: { level: level.id } })}
+              />
             </article>
           );
         })}
@@ -187,32 +172,32 @@ function Balance({ label, fullLabel, cents, icon: Icon, to }: { label: string; f
 function Status({ state }: { state: "active" | "available" | "locked" }) {
   if (state === "active") {
     return (
-      <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-success">
+      <span className="home-level-status">
         <AiSignalEqualizer active tone="brand" className="h-3.5" /> Active
       </span>
     );
   }
   if (state === "locked") {
     return (
-      <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-slate">
+      <span className="home-level-status home-level-status--locked">
         <Lock className="size-3" /> Locked
       </span>
     );
   }
-  return <span className="shrink-0 text-xs font-semibold text-brand">Eligible</span>;
+  return <span className="home-level-status home-level-status--eligible">Eligible</span>;
 }
 
 function PlanButton({ state, onActivate }: { state: "active" | "available" | "locked"; level: Level; onActivate: () => void }) {
   if (state === "active") {
     return (
-      <button type="button" className="mt-4 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-success/15 font-semibold whitespace-nowrap text-success" disabled>
+      <button type="button" className="home-level-button is-disabled" disabled>
         <Check className="size-4" /> Active Plan
       </button>
     );
   }
   if (state === "locked") {
     return (
-      <button type="button" className="mt-4 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-paper px-3 text-sm font-medium whitespace-nowrap text-slate" disabled>
+      <button type="button" className="home-level-button is-disabled trade-level-locked-button" disabled>
         <Lock className="size-4 shrink-0" /> Unlock with higher deposit
       </button>
     );
@@ -221,7 +206,7 @@ function PlanButton({ state, onActivate }: { state: "active" | "available" | "lo
     <button
       type="button"
       onClick={onActivate}
-      className="btn-tactile group mt-4 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand font-semibold whitespace-nowrap text-surface shadow-xs hover:bg-brand-deep hover:shadow-md hover:shadow-brand/20"
+      className="home-level-button btn-tactile group"
     >
       Activate Plan
       <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />
