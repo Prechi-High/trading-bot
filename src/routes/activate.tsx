@@ -68,12 +68,12 @@ function ActivatePage() {
       </div>
 
       <div className="mt-3 grid gap-4 sm:mt-5 xl:grid-cols-[0.7fr_1.2fr_0.8fr]">
-        <article className="card-surface live-panel rounded-[1.65rem] p-6 text-surface xl:block">
+        <article className="card-surface live-panel activate-hero rounded-[1.65rem] p-5 text-surface sm:p-6 xl:block">
             <span className="live-orb" aria-hidden="true" />
-          <Bot className="size-10" />
-          <h2 className="mt-8 text-3xl font-semibold">Activate Your Trading Plan</h2>
-          <p className="mt-3 text-sm text-white/80">Fund the plan from your trading balance to start your cycle.</p>
-          <ul className="mt-6 space-y-2 text-sm">
+          <Bot className="size-9 sm:size-10" />
+          <h2 className="mt-5 text-2xl font-semibold leading-tight sm:mt-8 sm:text-3xl">Activate Your Trading Plan</h2>
+          <p className="mt-2.5 text-sm leading-6 text-white/80 sm:mt-3">Fund the plan from your trading balance to start your cycle.</p>
+          <ul className="mt-4 space-y-2 text-sm sm:mt-6">
             {["Automated trading cycle", "Daily income credited to your account", "Tracked in your ledger"].map((item) => (
               <li key={item} className="flex items-center gap-2"><Check className="size-4" /> {item}</li>
             ))}
