@@ -74,6 +74,7 @@ function HomePage() {
   const [slide, setSlide] = useState(0);
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [checkInBusy, setCheckInBusy] = useState(false);
+  const [checkInSuccessAmount, setCheckInSuccessAmount] = useState<number | null>(null);
 
   useEffect(() => { void loadLevels(); }, [loadLevels]);
   useEffect(() => { if (profile.email) void hydrateFromServer(profile.email); }, [hydrateFromServer, profile.email]);
@@ -338,14 +339,14 @@ function HomePage() {
         </main>
 
         {checkInOpen ? (
-          <div className="home-checkin-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCheckInOpen(false); }}>
-            <section className="home-checkin-modal" role="dialog" aria-modal="true" aria-labelledby="daily-checkin-title">
+          <div className="home-checkin-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !checkInBusy && checkInSuccessAmount == null) setCheckInOpen(false); }}>
+            <section className={"home-checkin-modal " + (checkInSuccessAmount != null ? "is-success" : "")} role="dialog" aria-modal="true" aria-labelledby="daily-checkin-title">
               <div className="home-checkin-header">
                 <div className="home-checkin-title">
                   <div className="home-checkin-gift"><img src="/ally-invest/slider-gift.svg" alt="" /></div>
                   <div><p>DAILY REWARD</p><h2 id="daily-checkin-title">Daily Check-In</h2></div>
                 </div>
-                <button type="button" className="home-checkin-close" aria-label="Close" onClick={() => setCheckInOpen(false)}><X /></button>
+                <button type="button" className="home-checkin-close" aria-label="Close" onClick={() => { if (!checkInBusy && checkInSuccessAmount == null) setCheckInOpen(false); }}><X /></button>
               </div>
               <p className="home-checkin-subtitle">Check in each day to unlock the configured reward for that day.</p>
               <div className="home-checkin-days">
@@ -359,11 +360,17 @@ function HomePage() {
                       className={"home-checkin-day " + (active ? "is-active" : "") + (claimed ? " is-claimed" : "")}
                       disabled={!active || checkInBusy || dailyCheckIn?.enabled === false}
                       onClick={async () => {
-                        if (!active) return;
+                        if (!active || checkInBusy) return;
                         setCheckInBusy(true);
                         try {
                           const result = await checkIn();
-                          if (result.ok) setCheckInOpen(false);
+                          if (result.ok) {
+                            setCheckInSuccessAmount(result.amountCents);
+                            window.setTimeout(() => {
+                              setCheckInSuccessAmount(null);
+                              setCheckInOpen(false);
+                            }, 1900);
+                          }
                         } finally {
                           setCheckInBusy(false);
                         }
@@ -376,13 +383,24 @@ function HomePage() {
                   );
                 })}
               </div>
-              {checkedInDate === todayKey ? (
+              {checkInSuccessAmount != null ? (
+                <div className="home-checkin-success" role="status" aria-live="polite">
+                  <div className="home-checkin-success-ring"><CheckCircle2 /></div>
+                  <p className="home-checkin-success-eyebrow">CHECK-IN SUCCESSFUL</p>
+                  <h2>Reward received!</h2>
+                  <strong>+{money(checkInSuccessAmount)}</strong>
+                  <span>Your configured Day {nextCheckInDay ?? 1} reward has been added to your balance.</span>
+                  <div className="home-checkin-success-sparkles" aria-hidden="true">✦ &nbsp; ✦ &nbsp; ✦</div>
+                </div>
+              ) : null}
+              {checkInSuccessAmount == null ? ({checkedInDate === todayKey ? (
                 <p className="home-checkin-note">You have already claimed today’s reward. Come back tomorrow for the next configured day.</p>
               ) : nextCheckInDay == null ? (
                 <p className="home-checkin-note">Daily check-in is currently unavailable.</p>
               ) : (
                 <p className="home-checkin-note">Today’s available reward: <strong>{money(nextCheckInReward)}</strong></p>
               )}
+              ) : null}
             </section>
           </div>
         ) : null}
