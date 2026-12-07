@@ -55,6 +55,7 @@ const CAROUSEL_SLIDES = [
 ] as const;
 
 function HomePage() {
+  const hydrated = useDesk((s) => s.hydrated);
   const profile = useDesk((s) => s.profile);
   const withdrawable = useDesk((s) => s.withdrawableCents);
   const trading = useDesk((s) => s.tradingCents);
@@ -133,6 +134,14 @@ function HomePage() {
   const initials = profile.name?.trim()
     ? profile.name.trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase()
     : "TR";
+
+  if (!hydrated) {
+    return (
+      <Shell>
+        <HomeDashboardSkeleton />
+      </Shell>
+    );
+  }
 
   return (
     <Shell>
@@ -444,6 +453,24 @@ function HomeAction({ to, icon, label }: { to: string; icon: React.ReactNode; la
       <span className="home-action__icon">{icon}</span>
       <strong>{label}</strong>
     </Link>
+  );
+}
+
+function HomeDashboardSkeleton() {
+  return (
+    <div className="home-screen home-dashboard-skeleton" aria-label="Loading dashboard">
+      <div className="home-content">
+        <div className="home-skeleton-header">
+          <div className="home-skeleton-logo" />
+          <div className="home-skeleton-actions"><span /><span /><span /></div>
+        </div>
+        <div className="home-skeleton-greeting" />
+        <div className="home-skeleton-hero" />
+        <div className="home-skeleton-row"><span /><span /></div>
+        <div className="home-skeleton-balance" />
+        <div className="home-skeleton-row home-skeleton-actions-row"><span /><span /><span /></div>
+      </div>
+    </div>
   );
 }
 
