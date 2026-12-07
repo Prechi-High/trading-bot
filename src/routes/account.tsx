@@ -23,6 +23,9 @@ function AccountPage() {
   const logout = useDesk((s) => s.logout);
   const assigned = useDesk((s) => s.assignedWithdrawalTasks) || [];
   const [selectedTx, setSelectedTx] = useState<string | null>(null);
+  const isTelegram = typeof window !== "undefined" && Boolean(
+    (window as Window & { Telegram?: { WebApp?: unknown } }).Telegram?.WebApp,
+  );
 
   const initials =
     profile.name
@@ -60,13 +63,15 @@ function AccountPage() {
                 </span>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="btn-tactile inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-line px-3 text-xs font-semibold whitespace-nowrap text-slate hover:border-danger/30 hover:text-ink sm:text-sm"
-            >
-              <LogOut className="size-4" /> Log Out
-            </button>
+            {!isTelegram ? (
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="btn-tactile inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-line px-3 text-xs font-semibold whitespace-nowrap text-slate hover:border-danger/30 hover:text-ink sm:text-sm"
+              >
+                <LogOut className="size-4" /> Log Out
+              </button>
+            ) : null}
           </div>
           <div className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-4 text-sm sm:mt-5 sm:grid-cols-3">
             <Meta icon={Calendar} label="Member Since" value={joinedLabel} />
