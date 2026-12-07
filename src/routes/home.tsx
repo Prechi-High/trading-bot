@@ -302,22 +302,17 @@ function HomePage() {
             </div>
           </section>
 
-          {!bonusTradeClaimed && !bonusClaimedUi && bonusClaimSuccessAmount == null ? (
+          {!bonusTradeClaimed && !bonusClaimedUi ? (
             <section className="home-flow-section home-bonus-card">
-            <div className="home-bonus-art"><img src="/ally-invest/slider-gift.svg" alt="" /></div>
-            <div className="home-bonus-copy">
-              <p className="home-eyebrow">STARTER BONUS</p>
-              <h2>Get a bonus when you start your first trade.</h2>
-              <p>Claim your configured welcome reward and start trading with it. The amount shown here always comes from your active Level 0 configuration.</p>
-              <div className="home-bonus-amount" aria-label={`Welcome bonus ${money(welcomeBonusCents)}`}>
-                <span>WELCOME BONUS</span>
-                <strong>{money(welcomeBonusCents)}</strong>
-              </div>
-              {bonusTradeClaimed ? (
-                <div className="home-bonus-claimed-wrap">
-                  <span className="home-bonus-claimed"><CheckCircle2 /> Bonus claimed</span>
+              <div className="home-bonus-art"><img src="/ally-invest/slider-gift.svg" alt="" /></div>
+              <div className="home-bonus-copy">
+                <p className="home-eyebrow">STARTER BONUS</p>
+                <h2>Get a bonus when you start your first trade.</h2>
+                <p>Claim your configured welcome reward and start trading with it. The amount shown here always comes from your active Level 0 configuration.</p>
+                <div className="home-bonus-amount" aria-label={`Welcome bonus ${money(welcomeBonusCents)}`}>
+                  <span>WELCOME BONUS</span>
+                  <strong>{money(welcomeBonusCents)}</strong>
                 </div>
-              ) : (
                 <button
                   type="button"
                   className="home-bonus-button"
@@ -329,8 +324,10 @@ function HomePage() {
                     try {
                       const result = await claimBonusTrade();
                       if (result.ok) {
+                        setBonusClaimedUi(true);
                         setBonusClaimSuccessAmount(result.amountCents);
                         setBonusClaimOpen(true);
+                        if (profile.email) void hydrateFromServer(profile.email);
                       } else {
                         setBonusClaimError(result.error);
                         setBonusClaimOpen(true);
@@ -345,11 +342,8 @@ function HomePage() {
                 >
                   {bonusClaimBusy ? "Claiming..." : "Claim & Trade Now"} <ChevronRight />
                 </button>
-              )}
-            </div>
-          </section>
-
-          </section>
+              </div>
+            </section>
           ) : null}
 
           <section className="home-flow-section home-performance-card">
