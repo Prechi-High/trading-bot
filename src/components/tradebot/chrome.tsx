@@ -13,8 +13,8 @@ export function Mark({
 }) {
   const src =
     variant === "stacked"
-      ? "/ally-invest/ally-invest-logo.webp"
-      : "/ally-invest/ally-invest-logo.webp";
+      ? "/ally-invest/ally-invest-logo-new-upload.webp"
+      : "/ally-invest/ally-invest-logo-new-upload.webp";
   return (
     <Link to="/" className={cn("group inline-flex shrink-0 items-center", className)}>
       <img
