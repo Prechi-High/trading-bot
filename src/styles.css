@@ -1362,3 +1362,13 @@ body {
   from { opacity: .45; transform: translateY(1px) scale(.94); }
   to { opacity: 1; transform: translateY(-2px) scale(1.08); }
 }
+
+.trade-level-section {
+  color: #f3fffd;
+}
+.trade-level-section .home-flow-heading h2 {
+  color: #f7fffe;
+}
+.trade-level-section .home-flow-heading p {
+  color: rgba(232,255,251,.70);
+}
