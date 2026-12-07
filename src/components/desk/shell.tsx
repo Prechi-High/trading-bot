@@ -43,6 +43,9 @@ export function Shell({ children }: { children: ReactNode }) {
   const logout = useDesk((s) => s.logout);
   const first = name.split(" ")[0] ?? name;
   const initials = `${first.slice(0, 1)}${name.split(" ")[1]?.slice(0, 1) ?? ""}`.toUpperCase() || "T";
+  const isTelegram = typeof window !== "undefined" && Boolean(
+    (window as Window & { Telegram?: { WebApp?: unknown } }).Telegram?.WebApp,
+  );
 
   const [searchQuery, setSearchQuery] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
@@ -200,18 +203,20 @@ export function Shell({ children }: { children: ReactNode }) {
               <span className={cn("block text-xs", isHome ? "text-white/60" : "text-slate")}>Member</span>
             </span>
           </Link>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className={cn(
-              "btn-tactile flex size-10 shrink-0 items-center justify-center rounded-2xl border",
-              isHome ? "border-white/10 bg-white/10 text-white hover:bg-white/15" : "border-line bg-surface text-slate hover:border-danger/30 hover:text-ink",
-            )}
-            aria-label="Log out"
-            title="Log out"
-          >
-            <LogOut className="size-4" />
-          </button>
+          {!isTelegram ? (
+            <button
+              type="button"
+              onClick={handleLogout}
+              className={cn(
+                "btn-tactile flex size-10 shrink-0 items-center justify-center rounded-2xl border",
+                isHome ? "border-white/10 bg-white/10 text-white hover:bg-white/15" : "border-line bg-surface text-slate hover:border-danger/30 hover:text-ink",
+              )}
+              aria-label="Log out"
+              title="Log out"
+            >
+              <LogOut className="size-4" />
+            </button>
+          ) : null}
         </header> : null}
         <main className={isHome ? "overflow-x-hidden bg-transparent p-0 pb-24" : "app-main overflow-x-hidden px-4 py-5 pb-32 md:px-6 md:py-7 lg:pb-10"}>{children}</main>
       </div>
