@@ -134,6 +134,7 @@ function AutoTradePage() {
       </section>
 
 
+      <div className="mt-4 hidden gap-3 rounded-3xl surface-soft p-4 md:grid md:grid-cols-4">
         {[
           [Shield, "Secure & Controlled", "Your funds are protected with enterprise-grade security."],
           [Zap, "AI-Powered Trading", "Smart market analysis and automated execution."],
