@@ -1668,3 +1668,76 @@ body {
     overflow-wrap: anywhere;
   }
 }
+
+
+/* Final mobile viewport containment for plan activation. */
+.activation-page,
+.activation-page * {
+  box-sizing: border-box;
+}
+.activation-page {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+}
+.activation-page .activate-layout,
+.activation-page .activate-layout > *,
+.activation-page .activate-hero,
+.activation-page .surface-panel {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.activation-page .activate-hero {
+  overflow: hidden;
+}
+.activation-page .activate-hero h2,
+.activation-page .activate-hero p,
+.activation-page .activate-hero li,
+.activation-page .surface-panel h2,
+.activation-page .surface-panel p,
+.activation-page .surface-panel label {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.activation-page .activate-hero .live-orb {
+  max-width: none;
+}
+@media (max-width: 1279px) {
+  .activation-page .activate-layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+@media (max-width: 640px) {
+  .activation-page {
+    width: 100%;
+    max-width: calc(100vw - 0px);
+  }
+  .activation-page .activate-layout {
+    display: grid;
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .activation-page .activate-hero {
+    padding: 16px !important;
+    border-radius: 20px !important;
+  }
+  .activation-page .activate-hero h2 {
+    font-size: 1.65rem !important;
+    line-height: 1.08 !important;
+  }
+  .activation-page .activate-hero p {
+    font-size: .82rem !important;
+    line-height: 1.45 !important;
+  }
+  .activation-page .activate-hero ul {
+    margin-top: 12px !important;
+  }
+  .activation-page .surface-panel {
+    padding: 14px !important;
+    border-radius: 20px !important;
+  }
+}
