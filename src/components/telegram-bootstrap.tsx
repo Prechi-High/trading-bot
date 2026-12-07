@@ -11,6 +11,7 @@ export function TelegramBootstrap({ children }: Props) {
   const navigate = useNavigate();
   const [blocked, setBlocked] = useState(false);
   const [message, setMessage] = useState("");
+  const [checkingRoot, setCheckingRoot] = useState(pathname === "/");
   const completedTelegramRef = useRef(false);
 
   useEffect(() => {
@@ -32,6 +33,9 @@ export function TelegramBootstrap({ children }: Props) {
         };
 
         const telegram = await waitForTelegramBridge();
+        if (!telegram && pathname === "/") {
+          setCheckingRoot(false);
+        }
 
         // Telegram users should never see the public landing page. Move them
         // straight into the dashboard as soon as the Telegram bridge is ready;
@@ -39,6 +43,7 @@ export function TelegramBootstrap({ children }: Props) {
         if (telegram && pathname === "/") {
           await navigate({ to: "/home", replace: true });
           if (cancelled) return;
+          setCheckingRoot(false);
         }
 
         telegram?.ready?.();
@@ -84,6 +89,7 @@ export function TelegramBootstrap({ children }: Props) {
           if (pathname !== "/home") {
             await navigate({ to: "/home", replace: true });
           }
+          setCheckingRoot(false);
           return;
         }
 
@@ -110,6 +116,8 @@ export function TelegramBootstrap({ children }: Props) {
           }
         }
 
+        setCheckingRoot(false);
+
         if (!status.webAccessEnabled) {
           if (!cancelled) {
             setMessage("This application is currently available only inside the Telegram Mini App.");
@@ -131,6 +139,20 @@ export function TelegramBootstrap({ children }: Props) {
       cancelled = true;
     };
   }, [navigate, pathname]);
+
+  // Never paint the public landing page while a Telegram Mini App launch is
+  // being resolved. This prevents the landing page from flashing in Telegram.
+  const telegramAlreadyPresent =
+    typeof window !== "undefined" &&
+    Boolean(
+      (window as Window & { Telegram?: { WebApp?: unknown } }).Telegram?.WebApp ||
+      new URLSearchParams(window.location.search).has("tgWebAppData") ||
+      new URLSearchParams(window.location.hash.replace(/^#/, "")).has("tgWebAppData"),
+    );
+
+  if (pathname === "/" && (checkingRoot || telegramAlreadyPresent)) {
+    return null;
+  }
 
   if (blocked) {
     return (
