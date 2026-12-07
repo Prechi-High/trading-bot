@@ -1584,3 +1584,39 @@ body {
   30% { opacity: 1; }
   100% { transform: translate(var(--x),var(--y)) scale(1) rotate(90deg); opacity: 0; }
 }
+
+
+/* Plan activation mobile layout */
+.activate-hero {
+  min-width: 0;
+  width: 100%;
+}
+@media (max-width: 767px) {
+  .activate-hero {
+    min-height: 0;
+    padding-bottom: 1.15rem;
+    border-radius: 1.4rem;
+  }
+  .activate-hero .live-orb {
+    width: 6rem;
+    height: 6rem;
+    right: -1.5rem;
+    top: 18%;
+    opacity: .55;
+  }
+  .activate-hero h2 {
+    max-width: 18rem;
+  }
+  .activate-hero ul {
+    max-width: 100%;
+    margin-bottom: 0;
+  }
+  .activate-hero li {
+    line-height: 1.35;
+  }
+}
+@media (min-width: 768px) and (max-width: 1279px) {
+  .activate-hero {
+    min-height: 300px;
+  }
+}
