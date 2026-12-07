@@ -12,12 +12,16 @@ import {
   type WessPayPurpose,
 } from "./wesspay";
 
-function adminAuthorized(password: string) {
-  const expected = process.env.ADMIN_DELETE_PASSWORD?.trim() || "";
-  if (!expected || password.length !== expected.length) return false;
+function wessPayAdminAuthorization(password: string): "ok" | "not_configured" | "invalid" {
+  const expected =
+    process.env.WESSPAY_ADMIN_PASSWORD?.trim() ||
+    process.env.ADMIN_DELETE_PASSWORD?.trim() ||
+    "";
+  if (!expected) return "not_configured";
+  if (password.length !== expected.length) return "invalid";
   const a = Buffer.from(password);
   const b = Buffer.from(expected);
-  return a.length > 0 && timingSafeEqual(a, b);
+  return a.length > 0 && timingSafeEqual(a, b) ? "ok" : "invalid";
 }
 
 export const getWessPayStatusFn = createServerFn({ method: "GET" }).handler(async () => getWessPayAdminStatus());
@@ -25,7 +29,13 @@ export const getWessPayStatusFn = createServerFn({ method: "GET" }).handler(asyn
 export const saveWessPayConfigFn = createServerFn({ method: "POST" })
   .validator((input: { adminPassword: string; enabled: boolean; apiKey: string; defaultNetwork: WessPayNetwork; defaultAsset: WessPayAsset; appOrigin: string }) => input)
   .handler(async ({ data }) => {
-    if (!adminAuthorized(data.adminPassword)) return { ok: false as const, error: "Configuration authorization failed." };
+    const authorization = wessPayAdminAuthorization(data.adminPassword);
+    if (authorization === "not_configured") {
+      return { ok: false as const, error: "WessPay authorization is not configured on the server. Set WESSPAY_ADMIN_PASSWORD (recommended) or ADMIN_DELETE_PASSWORD in Vercel Production." };
+    }
+    if (authorization !== "ok") {
+      return { ok: false as const, error: "Wrong admin authorization password. This is the server-side WessPay configuration password, not your WessPay dashboard password." };
+    }
     try {
       return await saveWessPayConfig(data);
     } catch (error) {
@@ -36,7 +46,13 @@ export const saveWessPayConfigFn = createServerFn({ method: "POST" })
 export const testWessPayConnectionFn = createServerFn({ method: "POST" })
   .validator((input: { adminPassword: string }) => input)
   .handler(async ({ data }) => {
-    if (!adminAuthorized(data.adminPassword)) return { ok: false as const, error: "Configuration authorization failed." };
+    const authorization = wessPayAdminAuthorization(data.adminPassword);
+    if (authorization === "not_configured") {
+      return { ok: false as const, error: "WessPay authorization is not configured on the server. Set WESSPAY_ADMIN_PASSWORD (recommended) or ADMIN_DELETE_PASSWORD in Vercel Production." };
+    }
+    if (authorization !== "ok") {
+      return { ok: false as const, error: "Wrong admin authorization password. This is the server-side WessPay configuration password, not your WessPay dashboard password." };
+    }
     try {
       return await testWessPayConnection();
     } catch (error) {
