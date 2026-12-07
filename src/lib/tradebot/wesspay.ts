@@ -190,9 +190,13 @@ export async function createWessPayDeposit(input: {
   }
 
   const idem = "idem_" + id;
+  // WessPay's documented Merchant API flow is POST /v1/payment/invoice.
+  // The hosted checkout then presents the correct network/asset address and QR
+  // to the customer. Avoid the undocumented /payment/static-address endpoint.
   const response = await wesspay<{
     data?: {
       track_id?: string;
+      payment_url?: string;
       address?: string;
       network?: string;
       status?: string;
@@ -200,41 +204,47 @@ export async function createWessPayDeposit(input: {
       customer_reference?: string;
       qr_code?: string;
     };
+    track_id?: string;
+    payment_url?: string;
     message?: string;
     error?: { message?: string };
-  }>("/payment/static-address", {
+  }>("/payment/invoice", {
     method: "POST",
     headers: { "Idempotency-Key": idem },
     body: JSON.stringify({
-      network,
-      asset,
-      customer_reference: customerReference,
-      callback_url: row.webhook_url || undefined,
+      amount: Number((input.expectedAmountCents ?? 0) / 100),
+      currency: "USD",
       order_id: orderId,
-      description: purposeLabel + (input.referenceId ? " · " + input.referenceId : ""),
-      email: input.ownerEmail,
+      return_url: row.webhook_url || undefined,
+      callback_url: row.webhook_url || undefined,
     }),
   });
 
-  if (![200, 201, 202].includes(response.status) || !response.body.data?.track_id) {
-    throw new Error(response.body.message || response.body.error?.message || "WessPay could not create the deposit address.");
-  }
-
   const data = response.body.data;
+  const trackId = data?.track_id || response.body.track_id;
+  const paymentUrl = data?.payment_url || response.body.payment_url;
+
+  if (![200, 201, 202].includes(response.status) || !trackId) {
+    throw new Error(
+      response.body.message ||
+      response.body.error?.message ||
+      "WessPay could not create the payment invoice."
+    );
+  }
   const { data: saved, error } = await supabase.from("tradebot_wesspay_deposits").insert({
     id,
     owner_email: input.ownerEmail,
     purpose: input.purpose,
     reference_id: input.referenceId || null,
     expected_amount_cents: input.expectedAmountCents ?? null,
-    provider_track_id: data.track_id,
+    provider_track_id: trackId,
     customer_reference: customerReference,
     order_id: orderId,
     address: data.address || null,
     network: data.network || network,
     asset,
     provider_status: data.status || null,
-    metadata: { qr_code: data.qr_code || null, address_status: data.address_status || null },
+    metadata: { payment_url: paymentUrl || null, qr_code: data?.qr_code || null, address_status: data?.address_status || null },
     updated_at: new Date().toISOString(),
   }).select("*").single();
   if (error) throw new Error(error.message);
