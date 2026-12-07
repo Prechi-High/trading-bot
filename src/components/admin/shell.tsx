@@ -62,7 +62,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center justify-between px-4 py-3.5">
             <Link to="/" className="inline-flex items-center">
               <img
-                src="/assets/aistudio/Ally_Invest_Ribbon_Logo__1__6c4a3d16.png"
+                src="/ally-invest/ally-invest-logo-new-upload.webp"
                 alt="Ally Invest"
                 className="h-14 w-auto object-contain"
               />
