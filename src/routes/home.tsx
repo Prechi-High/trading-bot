@@ -301,7 +301,7 @@ function HomePage() {
             </div>
           </section>
 
-          {!bonusTradeClaimed && bonusClaimSuccessAmount == null ? (\n          <section className="home-flow-section home-bonus-card">
+          {!bonusTradeClaimed && bonusClaimSuccessAmount == null ? (\n            <section className="home-flow-section home-bonus-card">
             <div className="home-bonus-art"><img src="/ally-invest/slider-gift.svg" alt="" /></div>
             <div className="home-bonus-copy">
               <p className="home-eyebrow">STARTER BONUS</p>
