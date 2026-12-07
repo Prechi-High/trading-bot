@@ -1213,3 +1213,64 @@ body {
   box-shadow: 0 0 18px rgba(88, 245, 221, 0.9);
 }
 
+
+
+/* Trade page: use the exact Home trading-level visual language. */
+.trade-level-card {
+  min-width: 0;
+  color: #f3fffd;
+}
+.trade-level-card .home-level-top {
+  min-height: 38px;
+}
+.trade-level-card .home-level-icon svg {
+  width: 17px;
+  height: 17px;
+}
+.trade-level-card .home-level-status--eligible {
+  background: rgba(95,255,235,.12);
+  color: #5ff9e2;
+  border: 1px solid rgba(95,255,235,.18);
+}
+.trade-level-card .home-level-status svg {
+  width: 11px;
+  height: 11px;
+}
+.trade-level-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.trade-level-stats > div {
+  min-width: 0;
+  padding: 0 3px;
+}
+.trade-level-stats strong {
+  font-size: 10px;
+}
+.trade-level-card .home-level-button {
+  width: 100%;
+  border: 0;
+  cursor: pointer;
+}
+.trade-level-card .home-level-button.is-disabled {
+  cursor: not-allowed;
+}
+.trade-level-card .trade-level-locked-button {
+  background: rgba(255,255,255,.07);
+  color: rgba(235,255,251,.58);
+  border: 1px solid rgba(255,255,255,.08);
+}
+@media (max-width: 520px) {
+  .trade-level-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 8px;
+  }
+  .trade-level-stats > div:nth-child(3) {
+    border-left: 0;
+    border-top: 1px solid rgba(255,255,255,.10);
+    padding-top: 8px;
+  }
+  .trade-level-stats > div:nth-child(4) {
+    border-top: 1px solid rgba(255,255,255,.10);
+    padding-top: 8px;
+  }
+}
