@@ -101,7 +101,7 @@ type DeskState = DeskData & {
   withdraw: (amountCents: number, address: string, networkId: string) => Promise<{ ok: true; id: string; amountCents: number } | { ok: false; error: string }>;
   claimMilestone: (milestoneId?: string) => Promise<{ ok: true; amountCents: number; title: string } | { ok: false; error: string }>;
   claimTask: (taskId: string, rewardCents: number, source: string) => Promise<{ ok: true } | { ok: false; error: string }>;
-  checkIn: () => Promise<{ ok: true } | { ok: false; error: string }>;
+  checkIn: () => Promise<{ ok: true; amountCents: number; day: number } | { ok: false; error: string }>;
 };
 
 export function emptyDeskData(name = "", email = ""): DeskData {
