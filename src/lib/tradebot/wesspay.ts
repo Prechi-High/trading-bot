@@ -215,7 +215,7 @@ export async function createWessPayDeposit(input: {
       amount: Number((input.expectedAmountCents ?? 0) / 100),
       currency: "USD",
       order_id: orderId,
-      return_url: row.webhook_url || undefined,
+      return_url: row.webhook_url ? new URL(row.webhook_url).origin + "/deposit" : undefined,
       callback_url: row.webhook_url || undefined,
     }),
   });
