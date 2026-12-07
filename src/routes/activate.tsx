@@ -67,8 +67,8 @@ function ActivatePage() {
         </article>
       </div>
 
-      <div className="mt-3 grid items-start gap-4 sm:mt-5 xl:grid-cols-[0.7fr_1.2fr_0.8fr]">
-        <article className="card-surface live-panel activate-hero self-start rounded-[1.65rem] p-5 text-surface sm:p-6 xl:block">
+      <div className="activate-layout mt-3 grid min-w-0 grid-cols-1 items-start gap-4 sm:mt-5 xl:grid-cols-[minmax(0,0.7fr)_minmax(0,1.2fr)_minmax(0,0.8fr)]">
+        <article className="card-surface live-panel activate-hero min-w-0 w-full self-start rounded-[1.65rem] p-5 text-surface sm:p-6 xl:block">
             <span className="live-orb" aria-hidden="true" />
           <Bot className="size-9 sm:size-10" />
           <h2 className="mt-5 text-2xl font-semibold leading-tight sm:mt-8 sm:text-3xl">Activate Your Trading Plan</h2>
@@ -80,7 +80,7 @@ function ActivatePage() {
           </ul>
         </article>
 
-        <article className="card-surface surface-panel rounded-3xl border border-line bg-surface p-4 sm:p-5">
+        <article className="card-surface surface-panel min-w-0 w-full rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <h2 className="text-lg font-semibold sm:text-xl">Activate Trading Plan</h2>
           <p className="text-xs text-slate sm:text-sm">Review your plan, enter a funding amount, and confirm.</p>
           <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-line p-3.5 sm:mt-4 sm:p-4">
