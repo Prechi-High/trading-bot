@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { inputClass, money, Pill, Stat, when } from "@/components/admin/bits";
+import { AdminBrief, inputClass, money, Pill, Stat, when } from "@/components/admin/bits";
 import { useAdmin, userById } from "@/lib/admin/store";
 import { cn } from "@/lib/utils";
 
