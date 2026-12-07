@@ -75,7 +75,7 @@ export function Shell({ children }: { children: ReactNode }) {
             src="/ally-invest/ally-invest-logo-new-upload.webp"
             alt="Ally Invest"
             onError={(event) => { event.currentTarget.src = "/assets/aistudio/Ally_Invest_Gradient_Logo_31e36206.png"; }}
-            className="h-12 w-auto max-w-[190px] object-contain transition-transform duration-200 group-hover:scale-[1.02]"
+            className="h-auto w-[143px] max-w-[143px] object-contain transition-transform duration-200 group-hover:scale-[1.02]"
           />
         </Link>
         <nav className="mt-8 flex flex-col gap-1.5">
@@ -124,7 +124,7 @@ export function Shell({ children }: { children: ReactNode }) {
               src="/ally-invest/ally-invest-logo-new-upload.webp"
               alt="Ally Invest"
               onError={(event) => { event.currentTarget.src = "/assets/aistudio/Ally_Invest_Gradient_Logo_31e36206.png"; }}
-              className="h-8 w-auto max-w-[145px] object-contain"
+              className="h-auto w-[143px] max-w-[143px] object-contain"
             />
           </Link>
 
@@ -216,7 +216,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <main className={isHome ? "overflow-x-hidden bg-transparent p-0 pb-24" : "app-main overflow-x-hidden px-4 py-5 pb-32 md:px-6 md:py-7 lg:pb-10"}>{children}</main>
       </div>
 
-      <nav className={cn("pb-safe fixed inset-x-3 bottom-3 z-30 flex items-end justify-around rounded-3xl border px-2 pt-2 pb-2 backdrop-blur-xl lg:hidden", isHome ? "home-bottom-nav" : "border-line bg-white/95 shadow-[0_14px_40px_rgba(15,23,42,0.16)]")}>
+      <nav className="pb-safe fixed inset-x-3 bottom-3 z-30 flex items-end justify-around rounded-3xl border border-line bg-white/95 px-2 pt-2 pb-2 shadow-[0_14px_40px_rgba(15,23,42,0.16)] backdrop-blur-xl lg:hidden">
         {NAV.map((item, i) => {
           const Icon = item.icon;
           const active = isActive(path, item.to);
