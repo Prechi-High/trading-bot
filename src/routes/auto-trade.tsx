@@ -88,9 +88,14 @@ function AutoTradePage() {
         </article>
       </div>
 
-      <h2 className="mt-6 text-lg font-semibold sm:mt-8 sm:text-xl">Available Trading Plans</h2>
-      <p className="text-xs text-slate sm:text-sm">Upgrade your trading level to earn higher daily returns.</p>
-      <div className="mt-3 grid gap-3 sm:mt-4 sm:gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <section className="home-flow-section trade-level-section">
+        <div className="home-flow-heading">
+          <div>
+            <h2>Available Trading Plans</h2>
+            <p>Upgrade your trading level to earn higher daily returns.</p>
+          </div>
+        </div>
+        <div className="mt-3 grid gap-3 sm:mt-4 md:grid-cols-2 xl:grid-cols-3">
         {levels.filter((level) => level.status !== "Inactive").sort((a, b) => a.id - b.id).map((level, index) => {
           const isRunning = cycle?.status === "active" && cycle.level === level.id;
           const isEligible = level.status !== "Inactive" && (level.id === 0 || level.id <= unlocked || trading >= level.minCents);
@@ -125,9 +130,10 @@ function AutoTradePage() {
             </article>
           );
         })}
-      </div>
+        </div>
+      </section>
 
-      <div className="mt-4 hidden gap-3 rounded-3xl surface-soft p-4 md:grid md:grid-cols-4">
+
         {[
           [Shield, "Secure & Controlled", "Your funds are protected with enterprise-grade security."],
           [Zap, "AI-Powered Trading", "Smart market analysis and automated execution."],
