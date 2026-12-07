@@ -1620,3 +1620,51 @@ body {
     min-height: 300px;
   }
 }
+
+
+/* Activation layout: eliminate grid min-content overflow on narrow screens. */
+.activate-layout {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+.activate-layout > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.activate-layout .surface-panel,
+.activate-layout .live-panel,
+.activate-layout .card-surface {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.activate-layout input,
+.activate-layout button {
+  max-width: 100%;
+}
+@media (max-width: 1279px) {
+  .activate-layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+@media (max-width: 640px) {
+  .activate-layout {
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .activate-layout .activate-hero {
+    padding: 18px !important;
+    border-radius: 22px !important;
+  }
+  .activate-layout .activate-hero h2 {
+    max-width: 100%;
+    font-size: clamp(1.7rem, 8vw, 2.15rem);
+    line-height: 1.08;
+  }
+  .activate-layout .activate-hero p,
+  .activate-layout .activate-hero li {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}
