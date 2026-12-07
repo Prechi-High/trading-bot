@@ -60,6 +60,7 @@ export function Shell({ children }: { children: ReactNode }) {
     : QUICK_ROUTES.slice(0, 4);
 
   function handleLogout() {
+    if (isTelegram) return;
     logout();
     void navigate({ to: "/login" });
   }
