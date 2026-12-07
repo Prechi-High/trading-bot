@@ -301,7 +301,8 @@ function HomePage() {
             </div>
           </section>
 
-          {!bonusTradeClaimed && bonusClaimSuccessAmount == null ? (\n            <section className="home-flow-section home-bonus-card">
+          {!bonusTradeClaimed && bonusClaimSuccessAmount == null ? (
+            <section className="home-flow-section home-bonus-card">
             <div className="home-bonus-art"><img src="/ally-invest/slider-gift.svg" alt="" /></div>
             <div className="home-bonus-copy">
               <p className="home-eyebrow">STARTER BONUS</p>
@@ -347,7 +348,10 @@ function HomePage() {
             </div>
           </section>
 
-          </section>\n          ) : null}\n\n          <section className="home-flow-section home-performance-card">
+          </section>
+          ) : null}
+
+          <section className="home-flow-section home-performance-card">
             <div className="home-flow-heading">
               <div><h2>Performance Summary</h2><p>Track your live earnings and plan progress.</p></div>
               <span className="home-live-pill">{cycle?.status === "active" ? "Active Trade" : "No Active Trade"}</span>
