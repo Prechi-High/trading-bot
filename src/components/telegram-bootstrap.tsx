@@ -171,3 +171,33 @@ export function TelegramBootstrap({ children }: Props) {
 
   return <>{children}</>;
 }
+
+
+function TelegramDashboardSkeleton() {
+  return (
+    <div className="min-h-screen bg-white px-4 py-5 text-ink" aria-label="Loading dashboard">
+      <div className="mx-auto max-w-5xl animate-pulse">
+        <div className="flex items-center justify-between gap-4">
+          <div className="h-10 w-36 rounded-xl bg-slate-100" />
+          <div className="flex gap-2">
+            <div className="size-10 rounded-full bg-slate-100" />
+            <div className="size-10 rounded-full bg-slate-100" />
+            <div className="size-10 rounded-full bg-slate-100" />
+          </div>
+        </div>
+        <div className="mt-8 h-7 w-64 rounded-lg bg-slate-100" />
+        <div className="mt-5 h-48 rounded-3xl bg-slate-100" />
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <div className="h-24 rounded-3xl bg-slate-100" />
+          <div className="h-24 rounded-3xl bg-slate-100" />
+        </div>
+        <div className="mt-4 h-64 rounded-3xl bg-slate-100" />
+        <div className="mt-4 grid grid-cols-3 gap-3">
+          <div className="h-24 rounded-2xl bg-slate-100" />
+          <div className="h-24 rounded-2xl bg-slate-100" />
+          <div className="h-24 rounded-2xl bg-slate-100" />
+        </div>
+      </div>
+    </div>
+  );
+}
