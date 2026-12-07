@@ -100,6 +100,7 @@ export function TelegramBootstrap({ children }: Props) {
             const configuredOrigin = new URL(status.miniAppUrl).origin;
             if (configuredOrigin !== window.location.origin) {
               if (!cancelled) {
+                setCheckingRoot(false);
                 setMessage(
                   "This Mini App was opened from an old deployment URL (" +
                     window.location.origin +
@@ -127,6 +128,7 @@ export function TelegramBootstrap({ children }: Props) {
         }
       } catch (error) {
         if (!cancelled) {
+          setCheckingRoot(false);
           toast.error(error instanceof Error ? error.message : "Unable to initialize the application.");
           setMessage(error instanceof Error ? error.message : "Unable to initialize the application.");
           setBlocked(true);
