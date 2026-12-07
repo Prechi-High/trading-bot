@@ -80,7 +80,7 @@ function HomePage() {
   const [bonusClaimOpen, setBonusClaimOpen] = useState(false);
   const [bonusClaimBusy, setBonusClaimBusy] = useState(false);
   const [bonusClaimSuccessAmount, setBonusClaimSuccessAmount] = useState<number | null>(null);
-  const [bonusClaimError, setBonusClaimError] = useState<string | null>(null);
+  const [bonusClaimError, setBonusClaimError] = useState<string | null>(null);\n  const [bonusClaimedUi, setBonusClaimedUi] = useState(false);
 
   useEffect(() => { void loadLevels(); }, [loadLevels]);
   useEffect(() => { if (profile.email) void hydrateFromServer(profile.email); }, [hydrateFromServer, profile.email]);
@@ -301,7 +301,7 @@ function HomePage() {
             </div>
           </section>
 
-          {!bonusTradeClaimed && bonusClaimSuccessAmount == null ? (
+          {!bonusTradeClaimed && !bonusClaimedUi && bonusClaimSuccessAmount == null ? (
             <section className="home-flow-section home-bonus-card">
             <div className="home-bonus-art"><img src="/ally-invest/slider-gift.svg" alt="" /></div>
             <div className="home-bonus-copy">
