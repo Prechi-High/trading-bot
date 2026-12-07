@@ -1372,3 +1372,85 @@ body {
 .trade-level-section .home-flow-heading p {
   color: rgba(232,255,251,.70);
 }
+
+
+/* Dashboard loading skeleton */
+.home-dashboard-skeleton {
+  min-height: 100vh;
+  background: #fff;
+}
+.home-dashboard-skeleton .home-content {
+  min-height: 100vh;
+}
+.home-skeleton-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 0 8px;
+}
+.home-skeleton-logo {
+  width: 145px;
+  height: 38px;
+  border-radius: 10px;
+  background: #e9eeee;
+}
+.home-skeleton-actions {
+  display: flex;
+  gap: 8px;
+}
+.home-skeleton-actions span {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #e9eeee;
+}
+.home-skeleton-greeting {
+  width: 230px;
+  height: 25px;
+  margin: 26px 0 22px;
+  border-radius: 8px;
+  background: #e9eeee;
+}
+.home-skeleton-hero {
+  height: 285px;
+  border-radius: 28px;
+  background: linear-gradient(120deg, #e9eeee, #f5f8f7, #e4eceb);
+  background-size: 200% 100%;
+  animation: home-skeleton-shimmer 1.35s ease-in-out infinite;
+}
+.home-skeleton-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.home-skeleton-row span {
+  height: 100px;
+  border-radius: 24px;
+  background: #e9eeee;
+}
+.home-skeleton-balance {
+  height: 265px;
+  margin-top: 16px;
+  border-radius: 28px;
+  background: linear-gradient(120deg, #e7eeed, #f5f8f7, #e2ebea);
+  background-size: 200% 100%;
+  animation: home-skeleton-shimmer 1.35s ease-in-out infinite;
+}
+.home-skeleton-actions-row {
+  grid-template-columns: repeat(3, minmax(0,1fr));
+}
+.home-skeleton-actions-row span {
+  height: 92px;
+  border-radius: 22px;
+}
+@keyframes home-skeleton-shimmer {
+  0%, 100% { background-position: 0% 50%; opacity: .72; }
+  50% { background-position: 100% 50%; opacity: 1; }
+}
+@media (max-width: 520px) {
+  .home-skeleton-hero { height: 245px; }
+  .home-skeleton-balance { height: 225px; }
+  .home-skeleton-row { gap: 10px; }
+}
