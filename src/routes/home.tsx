@@ -80,7 +80,8 @@ function HomePage() {
   const [bonusClaimOpen, setBonusClaimOpen] = useState(false);
   const [bonusClaimBusy, setBonusClaimBusy] = useState(false);
   const [bonusClaimSuccessAmount, setBonusClaimSuccessAmount] = useState<number | null>(null);
-  const [bonusClaimError, setBonusClaimError] = useState<string | null>(null);\n  const [bonusClaimedUi, setBonusClaimedUi] = useState(false);
+  const [bonusClaimError, setBonusClaimError] = useState<string | null>(null);
+  const [bonusClaimedUi, setBonusClaimedUi] = useState(false);
 
   useEffect(() => { void loadLevels(); }, [loadLevels]);
   useEffect(() => { if (profile.email) void hydrateFromServer(profile.email); }, [hydrateFromServer, profile.email]);
