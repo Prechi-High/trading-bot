@@ -153,7 +153,7 @@ export function TelegramBootstrap({ children }: Props) {
     );
 
   if (pathname === "/" && (checkingRoot || telegramAlreadyPresent)) {
-    return null;
+    return <TelegramDashboardSkeleton />;
   }
 
   if (blocked) {
