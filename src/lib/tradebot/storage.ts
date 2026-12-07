@@ -2278,7 +2278,7 @@ export const submitWithdrawalFn = createServerFn({ method: "POST" })
   });
 
 export const loadPublicLevelsFn = createServerFn({ method: "POST" }).handler(
-  async (): Promise<{ levelsJson: string | null; referralConfigJson: string | null; dailyCheckInJson: string | null }> => {
+  async (): Promise<{ levelsJson: string | null; referralConfigJson: string | null; dailyCheckInJson: string | null; welcomeBonusCents: number | null }> => {
     const { getSupabaseAdmin } = await import("@/lib/supabase.server");
     const supabase = getSupabaseAdmin();
 
@@ -2289,7 +2289,7 @@ export const loadPublicLevelsFn = createServerFn({ method: "POST" }).handler(
         .eq("id", "default")
         .maybeSingle<{ data: unknown }>();
       if (!error) {
-        const parsed = parseJsonData<{ levels?: unknown[]; referralConfig?: unknown; settings?: { dailyCheckIn?: unknown } }>(row?.data);
+        const parsed = parseJsonData<{ levels?: unknown[]; referralConfig?: unknown; settings?: { dailyCheckIn?: unknown; welcomeBonusCents?: unknown } }>(row?.data);
         return {
           levelsJson:
             Array.isArray(parsed?.levels) && parsed.levels.length > 0
@@ -2297,6 +2297,21 @@ export const loadPublicLevelsFn = createServerFn({ method: "POST" }).handler(
               : null,
           referralConfigJson: parsed?.referralConfig ? JSON.stringify(parsed.referralConfig) : null,
           dailyCheckInJson: parsed?.settings?.dailyCheckIn ? JSON.stringify(parsed.settings.dailyCheckIn) : JSON.stringify(DEFAULT_DAILY_CHECK_IN),
+          welcomeBonusCents: Number(
+            parsed?.settings?.welcomeBonusCents ??
+            (Array.isArray(parsed?.levels) ? (parsed.levels.find((level: any) => Number(level?.id) === 0) as any)?.bonusGiftCents : null) ??
+            0,
+          ),
+        welcomeBonusCents: Number(
+          parsed?.settings?.welcomeBonusCents ??
+          (Array.isArray(parsed?.levels) ? (parsed.levels.find((level: any) => Number(level?.id) === 0) as any)?.bonusGiftCents : null) ??
+          0,
+        ),
+          welcomeBonusCents: Number(
+            parsed?.settings?.welcomeBonusCents ??
+            (Array.isArray(parsed?.levels) ? (parsed.levels.find((level: any) => Number(level?.id) === 0) as any)?.bonusGiftCents : null) ??
+            0,
+          ),
         };
       }
     }
@@ -2306,7 +2321,7 @@ export const loadPublicLevelsFn = createServerFn({ method: "POST" }).handler(
       const rows = await pgSql<{ data: unknown }>`
         SELECT data FROM tradebot_admin_states WHERE id = 'default' LIMIT 1
       `;
-      const parsed = parseJsonData<{ levels?: unknown[]; referralConfig?: unknown; settings?: { dailyCheckIn?: unknown } }>(rows[0]?.data);
+      const parsed = parseJsonData<{ levels?: unknown[]; referralConfig?: unknown; settings?: { dailyCheckIn?: unknown; welcomeBonusCents?: unknown } }>(rows[0]?.data);
       return {
         levelsJson:
           Array.isArray(parsed?.levels) && parsed.levels.length > 0
@@ -2318,7 +2333,7 @@ export const loadPublicLevelsFn = createServerFn({ method: "POST" }).handler(
     }
 
     return withLocalStore((store) => {
-      const parsed = store.adminState as { levels?: unknown[]; referralConfig?: unknown } | null;
+      const parsed = store.adminState as { levels?: unknown[]; referralConfig?: unknown; settings?: { welcomeBonusCents?: unknown } } | null;
       return {
         dirty: false,
         result: {
