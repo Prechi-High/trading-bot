@@ -250,6 +250,7 @@ export function Shell({ children }: { children: ReactNode }) {
           );
         })}
       </nav>
+      ) : null}
     </div>
   );
 }
