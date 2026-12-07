@@ -270,7 +270,14 @@ export const useDesk = create<DeskState>()(
           if (res.levelsJson) {
             const parsed = JSON.parse(res.levelsJson) as Level[];
             if (Array.isArray(parsed) && parsed.length > 0) {
-              set({ levels: parsed });
+              const welcomeBonus = Math.max(
+                0,
+                Math.round(Number(res.welcomeBonusCents ?? parsed.find((level) => Number(level.id) === 0)?.bonusGiftCents ?? DEFAULT_LEVELS[0].bonusGiftCents ?? 0)),
+              );
+              const normalizedLevels = parsed.map((level) =>
+                Number(level.id) === 0 ? { ...level, bonusGiftCents: welcomeBonus } : level,
+              );
+              set({ levels: normalizedLevels });
             }
           }
           if (res.referralConfigJson) {
