@@ -40,7 +40,7 @@ function DepositPage() {
       if (!result.ok) { toast.error(result.error); return; }
       setPayment(result.payment);
       setDone(false);
-      toast.success("Deposit address generated. Send the exact amount shown.");
+      toast.success("WessPay checkout created. Open it to complete your deposit.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not create deposit.");
     } finally { setBusy(false); }
@@ -91,11 +91,26 @@ function DepositPage() {
                 <span className="rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand">{payment.status || "pending"}</span>
               </div>
               <p className="mt-2 text-xs text-slate">Send your deposit on <span className="font-semibold">{String(payment.network || "TRON").toUpperCase()}</span> using the specified asset. Do not send a different asset or network.</p>
-              <div className="mt-3 rounded-2xl border border-line bg-brand-mist p-3">
-                <p className="text-[11px] text-slate">Deposit address</p>
-                <p className="mt-1 break-all font-mono text-sm font-semibold">{payment.address || "Address is still being allocated…"}</p>
-                {payment.address ? <button type="button" onClick={() => void navigator.clipboard?.writeText(payment.address)} className="mt-2 h-10 rounded-xl border border-brand px-3 text-xs font-semibold text-brand">Copy address</button> : null}
-              </div>
+              {payment.metadata?.payment_url ? (
+                <div className="mt-3 rounded-2xl border border-brand bg-brand-mist p-4">
+                  <p className="text-sm font-semibold">Secure WessPay checkout</p>
+                  <p className="mt-1 text-xs text-slate">Open the hosted checkout to see the exact wallet address, QR code, network, and payment instructions.</p>
+                  <a
+                    href={String(payment.metadata.payment_url)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-3 inline-flex h-11 w-full items-center justify-center rounded-xl bg-brand px-4 text-sm font-semibold text-surface"
+                  >
+                    Open WessPay Checkout →
+                  </a>
+                </div>
+              ) : (
+                <div className="mt-3 rounded-2xl border border-line bg-brand-mist p-3">
+                  <p className="text-[11px] text-slate">Deposit address</p>
+                  <p className="mt-1 break-all font-mono text-sm font-semibold">{payment.address || "Address is still being allocated…"}</p>
+                  {payment.address ? <button type="button" onClick={() => void navigator.clipboard?.writeText(payment.address)} className="mt-2 h-10 rounded-xl border border-brand px-3 text-xs font-semibold text-brand">Copy address</button> : null}
+                </div>
+              )}
               <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
                 <p className="rounded-xl border border-line p-3"><span className="block text-slate">Expected</span><span className="font-mono font-semibold">{money(payment.expected_amount_cents || cents)}</span></p>
                 <p className="rounded-xl border border-line p-3"><span className="block text-slate">Reference</span><span className="font-mono font-semibold">{payment.order_id || payment.id}</span></p>
