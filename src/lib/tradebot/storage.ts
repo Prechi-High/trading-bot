@@ -2333,7 +2333,7 @@ export const loadPublicLevelsFn = createServerFn({ method: "POST" }).handler(
     }
 
     return withLocalStore((store) => {
-      const parsed = store.adminState as { levels?: unknown[]; referralConfig?: unknown; settings?: { welcomeBonusCents?: unknown } } | null;
+      const parsed = store.adminState as { levels?: unknown[]; referralConfig?: unknown; settings?: { dailyCheckIn?: unknown; welcomeBonusCents?: unknown } } | null;
       return {
         dirty: false,
         result: {
