@@ -98,7 +98,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             <button type="button" className="-ml-2 flex size-11 shrink-0 items-center justify-center rounded-xl lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu className="size-5" /></button>
             <Link to="/" className="inline-flex shrink-0 items-center lg:hidden">
               <img
-                src="/assets/aistudio/Ally_Invest_Gradient_Logo_31e36206.png"
+                src="/ally-invest/ally-invest-logo-new-upload.webp"
                 alt="Ally Invest"
                 className="h-8 w-auto object-contain"
               />
