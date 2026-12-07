@@ -40,6 +40,7 @@ function AccountPage() {
     : "—";
 
   function handleLogout() {
+    if (isTelegram) return;
     logout();
     void navigate({ to: "/login" });
   }
