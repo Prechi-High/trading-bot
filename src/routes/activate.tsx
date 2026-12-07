@@ -52,6 +52,8 @@ function ActivatePage() {
 
   return (
     <Shell>
+      <div className="activation-page w-full min-w-0 max-w-full overflow-x-hidden">
+
       <Link to="/auto-trade" className="inline-flex items-center py-1 text-sm font-semibold text-brand hover:underline">← Auto Trade Plans</Link>
       <h1 className="mt-1 page-title font-display font-semibold tracking-tight sm:mt-2 sm:text-4xl">Plan Activation</h1>
       <p className="mt-0.5 text-xs text-slate sm:mt-1 sm:text-sm">Fund your chosen plan and activate automated trading.</p>
@@ -163,6 +165,8 @@ function ActivatePage() {
             </ol>
           </article>
         </div>
+      </div>
+
       </div>
     </Shell>
   );
