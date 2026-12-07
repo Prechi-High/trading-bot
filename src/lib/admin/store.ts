@@ -145,6 +145,7 @@ export type PlatformSettings = {
   withdrawalNetworks: WithdrawalNetwork[];
   bonusTask: BonusTaskConfig;
   dailyCheckIn: DailyCheckInConfig;
+  welcomeBonusCents: number;
 };
 
 type AdminState = {
@@ -215,6 +216,7 @@ const settingsSeed = (): PlatformSettings => ({
     enabled: DEFAULT_DAILY_CHECK_IN.enabled,
     days: DEFAULT_DAILY_CHECK_IN.days.map((item) => ({ ...item })),
   },
+  welcomeBonusCents: 1000,
 });
 
 function seedTasks(): AdminTask[] {
@@ -576,7 +578,14 @@ export const useAdmin = create<AdminState>()(
       },
       saveLevel: (level) => {
         const canonical = { ...level, name: `Level ${level.id}`, tier: `Level ${level.id}` };
-        set({ levels: get().levels.map((item) => (item.id === canonical.id ? canonical : item)) });
+        const nextWelcomeBonus = canonical.id === 0
+          ? Math.max(0, Math.round(Number(canonical.bonusGiftCents ?? get().settings.welcomeBonusCents ?? 0)))
+          : get().settings.welcomeBonusCents;
+        set({
+          levels: get().levels.map((item) => (item.id === canonical.id ? canonical : item)),
+          settings: { ...get().settings, welcomeBonusCents: nextWelcomeBonus },
+          savedSettings: { ...get().savedSettings, welcomeBonusCents: nextWelcomeBonus },
+        });
         note(set, get, {
           userId: "SYSTEM",
           type: "Admin action",
@@ -675,6 +684,10 @@ export const useAdmin = create<AdminState>()(
                   ...get().settings.globalEarningSchedule,
                   ...((parsed.settings as Partial<PlatformSettings> | undefined)?.globalEarningSchedule ?? {}),
                 },
+                welcomeBonusCents: Math.max(
+                  0,
+                  Number((parsed.settings as Partial<PlatformSettings> | undefined)?.welcomeBonusCents ?? get().settings.welcomeBonusCents ?? 0),
+                ),
                 dailyCheckIn: {
                   ...get().settings.dailyCheckIn,
                   ...((parsed.settings as Partial<PlatformSettings> | undefined)?.dailyCheckIn ?? {}),
@@ -690,6 +703,10 @@ export const useAdmin = create<AdminState>()(
                   ...get().savedSettings.globalEarningSchedule,
                   ...((parsed.savedSettings as Partial<PlatformSettings> | undefined)?.globalEarningSchedule ?? {}),
                 },
+                welcomeBonusCents: Math.max(
+                  0,
+                  Number((parsed.savedSettings as Partial<PlatformSettings> | undefined)?.welcomeBonusCents ?? get().savedSettings.welcomeBonusCents ?? 0),
+                ),
                 dailyCheckIn: {
                   ...get().savedSettings.dailyCheckIn,
                   ...((parsed.savedSettings as Partial<PlatformSettings> | undefined)?.dailyCheckIn ?? {}),
