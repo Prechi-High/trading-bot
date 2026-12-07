@@ -73,7 +73,7 @@ async function merchantKey() {
 
 async function wesspay<T>(path: string, init?: RequestInit): Promise<{ status: number; body: T }> {
   const key = await merchantKey();
-  const response = await fetch("https://api.wesspay.com/api/v1" + path, {
+  const response = await fetch("https://api.wesspay.com/v1" + path, {
     ...init,
     headers: {
       Accept: "application/json",
