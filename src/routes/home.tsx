@@ -348,59 +348,61 @@ function HomePage() {
                 </div>
                 <button type="button" className="home-checkin-close" aria-label="Close" onClick={() => { if (!checkInBusy && checkInSuccessAmount == null) setCheckInOpen(false); }}><X /></button>
               </div>
-              <p className="home-checkin-subtitle">Check in each day to unlock the configured reward for that day.</p>
-              <div className="home-checkin-days">
-                {checkInRewards.map((reward) => {
-                  const claimed = nextCheckInDay != null && reward.day < nextCheckInDay;
-                  const active = reward.day === nextCheckInDay && checkedInDate !== todayKey;
-                  return (
-                    <button
-                      key={reward.day}
-                      type="button"
-                      className={"home-checkin-day " + (active ? "is-active" : "") + (claimed ? " is-claimed" : "")}
-                      disabled={!active || checkInBusy || dailyCheckIn?.enabled === false}
-                      onClick={async () => {
-                        if (!active || checkInBusy) return;
-                        setCheckInBusy(true);
-                        try {
-                          const result = await checkIn();
-                          if (result.ok) {
-                            setCheckInSuccessAmount(result.amountCents);
-                            window.setTimeout(() => {
-                              setCheckInSuccessAmount(null);
-                              setCheckInOpen(false);
-                            }, 1900);
-                          }
-                        } finally {
-                          setCheckInBusy(false);
-                        }
-                      }}
-                    >
-                      <span>Day {reward.day}</span>
-                      <strong>{money(reward.amountCents)}</strong>
-                      {claimed ? <CheckCircle2 /> : active ? <Gift /> : null}
-                    </button>
-                  );
-                })}
-              </div>
               {checkInSuccessAmount != null ? (
                 <div className="home-checkin-success" role="status" aria-live="polite">
                   <div className="home-checkin-success-ring"><CheckCircle2 /></div>
                   <p className="home-checkin-success-eyebrow">CHECK-IN SUCCESSFUL</p>
                   <h2>Reward received!</h2>
                   <strong>+{money(checkInSuccessAmount)}</strong>
-                  <span>Your configured Day {nextCheckInDay ?? 1} reward has been added to your balance.</span>
+                  <span>Your configured daily reward has been added to your balance.</span>
                   <div className="home-checkin-success-sparkles" aria-hidden="true">✦ &nbsp; ✦ &nbsp; ✦</div>
                 </div>
-              ) : null}
-              {checkInSuccessAmount == null ? ({checkedInDate === todayKey ? (
-                <p className="home-checkin-note">You have already claimed today’s reward. Come back tomorrow for the next configured day.</p>
-              ) : nextCheckInDay == null ? (
-                <p className="home-checkin-note">Daily check-in is currently unavailable.</p>
               ) : (
-                <p className="home-checkin-note">Today’s available reward: <strong>{money(nextCheckInReward)}</strong></p>
+                <>
+                  <p className="home-checkin-subtitle">Check in each day to unlock the configured reward for that day.</p>
+                  <div className="home-checkin-days">
+                    {checkInRewards.map((reward) => {
+                      const claimed = nextCheckInDay != null && reward.day < nextCheckInDay;
+                      const active = reward.day === nextCheckInDay && checkedInDate !== todayKey;
+                      return (
+                        <button
+                          key={reward.day}
+                          type="button"
+                          className={"home-checkin-day " + (active ? "is-active" : "") + (claimed ? " is-claimed" : "")}
+                          disabled={!active || checkInBusy || dailyCheckIn?.enabled === false}
+                          onClick={async () => {
+                            if (!active || checkInBusy) return;
+                            setCheckInBusy(true);
+                            try {
+                              const result = await checkIn();
+                              if (result.ok) {
+                                setCheckInSuccessAmount(result.amountCents);
+                                window.setTimeout(() => {
+                                  setCheckInSuccessAmount(null);
+                                  setCheckInOpen(false);
+                                }, 1900);
+                              }
+                            } finally {
+                              setCheckInBusy(false);
+                            }
+                          }}
+                        >
+                          <span>Day {reward.day}</span>
+                          <strong>{money(reward.amountCents)}</strong>
+                          {claimed ? <CheckCircle2 /> : active ? <Gift /> : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {checkedInDate === todayKey ? (
+                    <p className="home-checkin-note">You have already claimed today’s reward. Come back tomorrow for the next configured day.</p>
+                  ) : nextCheckInDay == null ? (
+                    <p className="home-checkin-note">Daily check-in is currently unavailable.</p>
+                  ) : (
+                    <p className="home-checkin-note">Today’s available reward: <strong>{money(nextCheckInReward)}</strong></p>
+                  )}
+                </>
               )}
-              ) : null}
             </section>
           </div>
         ) : null}
