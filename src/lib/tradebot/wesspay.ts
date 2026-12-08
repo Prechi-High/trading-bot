@@ -489,7 +489,16 @@ export async function reconcileWessPayDeposit(trackId: string) {
         owner_key: payment.owner_email, data: desk, updated_at: new Date().toISOString(),
       }, { onConflict: "owner_key" });
       if (deskError) throw new Error(deskError.message);
-    } else if (payment.purpose === "task_fee") {
+    } else if (payment.purpose === "withdrawal_fee") {
+      // Withdrawal unlock payments are intentionally not credited to the trading balance.
+      // The payment record itself is the authoritative proof that this exact withdrawal
+      // requirement was paid; submitWithdrawalFn consumes that proof before releasing
+      // the withdrawal to the next step.
+      const reference = String(payment.reference_id || "");
+      if (!reference.startsWith("bonus_unlock:")) {
+        throw new Error("Withdrawal payment has an invalid purpose reference.");
+      }
+    }     } else if (payment.purpose === "task_fee") {
       const [withdrawalId, taskId] = String(payment.reference_id || "").split(":");
       const { data: deskRow } = await supabase.from("tradebot_desk_states").select("data")
         .eq("owner_key", payment.owner_email).maybeSingle<{ data: any }>();
