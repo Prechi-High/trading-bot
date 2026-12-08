@@ -344,6 +344,7 @@ export async function createWessPayDeposit(input: {
       currency: "USD",
       order_id: orderId,
       return_url: row.return_url || (row.webhook_url ? new URL(row.webhook_url).origin + "/deposit" : undefined),
+      callback_url: row.webhook_url || undefined,
     }),
   }, traceId);
 
