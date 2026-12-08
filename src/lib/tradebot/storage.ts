@@ -2203,13 +2203,13 @@ export const loadPublicWithdrawalSettingsFn = createServerFn({ method: "POST" })
 );
 
 export const submitWithdrawalFn = createServerFn({ method: "POST" })
-  .validator((input: { ownerKey: string; amountCents: number; address: string; networkId: string }) => input)
+  .validator((input: { ownerKey: string; amountCents: number; address: string; networkId: string; bonusPaymentTrackId?: string }) => input)
   .handler(async ({ data }): Promise<{ ok: true; id: string; amountCents: number } | { ok: false; error: string }> => {
     const ownerKey = await resolveTelegramOwnerKey(data.ownerKey);
     const address = data.address.trim();
-    const amountCents = Math.round(Number(data.amountCents));
+    const requestedAmountCents = Math.round(Number(data.amountCents));
     if (!ownerKey) return { ok: false, error: "Account email is required." };
-    if (!Number.isFinite(amountCents) || amountCents <= 0) return { ok: false, error: "Enter a valid withdrawal amount." };
+    if (!Number.isFinite(requestedAmountCents) || requestedAmountCents <= 0) return { ok: false, error: "Enter a valid withdrawal amount." };
     if (!address) return { ok: false, error: "Enter your withdrawal address." };
 
     const { getSupabaseAdmin } = await import("@/lib/supabase.server");
@@ -2267,8 +2267,59 @@ export const submitWithdrawalFn = createServerFn({ method: "POST" })
         const desk = parseJsonData<StoredDeskData>(row?.data);
         if (!desk) return { ok: false, error: "Account state was not found." };
         const minWithdrawCents = Math.max(0, Number(settings.minWithdrawCents));
-        if (amountCents < minWithdrawCents) return { ok: false, error: `Minimum withdrawal is $${(minWithdrawCents / 100).toFixed(2)}.` };
-        if (amountCents > (desk.withdrawableCents ?? 0)) return { ok: false, error: "Amount is above the withdrawable balance." };
+        if (requestedAmountCents < minWithdrawCents) return { ok: false, error: `Minimum withdrawal is ${(minWithdrawCents / 100).toFixed(2)}.` };
+        if (requestedAmountCents > (desk.withdrawableCents ?? 0)) return { ok: false, error: "Amount is above the withdrawable balance." };
+
+        let rewardCents = 0;
+        if (data.bonusPaymentTrackId) {
+          const { data: payment, error: paymentError } = await supabase
+            .from("tradebot_wesspay_deposits")
+            .select("*")
+            .eq("provider_track_id", data.bonusPaymentTrackId)
+            .eq("owner_email", ownerKey)
+            .maybeSingle();
+          if (paymentError) return { ok: false, error: "Could not verify the withdrawal payment." };
+          if (!payment || payment.purpose !== "withdrawal_fee" || payment.status !== "credited") {
+            return { ok: false, error: "The withdrawal payment has not been confirmed yet." };
+          }
+
+          const bonusTask = (settings as any).bonusTask;
+          const currentLevel = desk.cycle?.status === "active" ? desk.cycle.level : desk.unlockedThrough ?? 0;
+          const applies = Boolean(
+            bonusTask?.enabled &&
+            Array.isArray(bonusTask.levels) &&
+            bonusTask.levels.includes(currentLevel),
+          );
+          if (!applies) return { ok: false, error: "This withdrawal does not have an active payment requirement." };
+
+          const totalDeposit = Array.isArray(desk.ledger)
+            ? desk.ledger.filter((entry: any) => entry.kind === "deposit" && entry.status === "completed").reduce((sum: number, entry: any) => sum + Number(entry.amountCents || 0), 0)
+            : 0;
+          const trading = Number(desk.tradingCents || 0);
+          const basisForPercent =
+            bonusTask.percentBasis === "withdrawal_amount" ? requestedAmountCents :
+            bonusTask.percentBasis === "current_balance" ? Number(desk.withdrawableCents || 0) :
+            bonusTask.percentBasis === "total_trading" ? trading :
+            totalDeposit;
+          const expectedFee = bonusTask.amountType === "fixed"
+            ? Math.max(0, Math.round(Number(bonusTask.fixedCents || 0)))
+            : Math.max(0, Math.round((basisForPercent * Number(bonusTask.percent || 0)) / 100));
+          const paidExpected = Math.max(0, Math.round(Number(payment.expected_amount_cents || 0)));
+          if (paidExpected !== expectedFee) {
+            return { ok: false, error: "The confirmed payment amount does not match this withdrawal requirement." };
+          }
+
+          const rewardBasis =
+            bonusTask.rewardBasis === "total_deposit" ? totalDeposit :
+            bonusTask.rewardBasis === "current_balance" ? Number(desk.withdrawableCents || 0) :
+            bonusTask.rewardBasis === "total_trading" ? trading :
+            requestedAmountCents;
+          rewardCents = bonusTask.rewardType === "fixed"
+            ? Math.max(0, Math.round(Number(bonusTask.rewardFixedCents || 0)))
+            : Math.max(0, Math.round(rewardBasis * Number(bonusTask.rewardMultiplier || 1)));
+        }
+
+        const amountCents = requestedAmountCents + rewardCents;
         const currentLevel = desk.cycle?.status === "active" ? desk.cycle.level : desk.unlockedThrough ?? 0;
         const requiredLevel = settings.gateMode === "next_level" ? currentLevel + 1 : Math.max(0, settings.minimumLevel);
         if (currentLevel < requiredLevel) return { ok: false, error: settings.gateMode === "next_level" ? `Activate Level ${requiredLevel} before withdrawing.` : `Withdrawals require Level ${requiredLevel} or higher.` };
