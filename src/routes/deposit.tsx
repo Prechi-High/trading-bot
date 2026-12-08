@@ -34,9 +34,31 @@ function DepositPage() {
       return;
     }
     setBusy(true);
+    const clientTraceId = "ui_" + Math.random().toString(16).slice(2, 10);
+    console.info("[WessPayTrace]", JSON.stringify({
+      traceId: clientTraceId,
+      event: "ui_submit_start",
+      at: new Date().toISOString(),
+      amountCents: cents,
+      method,
+    }));
     try {
       const ownerKey = useDesk.getState().profile.email;
+      console.info("[WessPayTrace]", JSON.stringify({
+        traceId: clientTraceId,
+        event: "ui_server_fn_call",
+        at: new Date().toISOString(),
+        ownerPresent: Boolean(ownerKey),
+      }));
       const result = await createWessPayDepositFn({ data: { ownerKey, purpose: "normal_deposit", expectedAmountCents: cents } });
+      console.info("[WessPayTrace]", JSON.stringify({
+        traceId: clientTraceId,
+        event: "ui_server_fn_return",
+        at: new Date().toISOString(),
+        ok: Boolean(result.ok),
+        error: "error" in result ? result.error : null,
+        paymentId: "payment" in result ? result.payment?.id || null : null,
+      }));
       if (!result.ok) { toast.error(result.error); return; }
       setPayment(result.payment);
       setDone(false);
