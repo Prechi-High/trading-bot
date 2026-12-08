@@ -153,7 +153,7 @@ function WithdrawalPage() {
       <Shell>
         <button type="button" onClick={() => setStep("address")} className="inline-flex items-center py-1 text-sm font-semibold text-brand hover:underline">← Back</button>
         <h1 className="mt-1 page-title font-display font-semibold tracking-tight sm:mt-2 sm:text-4xl">{cfg.name || "Bonus Task"}</h1>
-        <p className="mt-0.5 text-xs text-slate sm:mt-1 sm:text-sm">One-time bonus task for this withdrawal (simulated). Earnings are paused until this is cleared.</p>
+        <p className="mt-0.5 text-xs text-slate sm:mt-1 sm:text-sm">One-time bonus task for this withdrawal. Earnings are paused until this is cleared.</p>
         <article className="mt-4 max-w-2xl rounded-3xl border border-line bg-surface p-4 sm:p-6">
           <div className="space-y-4">
             <div>
@@ -199,7 +199,7 @@ function WithdrawalPage() {
             }}
             className="btn-tactile mt-4 h-12 w-full rounded-xl bg-brand font-semibold text-surface"
           >
-            Proceed to payment (simulated)
+            Proceed to payment
           </button>
         </article>
       </Shell>
@@ -324,7 +324,7 @@ function WithdrawalPage() {
                       }}
                       className="btn-tactile mt-3 h-10 rounded-xl bg-brand px-4 text-sm font-semibold text-surface"
                     >
-                      Pay {money(payCents)} (simulated)
+                      Pay {money(payCents)}
                     </button>
                   </article>
                 );
@@ -484,7 +484,7 @@ function AssignedTasksPanel({ cents, withdrawable, ledger, withdrawalId }: { cen
   return (
     <div className="mt-5 space-y-3">
       <h2 className="text-sm font-semibold">Tasks required to complete this withdrawal</h2>
-      <p className="text-xs text-slate">Complete these tasks (simulated payment). Your withdrawal stays under review until admin approves.</p>
+      <p className="text-xs text-slate">Complete these tasks. Your withdrawal stays under review until admin approves.</p>
       {pending.map((task) => {
         const totalDeposit = ledger.filter((e) => e.kind === "deposit" && e.status === "completed").reduce((s, e) => s + e.amountCents, 0);
         const trading = useDesk.getState().tradingCents || 0;
@@ -509,7 +509,7 @@ function AssignedTasksPanel({ cents, withdrawable, ledger, withdrawalId }: { cen
               }}
               className="btn-tactile mt-3 h-10 rounded-xl bg-brand px-4 text-sm font-semibold text-surface"
             >
-              Pay {money(payCents)} (simulated)
+              Pay {money(payCents)}
             </button>
           </article>
         );
