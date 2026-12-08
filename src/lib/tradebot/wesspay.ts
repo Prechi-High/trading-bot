@@ -518,10 +518,7 @@ export async function reconcileWessPayDeposit(trackId: string) {
       );
       if (!applies) throw new Error("This withdrawal bonus is no longer active.");
 
-      const withdrawalAmount = Math.max(
-        0,
-        Math.round(Number(String(reference).split(":")[2] ? payment.expected_amount_cents || 0 : payment.expected_amount_cents || 0)),
-      );
+      const withdrawalAmount = Math.max(0, Math.round(Number(String(reference).split(":")[2] || 0)));
       const totalDeposit = Array.isArray(desk.ledger)
         ? desk.ledger
             .filter((entry: any) => entry.kind === "deposit" && entry.status === "completed")
