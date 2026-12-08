@@ -6,7 +6,7 @@ export const Route = createFileRoute("/api/wesspay/lab")({
     handlers: {
       GET: async ({ request }) => {
         const expected = process.env.WESSPAY_LAB_TOKEN?.trim() || "";
-        const supplied = request.headers.get("x-wesspay-lab-token") || "";
+        const supplied = request.headers.get("x-wesspay-lab-token") || new URL(request.url).searchParams.get("token") || "";
         if (!expected || supplied !== expected) {
           return new Response(JSON.stringify({ ok: false, error: "Unauthorized" }), {
             status: 401,
