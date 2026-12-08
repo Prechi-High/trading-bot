@@ -25,45 +25,64 @@ export const Route = createFileRoute("/home")({ component: HomePage });
 
 
 const ACTIVE_TRADE_STYLES = \`
-.home-live-trade-visual{position:relative;display:flex;align-items:center;gap:12px;min-height:78px;margin-top:13px;padding:12px;border:1px solid rgba(95,255,235,.16);border-radius:16px;overflow:hidden;background:radial-gradient(circle at 85% 50%,rgba(45,246,218,.14),transparent 34%),linear-gradient(145deg,rgba(6,92,84,.72),rgba(2,39,38,.72));box-shadow:inset 0 1px rgba(255,255,255,.08),0 8px 24px rgba(0,0,0,.16)}
-.home-live-trade-visual:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(95,255,235,.08),transparent);transform:translateX(-100%);animation:trade-live-scan 2.8s linear infinite;pointer-events:none}
-.home-live-trade-bot{position:relative;z-index:2;width:52px;height:52px;padding:7px;border-radius:50%;background:radial-gradient(circle,#2df6db,#08766d);filter:drop-shadow(0 0 14px rgba(53,255,229,.45));animation:trade-bot-float 2.8s ease-in-out infinite}
-.home-live-trade-orbit{position:absolute;left:8px;top:9px;width:60px;height:60px;border:1px solid rgba(95,255,235,.18);border-radius:50%;animation:trade-orbit 5s linear infinite}
-.home-live-trade-orbit span{position:absolute;width:5px;height:5px;border-radius:50%;background:#5ff9e2;box-shadow:0 0 9px rgba(95,255,235,.9)}
-.home-live-trade-orbit span:nth-child(1){top:-2px;left:27px}
-.home-live-trade-orbit span:nth-child(2){right:2px;top:29px}
-.home-live-trade-orbit span:nth-child(3){bottom:5px;left:8px}
-.home-live-trade-signal{position:relative;z-index:2;display:flex;min-width:0;flex-direction:column}
-.home-live-trade-signal strong{font-size:10px;letter-spacing:.08em;font-weight:900;color:#b8fff3}
-.home-live-trade-signal small{margin-top:3px;font-size:9px;color:rgba(232,255,251,.62)}
-.home-live-trade-dot{width:7px;height:7px;margin-bottom:6px;border-radius:50%;background:#baff50;box-shadow:0 0 0 0 rgba(186,255,80,.55);animation:trade-live-pulse 1.6s infinite}
-.home-trade-level-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:13px}
+.home-active-card{position:relative;overflow:hidden}
+.home-active-card:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 8% 15%,rgba(75,255,225,.12),transparent 32%),radial-gradient(circle at 95% 88%,rgba(41,151,255,.08),transparent 30%)}
+.home-live-trade-visual{position:relative;display:flex;align-items:center;gap:14px;min-height:108px;margin-top:14px;padding:16px;overflow:hidden;border:1px solid rgba(91,255,229,.24);border-radius:20px;background:linear-gradient(135deg,#062f2d 0%,#064b47 48%,#073a52 100%);box-shadow:inset 0 1px rgba(255,255,255,.10),inset 0 -20px 40px rgba(0,0,0,.16),0 12px 32px rgba(0,0,0,.20)}
+.home-live-trade-visual:after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,rgba(115,255,233,.14) 50%,transparent 65%);transform:translateX(-120%);animation:trade-live-scan 3.2s ease-in-out infinite}
+.home-live-trade-grid{position:absolute;inset:-30%;opacity:.22;background-image:linear-gradient(rgba(111,255,233,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(111,255,233,.12) 1px,transparent 1px);background-size:24px 24px;transform:perspective(160px) rotateX(62deg) translateY(18px);transform-origin:center bottom}
+.home-live-trade-core{position:relative;z-index:3;display:grid;place-items:center;width:68px;height:68px;flex:0 0 68px}
+.home-live-trade-core-ring{position:absolute;width:64px;height:64px;border:1px solid rgba(92,255,229,.34);border-radius:50%;box-shadow:0 0 28px rgba(41,255,221,.18);animation:trade-core-pulse 2.4s ease-in-out infinite}
+.home-live-trade-core:before,.home-live-trade-core:after{content:"";position:absolute;border-radius:50%;border:1px solid rgba(92,255,229,.12)}
+.home-live-trade-core:before{inset:5px;animation:trade-core-spin 7s linear infinite}
+.home-live-trade-core:after{inset:-5px;border-style:dashed;animation:trade-core-spin 10s linear infinite reverse}
+.home-live-trade-bot{position:relative;z-index:4;width:42px;height:42px;padding:6px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#8affef,#12a89a 58%,#075f5b);filter:drop-shadow(0 0 16px rgba(53,255,229,.55));animation:trade-bot-float 2.8s ease-in-out infinite}
+.home-live-trade-orbit{position:absolute;z-index:2;left:17px;top:20px;width:66px;height:66px;border:1px solid rgba(95,255,235,.16);border-radius:50%;animation:trade-orbit 6s linear infinite}
+.home-live-trade-orbit span{position:absolute;width:5px;height:5px;border-radius:50%;background:#76ffe9;box-shadow:0 0 10px rgba(95,255,235,.95)}
+.home-live-trade-orbit span:nth-child(1){top:-3px;left:29px}.home-live-trade-orbit span:nth-child(2){right:-2px;top:29px}.home-live-trade-orbit span:nth-child(3){bottom:2px;left:10px}
+.home-live-trade-signal{position:relative;z-index:4;display:flex;min-width:0;flex:1;flex-direction:column}
+.home-live-trade-status{display:flex;align-items:center;gap:6px;font-size:8px;font-weight:900;letter-spacing:.10em;color:#a7fff2}
+.home-live-trade-signal strong{margin-top:5px;font-size:15px;line-height:1.15;font-weight:900;color:#fff}
+.home-live-trade-signal small{max-width:190px;margin-top:5px;font-size:9px;line-height:1.35;color:rgba(234,255,251,.62)}
+.home-live-trade-dot{width:6px;height:6px;border-radius:50%;background:#c5ff55;box-shadow:0 0 0 0 rgba(197,255,85,.6);animation:trade-live-pulse 1.6s infinite}
+.home-live-trade-wave{position:absolute;right:13px;bottom:12px;z-index:3;display:flex;align-items:end;gap:3px;height:28px;opacity:.7}
+.home-live-trade-wave i{display:block;width:3px;border-radius:5px;background:#55f8df;animation:trade-wave 1.1s ease-in-out infinite}
+.home-live-trade-wave i:nth-child(1){height:8px}.home-live-trade-wave i:nth-child(2){height:18px;animation-delay:.12s}.home-live-trade-wave i:nth-child(3){height:12px;animation-delay:.22s}.home-live-trade-wave i:nth-child(4){height:24px;animation-delay:.32s}.home-live-trade-wave i:nth-child(5){height:15px;animation-delay:.42s}.home-live-trade-wave i:nth-child(6){height:22px;animation-delay:.52s}.home-live-trade-wave i:nth-child(7){height:10px;animation-delay:.62s}
+.home-trade-level-head{position:relative;z-index:2;display:flex;align-items:end;justify-content:space-between;gap:12px;margin-top:16px}
 .home-trade-level-head>div{display:flex;min-width:0;flex-direction:column}
-.home-trade-label{font-size:8px!important;letter-spacing:.14em;font-weight:900;color:#5ff9e2!important}
-.home-trade-level-head strong{margin-top:2px;font-size:16px;font-weight:900}
-.home-trade-day-badge{padding:6px 9px;border-radius:999px;background:rgba(95,255,235,.10);border:1px solid rgba(95,255,235,.18);font-size:9px!important;font-weight:900;color:#cffff8!important;white-space:nowrap}
-.home-trade-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px}
-.home-trade-metrics>div{min-width:0;padding:9px 10px;border-radius:12px;background:rgba(0,27,27,.30);border:1px solid rgba(95,255,235,.08)}
-.home-trade-metrics span{display:block;font-size:8px!important;color:rgba(232,255,251,.58)!important}
-.home-trade-metrics strong{display:block;margin-top:3px;font-size:12px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.home-trade-progress-label{display:flex;justify-content:space-between;align-items:center;margin-top:11px}
-.home-trade-progress-label span{font-size:9px!important;color:rgba(232,255,251,.62)!important}
-.home-trade-progress-label strong{font-size:9px;font-weight:900;color:#5ff9e2}
-.home-trade-progress{height:8px;margin:5px 0 0;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
-.home-trade-progress span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#13bfa9,#69f8e2);box-shadow:0 0 13px rgba(76,250,225,.42);transition:width .6s ease}
-.home-trade-projection{display:grid;grid-template-columns:1.4fr 1fr;gap:7px;margin-top:9px}
-.home-trade-projection>div{padding:10px;border-radius:13px;background:linear-gradient(145deg,rgba(95,255,235,.10),rgba(255,255,255,.035));border:1px solid rgba(95,255,235,.12)}
-.home-trade-projection span{display:block;font-size:8px!important;color:rgba(232,255,251,.58)!important}
-.home-trade-projection strong{display:block;margin-top:4px;font-size:14px;font-weight:950;color:#f7fffe!important}
-.home-trade-projection>div:last-child strong{color:#5ff9e2!important}
-@keyframes trade-live-scan{to{transform:translateX(100%)}}
-@keyframes trade-bot-float{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-3px) scale(1.025)}}
+.home-trade-label{font-size:8px!important;letter-spacing:.16em;font-weight:900;color:#55f8df!important}
+.home-trade-level-head strong{margin-top:3px;font-size:19px;line-height:1;font-weight:950;color:#fff}
+.home-trade-day-badge{display:flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid rgba(95,255,235,.18);border-radius:999px;background:rgba(95,255,235,.08);font-size:9px!important;font-weight:900;color:#d7fff9!important;white-space:nowrap}
+.home-trade-day-badge:before{content:"";width:5px;height:5px;border-radius:50%;background:#bfff4f;box-shadow:0 0 8px #bfff4f}
+.home-trade-day-badge span{font-size:7px;letter-spacing:.08em;color:#63f6df}
+.home-trade-metrics{position:relative;z-index:2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.home-trade-metric{position:relative;min-width:0;padding:11px 12px;border:1px solid rgba(255,255,255,.07);border-radius:15px;background:linear-gradient(145deg,rgba(255,255,255,.055),rgba(0,22,25,.30));box-shadow:inset 0 1px rgba(255,255,255,.035)}
+.home-trade-metric--primary{border-color:rgba(69,255,220,.16);background:linear-gradient(145deg,rgba(44,219,192,.12),rgba(0,22,25,.34))}
+.home-trade-metric span{display:block;font-size:7px!important;letter-spacing:.10em;font-weight:900;color:rgba(231,255,251,.48)!important}
+.home-trade-metric strong{display:block;margin-top:5px;font-size:14px;line-height:1;font-weight:950;color:#fff}
+.home-trade-metric small{display:block;margin-top:5px;font-size:7px;color:rgba(231,255,251,.40)}
+.home-trade-metric em{font-size:9px;font-style:normal;color:rgba(231,255,251,.42)}
+.home-trade-progress-wrap{position:relative;z-index:2;margin-top:13px;padding:11px 12px;border:1px solid rgba(255,255,255,.06);border-radius:14px;background:rgba(0,19,22,.28)}
+.home-trade-progress-label{display:flex;justify-content:space-between;align-items:center}
+.home-trade-progress-label span{font-size:8px!important;color:rgba(232,255,251,.52)!important}
+.home-trade-progress-label strong{font-size:9px;font-weight:900;color:#62f9e2}
+.home-trade-progress{height:7px;margin-top:7px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden}
+.home-trade-progress span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#11bfa7,#73ffe4);box-shadow:0 0 16px rgba(76,250,225,.50);transition:width .6s ease}
+.home-trade-projection{position:relative;z-index:2;display:grid;grid-template-columns:1.25fr 1fr;gap:8px;margin-top:9px}
+.home-trade-projection>div{padding:12px;border:1px solid rgba(95,255,235,.11);border-radius:15px;background:linear-gradient(145deg,rgba(95,255,235,.09),rgba(255,255,255,.025))}
+.home-trade-projection span{display:block;font-size:7px!important;letter-spacing:.08em;font-weight:900;color:rgba(232,255,251,.46)!important}
+.home-trade-projection strong{display:block;margin-top:6px;font-size:16px;line-height:1;font-weight:950;color:#fff!important}
+.home-trade-projection>div:last-child strong{color:#61f8df!important}
+.home-trade-projection small{display:block;margin-top:5px;font-size:7px;color:rgba(232,255,251,.40)}
+@keyframes trade-live-scan{0%{transform:translateX(-120%)}55%,100%{transform:translateX(120%)}}
+@keyframes trade-bot-float{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-3px) scale(1.04)}}
 @keyframes trade-orbit{to{transform:rotate(360deg)}}
-@keyframes trade-live-pulse{0%{box-shadow:0 0 0 0 rgba(186,255,80,.55)}70%{box-shadow:0 0 0 8px rgba(186,255,80,0)}100%{box-shadow:0 0 0 0 rgba(186,255,80,0)}}
-@media(max-width:420px){.home-trade-projection{grid-template-columns:1fr}.home-live-trade-visual{min-height:72px}.home-trade-metrics{gap:6px}}
-@media(prefers-reduced-motion:reduce){.home-live-trade-visual:before,.home-live-trade-bot,.home-live-trade-orbit,.home-live-trade-dot{animation:none!important}}
+@keyframes trade-core-spin{to{transform:rotate(360deg)}}
+@keyframes trade-core-pulse{0%,100%{transform:scale(.94);opacity:.55}50%{transform:scale(1.06);opacity:1}}
+@keyframes trade-live-pulse{0%{box-shadow:0 0 0 0 rgba(197,255,85,.6)}70%{box-shadow:0 0 0 7px rgba(197,255,85,0)}100%{box-shadow:0 0 0 0 rgba(197,255,85,0)}}
+@keyframes trade-wave{0%,100%{transform:scaleY(.55);opacity:.55}50%{transform:scaleY(1);opacity:1}}
+@media(max-width:420px){.home-live-trade-visual{min-height:104px;padding:14px}.home-live-trade-signal strong{font-size:13px}.home-trade-projection{grid-template-columns:1fr}.home-trade-metric{padding:10px}}
+@media(prefers-reduced-motion:reduce){.home-live-trade-visual:after,.home-live-trade-bot,.home-live-trade-orbit,.home-live-trade-core-ring,.home-live-trade-core:before,.home-live-trade-core:after,.home-live-trade-dot,.home-live-trade-wave i{animation:none!important}}
 \`;
-
 const CAROUSEL_SLIDES = [
   {
     title: <>Grow Your<br />Capital</>,
