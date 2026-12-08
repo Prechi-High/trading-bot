@@ -133,6 +133,7 @@ export type AdminLevel = {
 };
 
 export type PlatformSettings = {
+  minDepositCents: number;
   minWithdrawCents: number;
   maxTasksPerDay: number;
   resetTime: string;
@@ -198,6 +199,7 @@ const referralConfigSeed = (): AdminReferralConfig => ({
 });
 
 const settingsSeed = (): PlatformSettings => ({
+  minDepositCents: 1000,
   minWithdrawCents: 1000,
   maxTasksPerDay: 3,
   resetTime: "00:00",
