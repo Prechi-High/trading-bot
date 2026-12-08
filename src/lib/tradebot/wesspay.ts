@@ -153,24 +153,6 @@ function safeRef(value: string) {
   return clean.slice(0, 191);
 }
 
-export async function getWessPayCredentialDiagnostic() {
-  const row = await configRow();
-  if (!row?.api_key_encrypted) {
-    return { configured: false as const };
-  }
-  const key = await decrypt(row.api_key_encrypted);
-  const expectedFingerprint = "3e6115a24298";
-  return {
-    configured: true as const,
-    encryptedLength: row.api_key_encrypted.length,
-    plaintextLength: key.length,
-    prefix: key.slice(0, 9),
-    suffix: key.slice(-4),
-    formatValid: /^WESS-\d{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(key),
-    fingerprintMatch: fingerprint(key) === expectedFingerprint,
-  };
-}
-
 export async function getWessPayAdminStatus() {
   const row = await configRow();
   return {
@@ -497,45 +479,6 @@ export async function reconcileWessPayDeposit(trackId: string) {
   }
 
   return { ok: true as const, status, payment: updated };
-}
-
-export async function repairWessPayCredentialFromTemporaryEnv() {
-  const apiKey = process.env.WESSPAY_REPAIR_KEY?.trim();
-  if (!apiKey) throw new Error("Temporary WessPay repair credential is not configured.");
-  const supabase = getSupabaseAdmin();
-  if (!supabase) throw new Error("Supabase server configuration is unavailable.");
-  const encrypted = await encrypt(apiKey);
-  const { error } = await supabase.from("tradebot_payment_configs").update({
-    api_key_encrypted: encrypted,
-    updated_at: new Date().toISOString(),
-  }).eq("id", CONFIG_ID);
-  if (error) throw new Error(error.message);
-  return {
-    ok: true as const,
-    plaintextLength: apiKey.length,
-    prefix: apiKey.slice(0, 9),
-    suffix: apiKey.slice(-4),
-    fingerprint: fingerprint(apiKey),
-  };
-}
-
-export async function getWessPayCredentialDiagnosticForWebhookToken(token: string) {
-  const config = await configRow();
-  if (!config?.webhook_token_hash || hashToken(token) !== config.webhook_token_hash) {
-    throw new Error("Invalid WessPay webhook token.");
-  }
-  if (!config.api_key_encrypted) return { configured: false as const };
-  const key = await decrypt(config.api_key_encrypted);
-  const expectedFingerprint = "3e6115a24298";
-  return {
-    configured: true as const,
-    encryptedLength: config.api_key_encrypted.length,
-    plaintextLength: key.length,
-    prefix: key.slice(0, 9),
-    suffix: key.slice(-4),
-    formatValid: /^WESS-\d{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(key),
-    fingerprintMatch: fingerprint(key) === expectedFingerprint,
-  };
 }
 
 export async function handleWessPayWebhook(token: string, body: any) {
