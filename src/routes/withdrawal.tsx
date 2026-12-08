@@ -29,6 +29,7 @@ function WithdrawalPage() {
   const [step, setStep] = useState<"form" | "address" | "bonus" | "confirm" | "detail">("form");
   const [bonusPaid, setBonusPaid] = useState(false);
   const [bonusRewardCents, setBonusRewardCents] = useState(0);
+  const [bonusPaymentTrackId, setBonusPaymentTrackId] = useState<string | null>(null);
   const [last, setLast] = useState<number | null>(null);
   const cents = Math.round(Number(dollars || 0) * 100);
   const withdrawn = ledger.filter((entry) => entry.kind === "withdrawal" && entry.status !== "rejected");
@@ -53,8 +54,7 @@ function WithdrawalPage() {
   const eligible = levelEligible && amountEligible;
 
   async function submit() {
-    const submitCents = cents + (bonusPaid ? bonusRewardCents : 0);
-    const result = await withdraw(submitCents, address, networkId);
+    const result = await withdraw(cents, address, networkId, bonusPaymentTrackId ?? undefined);
     if (!result.ok) {
       toast.error(result.error);
       return;
@@ -184,23 +184,16 @@ function WithdrawalPage() {
               <p className="mt-1 text-xs text-slate">Original withdrawal {money(cents)} + reward {money(rewardCents)}</p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              // Fee is recorded only as a deposit marker for total-deposited. It does not enter trading or withdrawable.
-              useDesk.setState((s) => ({
-                ledger: [{ id: `pay_${Date.now().toString(36)}`, createdAt: new Date().toISOString(), status: "completed", kind: "deposit", amountCents: payCents, source: `Bonus unlock fee · ${cfg.name || "Withdrawal"}` }, ...s.ledger],
-                pendingBonusTask: { withdrawalCents: cents, payCents, rewardCents, createdAt: new Date().toISOString() },
-              }));
+          <WessPayWithdrawalFeePayment
+            payCents={payCents}
+            referenceId={`bonus_unlock:${useDesk.getState().profile.email}:${Date.now().toString(36)}`}
+            onConfirmed={(trackId) => {
               setBonusRewardCents(rewardCents);
+              setBonusPaymentTrackId(trackId);
               setBonusPaid(true);
-              toast.success("Fee recorded. Reward will be added to this withdrawal amount.");
-              setStep("confirm");
+              toast.success("Payment confirmed. You can continue with your withdrawal.");
             }}
-            className="btn-tactile mt-4 h-12 w-full rounded-xl bg-brand font-semibold text-surface"
-          >
-            Proceed to payment
-          </button>
+          />
         </article>
       </Shell>
     );
@@ -313,19 +306,12 @@ function WithdrawalPage() {
                     <p className="mt-1 text-sm">Amount to pay: <span className="font-mono font-semibold text-brand">{money(payCents)}</span></p>
                     <p className="text-xs text-slate">{task.amountType === "percentage" ? `${task.percent}% of ${task.percentBasis}` : "Fixed amount"}</p>
                     <p className="mt-1 text-sm">Reward if completed: <span className="font-mono font-semibold text-success">{money(rewardCents)}</span></p>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        const ownerKey = useDesk.getState().profile.email;
-                        const res = await completeWithdrawalTaskFn({ data: { ownerKey, taskId: task.id, withdrawalId: pendingWithdrawal.id, payCents, rewardCents } });
-                        if (!res.ok) { toast.error(res.error); return; }
-                        await useDesk.getState().hydrateFromServer(ownerKey);
-                        toast.success(`${task.name} completed. Reward added to this withdrawal. Still under review.`);
-                      }}
-                      className="btn-tactile mt-3 h-10 rounded-xl bg-brand px-4 text-sm font-semibold text-surface"
-                    >
-                      Pay {money(payCents)}
-                    </button>
+                    <WessPayTaskPayment
+                      taskId={task.id}
+                      withdrawalId={pendingWithdrawal.id}
+                      taskName={task.name}
+                      payCents={payCents}
+                    />
                   </article>
                 );
               })}
@@ -521,6 +507,7 @@ function AssignedTasksPanel({ cents, withdrawable, ledger, withdrawalId }: { cen
 function WessPayTaskPayment({ taskId, withdrawalId, taskName, payCents }: { taskId: string; withdrawalId: string; taskName: string; payCents: number }) {
   const [payment, setPayment] = useState<any>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
 
   async function createPayment() {
     setBusy(true);
@@ -531,7 +518,7 @@ function WessPayTaskPayment({ taskId, withdrawalId, taskName, payCents }: { task
       });
       if (!result.ok) { toast.error(result.error); return; }
       setPayment(result.payment);
-      toast.success("Task payment address generated.");
+      toast.success("Payment request created. Complete it through WessPay.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not create task payment.");
     } finally { setBusy(false); }
@@ -546,25 +533,101 @@ function WessPayTaskPayment({ taskId, withdrawalId, taskName, payCents }: { task
       if (!result.ok) { toast.error(result.error); return; }
       setPayment(result.payment);
       if (result.status === "credited") {
+        setConfirmed(true);
         await useDesk.getState().hydrateFromServer(ownerKey);
         toast.success(taskName + " payment confirmed. The withdrawal remains under review.");
-      } else {
-        toast.message("Payment not confirmed yet.");
       }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not refresh task payment.");
     } finally { setBusy(false); }
   }
 
-  if (!payment) return <button type="button" disabled={busy} onClick={() => void createPayment()} className="btn-tactile mt-3 h-10 rounded-xl bg-brand px-4 text-sm font-semibold text-surface disabled:opacity-50">{busy ? "Preparing…" : "Pay " + money(payCents) + " via WessPay"}</button>;
+  useEffect(() => {
+    if (!payment?.provider_track_id || confirmed) return;
+    const id = window.setInterval(() => { void checkPayment(); }, 5000);
+    return () => window.clearInterval(id);
+  }, [payment?.provider_track_id, confirmed]);
 
+  if (!payment) {
+    return <button type="button" disabled={busy} onClick={() => void createPayment()} className="btn-tactile mt-3 h-10 rounded-xl bg-brand px-4 text-sm font-semibold text-surface disabled:opacity-50">{busy ? "Preparing…" : "Pay " + money(payCents) + " via WessPay"}</button>;
+  }
+
+  const paymentUrl = payment.metadata?.payment_url;
   return (
     <div className="mt-3 rounded-2xl border border-brand/30 bg-brand-mist p-3">
-      <p className="text-xs font-semibold text-brand">WessPay task payment</p>
-      <p className="mt-1 break-all font-mono text-xs">{payment.address || "Allocating address…"}</p>
+      <p className="text-xs font-semibold text-brand">Payment for: {taskName}</p>
+      <p className="mt-1 text-xs text-slate">WessPay is tracking this payment specifically for this withdrawal task.</p>
+      {paymentUrl ? <a href={paymentUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex h-10 w-full items-center justify-center rounded-xl bg-brand px-3 text-xs font-semibold text-surface">Open WessPay payment</a> : null}
+      {payment.address ? <p className="mt-2 break-all font-mono text-xs">{payment.address}</p> : null}
       {payment.address ? <button type="button" onClick={() => void navigator.clipboard?.writeText(payment.address)} className="mt-2 h-9 rounded-xl border border-brand px-3 text-xs font-semibold text-brand">Copy address</button> : null}
-      <p className="mt-2 text-xs text-slate">Send {money(payCents)}. The server recognizes this payment specifically as the task fee for this withdrawal.</p>
-      <button type="button" disabled={busy} onClick={() => void checkPayment()} className="mt-2 h-10 w-full rounded-xl bg-brand px-3 text-xs font-semibold text-surface disabled:opacity-50">{busy ? "Checking…" : "Check payment status"}</button>
+      {confirmed ? (
+        <div className="mt-2 rounded-xl bg-success/10 p-2 text-xs font-semibold text-success">Payment received and matched to this withdrawal task.</div>
+      ) : (
+        <button type="button" disabled={busy} onClick={() => void checkPayment()} className="mt-2 h-10 w-full rounded-xl bg-brand px-3 text-xs font-semibold text-surface disabled:opacity-50">{busy ? "Checking…" : "Check payment status"}</button>
+      )}
+    </div>
+  );
+}
+
+function WessPayWithdrawalFeePayment({ payCents, referenceId, onConfirmed }: { payCents: number; referenceId: string; onConfirmed: (trackId: string) => void }) {
+  const [payment, setPayment] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+
+  async function createPayment() {
+    setBusy(true);
+    try {
+      const ownerKey = useDesk.getState().profile.email;
+      const result = await createWessPayDepositFn({
+        data: { ownerKey, purpose: "withdrawal_fee", referenceId, expectedAmountCents: payCents },
+      });
+      if (!result.ok) { toast.error(result.error); return; }
+      setPayment(result.payment);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not create withdrawal payment.");
+    } finally { setBusy(false); }
+  }
+
+  async function checkPayment() {
+    if (!payment?.provider_track_id) return;
+    setBusy(true);
+    try {
+      const ownerKey = useDesk.getState().profile.email;
+      const result = await reconcileWessPayDepositFn({ data: { ownerKey, trackId: payment.provider_track_id } });
+      if (!result.ok) { toast.error(result.error); return; }
+      setPayment(result.payment);
+      if (result.status === "credited") {
+        setConfirmed(true);
+        onConfirmed(payment.provider_track_id);
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not refresh withdrawal payment.");
+    } finally { setBusy(false); }
+  }
+
+  useEffect(() => {
+    if (!payment?.provider_track_id || confirmed) return;
+    const id = window.setInterval(() => { void checkPayment(); }, 5000);
+    return () => window.clearInterval(id);
+  }, [payment?.provider_track_id, confirmed]);
+
+  if (!payment) {
+    return <button type="button" disabled={busy} onClick={() => void createPayment()} className="btn-tactile mt-4 h-12 w-full rounded-xl bg-brand font-semibold text-surface disabled:opacity-50">{busy ? "Preparing…" : "Proceed to payment"}</button>;
+  }
+
+  const paymentUrl = payment.metadata?.payment_url;
+  return (
+    <div className="mt-4 rounded-2xl border border-brand/30 bg-brand-mist p-3">
+      <p className="text-sm font-semibold text-brand">Complete payment to unlock this withdrawal</p>
+      <p className="mt-1 text-xs text-slate">Amount: <span className="font-mono font-semibold">{money(payCents)}</span></p>
+      <p className="mt-1 text-xs text-slate">This payment is linked to this withdrawal requirement. Once WessPay confirms receipt, you can continue.</p>
+      {paymentUrl ? <a href={paymentUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex h-11 w-full items-center justify-center rounded-xl bg-brand px-3 text-sm font-semibold text-surface">Open WessPay payment</a> : null}
+      {payment.address ? <p className="mt-2 break-all rounded-xl bg-surface p-2 font-mono text-xs">{payment.address}</p> : null}
+      {confirmed ? (
+        <button type="button" onClick={() => onConfirmed(payment.provider_track_id)} className="mt-3 h-11 w-full rounded-xl bg-success px-3 text-sm font-semibold text-surface">Payment received — continue</button>
+      ) : (
+        <button type="button" disabled={busy} onClick={() => void checkPayment()} className="mt-3 h-11 w-full rounded-xl border border-brand px-3 text-sm font-semibold text-brand disabled:opacity-50">{busy ? "Checking…" : "Check payment status"}</button>
+      )}
     </div>
   );
 }
