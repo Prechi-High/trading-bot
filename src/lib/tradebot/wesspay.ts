@@ -168,13 +168,17 @@ async function configuredMinimumDepositCents(supabase: NonNullable<ReturnType<ty
     ? (data.data as { settings?: { minDepositCents?: unknown } }).settings?.minDepositCents
     : undefined;
   const value = Number(raw);
-  return Number.isFinite(value) ? Math.max(0, Math.round(value)) : 1000;
+  if (!Number.isFinite(value)) {
+    throw new Error("Minimum deposit is not configured on the server.");
+  }
+  return Math.max(0, Math.round(value));
 }
 
 export async function getWessPayAdminStatus() {
   const row = await configRow();
   const supabase = getSupabaseAdmin();
-  const minimumDepositCents = supabase ? await configuredMinimumDepositCents(supabase) : 1000;
+  if (!supabase) throw new Error("Supabase server configuration is unavailable.");
+  const minimumDepositCents = await configuredMinimumDepositCents(supabase);
   return {
     configured: Boolean(row?.api_key_encrypted),
     enabled: Boolean(row?.enabled),
