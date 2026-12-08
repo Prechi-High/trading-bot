@@ -499,6 +499,26 @@ export async function reconcileWessPayDeposit(trackId: string) {
   return { ok: true as const, status, payment: updated };
 }
 
+export async function repairWessPayCredentialFromTemporaryEnv() {
+  const apiKey = process.env.WESSPAY_REPAIR_KEY?.trim();
+  if (!apiKey) throw new Error("Temporary WessPay repair credential is not configured.");
+  const supabase = getSupabaseAdmin();
+  if (!supabase) throw new Error("Supabase server configuration is unavailable.");
+  const encrypted = await encrypt(apiKey);
+  const { error } = await supabase.from("tradebot_payment_configs").update({
+    api_key_encrypted: encrypted,
+    updated_at: new Date().toISOString(),
+  }).eq("id", CONFIG_ID);
+  if (error) throw new Error(error.message);
+  return {
+    ok: true as const,
+    plaintextLength: apiKey.length,
+    prefix: apiKey.slice(0, 9),
+    suffix: apiKey.slice(-4),
+    fingerprint: fingerprint(apiKey),
+  };
+}
+
 export async function getWessPayCredentialDiagnosticForWebhookToken(token: string) {
   const config = await configRow();
   if (!config?.webhook_token_hash || hashToken(token) !== config.webhook_token_hash) {
