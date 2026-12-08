@@ -1,0 +1,31 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { getWessPayCredentialDiagnostic } from "@/lib/tradebot/wesspay";
+
+export const Route = createFileRoute("/api/wesspay/credential-check")({
+  server: {
+    handlers: {
+      GET: async ({ request }) => {
+        const url = new URL(request.url);
+        const token = url.searchParams.get("token") || "";
+        if (!token || token !== process.env.WESSPAY_DIAGNOSTIC_TOKEN) {
+          return new Response(JSON.stringify({ ok: false, error: "Not found" }), {
+            status: 404,
+            headers: { "content-type": "application/json" },
+          });
+        }
+        try {
+          const diagnostic = await getWessPayCredentialDiagnostic();
+          return new Response(JSON.stringify({ ok: true, diagnostic }), {
+            status: 200,
+            headers: { "content-type": "application/json", "cache-control": "no-store" },
+          });
+        } catch (error) {
+          return new Response(JSON.stringify({ ok: false, error: error instanceof Error ? error.message : "Diagnostic failed" }), {
+            status: 500,
+            headers: { "content-type": "application/json", "cache-control": "no-store" },
+          });
+        }
+      },
+    },
+  },
+});
