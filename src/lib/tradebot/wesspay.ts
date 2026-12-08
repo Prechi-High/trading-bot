@@ -53,6 +53,19 @@ function hashToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
 
+function fingerprint(value: string) {
+  return createHash("sha256").update(value).digest("hex").slice(0, 12);
+}
+
+function wessPayTrace(traceId: string, event: string, data: Record<string, unknown> = {}) {
+  console.log("[WessPayTrace]", JSON.stringify({
+    traceId,
+    event,
+    at: new Date().toISOString(),
+    ...data,
+  }));
+}
+
 async function configRow(): Promise<PaymentConfig | null> {
   const supabase = getSupabaseAdmin();
   if (!supabase) throw new Error("Supabase server configuration is unavailable.");
@@ -65,31 +78,72 @@ async function configRow(): Promise<PaymentConfig | null> {
   return data;
 }
 
-async function merchantKey() {
+async function merchantKey(traceId = "unknown") {
   const row = await configRow();
-  if (!row?.api_key_encrypted) throw new Error("WessPay is not configured.");
-  return decrypt(row.api_key_encrypted);
+  if (!row?.api_key_encrypted) {
+    wessPayTrace(traceId, "credential_missing");
+    throw new Error("WessPay is not configured.");
+  }
+  const key = await decrypt(row.api_key_encrypted);
+  wessPayTrace(traceId, "credential_loaded", {
+    keyFingerprint: fingerprint(key),
+    encryptedCredentialPresent: true,
+  });
+  return key;
 }
 
-async function wesspay<T>(path: string, init?: RequestInit): Promise<{ status: number; body: T }> {
-  const key = await merchantKey();
+async function wesspay<T>(path: string, init?: RequestInit, traceId = "unknown"): Promise<{ status: number; body: T }> {
+  const key = await merchantKey(traceId);
   const baseHeaders = {
     Accept: "application/json",
     ...(init?.body ? { "Content-Type": "application/json" } : {}),
     ...(init?.headers || {}),
   };
+  const endpoint = "https://api.wesspay.com/v1" + path;
+  let requestKeys: string[] = [];
+  if (typeof init?.body === "string") {
+    try {
+      requestKeys = Object.keys(JSON.parse(init.body));
+    } catch {
+      requestKeys = ["<invalid-json>"];
+    }
+  }
 
-  // WessPay's Merchant API documentation specifies Bearer authentication.
-  // Keep this exact: Authorization: Bearer <merchant API key>.
-  const response = await fetch("https://api.wesspay.com/v1" + path, {
-    ...init,
-    headers: {
-      ...baseHeaders,
-      Authorization: "Bearer " + key,
-    },
+  wessPayTrace(traceId, "external_request_start", {
+    method: init?.method || "GET",
+    endpoint,
+    headerNames: Object.keys({ ...baseHeaders, Authorization: "Bearer <redacted>" }),
+    bodyKeys: requestKeys,
+    keyFingerprint: fingerprint(key),
   });
 
+  const startedAt = Date.now();
+  let response: Response;
+  try {
+    response = await fetch(endpoint, {
+      ...init,
+      headers: {
+        ...baseHeaders,
+        Authorization: "Bearer " + key,
+      },
+    });
+  } catch (error) {
+    wessPayTrace(traceId, "external_request_network_error", {
+      durationMs: Date.now() - startedAt,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    throw error;
+  }
+
   const body = await response.json().catch(() => ({})) as T;
+  const bodyRecord = body && typeof body === "object" ? body as Record<string, unknown> : {};
+  wessPayTrace(traceId, "external_response", {
+    status: response.status,
+    durationMs: Date.now() - startedAt,
+    bodyKeys: Object.keys(bodyRecord),
+    message: typeof bodyRecord.message === "string" ? bodyRecord.message : undefined,
+    errorCode: typeof bodyRecord.code === "string" ? bodyRecord.code : undefined,
+  });
   return { status: response.status, body };
 }
 
@@ -170,9 +224,24 @@ export async function createWessPayDeposit(input: {
   network?: WessPayNetwork;
   asset?: WessPayAsset;
 }) {
+  const traceId = "dep_" + randomBytes(8).toString("hex");
+  wessPayTrace(traceId, "create_deposit_start", {
+    purpose: input.purpose,
+    expectedAmountCents: input.expectedAmountCents ?? null,
+    requestedNetwork: input.network ?? null,
+    requestedAsset: input.asset ?? null,
+    ownerFingerprint: fingerprint(input.ownerEmail),
+  });
   const supabase = getSupabaseAdmin();
   if (!supabase) throw new Error("Supabase server configuration is unavailable.");
   const row = await configRow();
+  wessPayTrace(traceId, "payment_config_loaded", {
+    enabled: Boolean(row?.enabled),
+    provider: row?.provider || null,
+    defaultNetwork: row?.default_network || null,
+    defaultAsset: row?.default_asset || null,
+    credentialPresent: Boolean(row?.api_key_encrypted),
+  });
   if (!row?.enabled) throw new Error("WessPay deposits are currently disabled.");
 
   const purposeLabel = input.purpose;
@@ -200,6 +269,15 @@ export async function createWessPayDeposit(input: {
   // WessPay's documented Merchant API flow is POST /v1/payment/invoice.
   // The hosted checkout then presents the correct network/asset address and QR
   // to the customer. Avoid the undocumented /payment/static-address endpoint.
+  wessPayTrace(traceId, "invoice_request_prepared", {
+    orderId,
+    customerReference,
+    network,
+    asset,
+    amount: Number((input.expectedAmountCents ?? 0) / 100),
+    emailPresent: Boolean(input.ownerEmail),
+  });
+
   const response = await wesspay<{
     data?: {
       track_id?: string;
@@ -230,20 +308,31 @@ export async function createWessPayDeposit(input: {
       return_url: row.webhook_url ? new URL(row.webhook_url).origin + "/deposit" : undefined,
       callback_url: row.webhook_url || undefined,
     }),
-  });
+  }, traceId);
 
   const data = response.body.data;
   const trackId = data?.track_id || response.body.track_id;
   const paymentUrl = data?.payment_url || response.body.payment_url;
 
   if (![200, 201, 202].includes(response.status) || !trackId) {
+    wessPayTrace(traceId, "invoice_failed", {
+      status: response.status,
+      trackIdPresent: Boolean(trackId),
+      message: response.body.message || response.body.error?.message || null,
+    });
     throw new Error(
-      `WessPay invoice request failed (HTTP ${response.status}): ` +
+      `[WessPay trace ${traceId}] Invoice request failed (HTTP ${response.status}): ` +
       (response.body.message ||
         response.body.error?.message ||
         "WessPay rejected the Merchant API credentials or invoice request.")
     );
   }
+  wessPayTrace(traceId, "invoice_accepted", {
+    trackId,
+    paymentUrlPresent: Boolean(paymentUrl),
+    addressPresent: Boolean(data.address),
+  });
+
   const { data: saved, error } = await supabase.from("tradebot_wesspay_deposits").insert({
     id,
     owner_email: input.ownerEmail,
@@ -260,7 +349,11 @@ export async function createWessPayDeposit(input: {
     metadata: { payment_url: paymentUrl || null, qr_code: data?.qr_code || null, address_status: data?.address_status || null },
     updated_at: new Date().toISOString(),
   }).select("*").single();
-  if (error) throw new Error(error.message);
+  if (error) {
+    wessPayTrace(traceId, "supabase_insert_failed", { error: error.message });
+    throw new Error(`[WessPay trace ${traceId}] Supabase payment record failed: ${error.message}`);
+  }
+  wessPayTrace(traceId, "create_deposit_complete", { paymentId: saved?.id || null });
   return saved;
 }
 
