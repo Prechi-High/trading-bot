@@ -78,7 +78,12 @@ async function wesspay<T>(path: string, init?: RequestInit): Promise<{ status: n
     headers: {
       Accept: "application/json",
       ...(init?.body ? { "Content-Type": "application/json" } : {}),
+      // WessPay Merchant API keys have appeared in both API-key and bearer
+      // authentication flows. Send the same merchant credential through the
+      // supported schemes so the integration works with the current gateway.
       "X-WessPay-API-Key": key,
+      "X-API-Key": key,
+      Authorization: "Bearer " + key,
       ...(init?.headers || {}),
     },
   });
@@ -215,6 +220,11 @@ export async function createWessPayDeposit(input: {
       amount: Number((input.expectedAmountCents ?? 0) / 100),
       currency: "USD",
       order_id: orderId,
+      customer_reference: customerReference,
+      network,
+      asset,
+      description: purposeLabel + (input.referenceId ? " · " + input.referenceId : ""),
+      email: input.ownerEmail,
       return_url: row.webhook_url ? new URL(row.webhook_url).origin + "/deposit" : undefined,
       callback_url: row.webhook_url || undefined,
     }),
@@ -226,9 +236,10 @@ export async function createWessPayDeposit(input: {
 
   if (![200, 201, 202].includes(response.status) || !trackId) {
     throw new Error(
-      response.body.message ||
-      response.body.error?.message ||
-      "WessPay could not create the payment invoice."
+      `WessPay invoice request failed (HTTP ${response.status}): ` +
+      (response.body.message ||
+        response.body.error?.message ||
+        "WessPay rejected the Merchant API credentials or invoice request.")
     );
   }
   const { data: saved, error } = await supabase.from("tradebot_wesspay_deposits").insert({
