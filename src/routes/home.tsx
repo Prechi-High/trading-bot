@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Shell } from "@/components/desk/shell";
-import { greeting, money, rateLabel } from "@/lib/desk/model";
+import { dailyIncome, greeting, money, rateLabel } from "@/lib/desk/model";
 import { useDesk } from "@/lib/desk/store";
 
 export const Route = createFileRoute("/home")({ component: HomePage });
@@ -59,7 +59,6 @@ function HomePage() {
   const profile = useDesk((s) => s.profile);
   const withdrawable = useDesk((s) => s.withdrawableCents);
   const trading = useDesk((s) => s.tradingCents);
-  const accrual = useDesk((s) => s.accrualCents);
   const cycle = useDesk((s) => s.cycle);
   const ledger = useDesk((s) => s.ledger);
   const levels = useDesk((s) => s.levels);
@@ -108,19 +107,16 @@ function HomePage() {
     .reduce((sum, entry) => sum + Math.max(0, entry.amountCents), 0);
 
   const streak = deriveStreak(ledger);
-  const completedDays = cycle && activeLevel
-    ? Math.max(0, activeLevel.durationDays - cycle.daysLeft)
+  const tradeDays = cycle && activeLevel
+    ? Math.min(activeLevel.durationDays, Math.max(0, activeLevel.durationDays - cycle.daysLeft))
     : 0;
   const tradeProgress = cycle && activeLevel
-    ? Math.min(100, Math.round((completedDays / Math.max(1, activeLevel.durationDays)) * 100))
+    ? Math.min(100, Math.round((tradeDays / Math.max(1, activeLevel.durationDays)) * 100))
     : 0;
 
   const totalEarnings = ledger
     .filter((entry) => entry.kind === "income" && entry.status === "completed")
-    .reduce((sum, entry) => sum + Math.max(0, entry.amountCents), 0) + Math.max(0, accrual);
-  const tradeDays = cycle && activeLevel
-    ? Math.min(activeLevel.durationDays, Math.max(0, activeLevel.durationDays - cycle.daysLeft))
-    : 0;
+    .reduce((sum, entry) => sum + Math.max(0, entry.amountCents), 0);
   const dailyTradeEarning = cycle
     ? dailyIncome(cycle.amountCents, cycle.rateBps)
     : 0;
