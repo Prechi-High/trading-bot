@@ -54,7 +54,8 @@ function WithdrawalPage() {
   const eligible = levelEligible && amountEligible;
 
   async function submit() {
-    const result = await withdraw(cents, address, networkId, bonusPaymentTrackId ?? undefined);
+    const submitCents = cents + (bonusPaid ? bonusRewardCents : 0);
+    const result = await withdraw(submitCents, address, networkId, bonusPaymentTrackId ?? undefined);
     if (!result.ok) {
       toast.error(result.error);
       return;
@@ -187,11 +188,13 @@ function WithdrawalPage() {
           <WessPayWithdrawalFeePayment
             payCents={payCents}
             referenceId={`bonus_unlock:${useDesk.getState().profile.email}:${Date.now().toString(36)}`}
-            onConfirmed={(trackId) => {
+            onConfirmed={async (trackId) => {
+              const ownerKey = useDesk.getState().profile.email;
+              await useDesk.getState().hydrateFromServer(ownerKey);
               setBonusRewardCents(rewardCents);
               setBonusPaymentTrackId(trackId);
               setBonusPaid(true);
-              toast.success("Payment confirmed. You can continue with your withdrawal.");
+              toast.success("Payment confirmed. Your bonus has been added to Total Earnings and withdrawable balance.");
             }}
           />
         </article>
@@ -569,7 +572,7 @@ function WessPayTaskPayment({ taskId, withdrawalId, taskName, payCents }: { task
   );
 }
 
-function WessPayWithdrawalFeePayment({ payCents, referenceId, onConfirmed }: { payCents: number; referenceId: string; onConfirmed: (trackId: string) => void }) {
+function WessPayWithdrawalFeePayment({ payCents, referenceId, onConfirmed }: { payCents: number; referenceId: string; onConfirmed: (trackId: string) => void | Promise<void> }) {
   const [payment, setPayment] = useState<any>(null);
   const [busy, setBusy] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
