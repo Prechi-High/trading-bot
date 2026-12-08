@@ -5,7 +5,7 @@ export const Route = createFileRoute("/api/wesspay-credential-diagnostic")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const expected = process.env.WESSPAY_CREDENTIAL_DIAGNOSTIC_TOKEN?.trim() || "";
+        const expected = process.env.WESSPAY_DIAGNOSTIC_TOKEN?.trim() || "";
         const provided = new URL(request.url).searchParams.get("token")?.trim() || "";
         if (!expected || !provided || provided !== expected) {
           return new Response("Not found", { status: 404 });
