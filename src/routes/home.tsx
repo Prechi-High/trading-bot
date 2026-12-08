@@ -23,6 +23,47 @@ import { useDesk } from "@/lib/desk/store";
 
 export const Route = createFileRoute("/home")({ component: HomePage });
 
+
+const ACTIVE_TRADE_STYLES = \`
+.home-live-trade-visual{position:relative;display:flex;align-items:center;gap:12px;min-height:78px;margin-top:13px;padding:12px;border:1px solid rgba(95,255,235,.16);border-radius:16px;overflow:hidden;background:radial-gradient(circle at 85% 50%,rgba(45,246,218,.14),transparent 34%),linear-gradient(145deg,rgba(6,92,84,.72),rgba(2,39,38,.72));box-shadow:inset 0 1px rgba(255,255,255,.08),0 8px 24px rgba(0,0,0,.16)}
+.home-live-trade-visual:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(95,255,235,.08),transparent);transform:translateX(-100%);animation:trade-live-scan 2.8s linear infinite;pointer-events:none}
+.home-live-trade-bot{position:relative;z-index:2;width:52px;height:52px;padding:7px;border-radius:50%;background:radial-gradient(circle,#2df6db,#08766d);filter:drop-shadow(0 0 14px rgba(53,255,229,.45));animation:trade-bot-float 2.8s ease-in-out infinite}
+.home-live-trade-orbit{position:absolute;left:8px;top:9px;width:60px;height:60px;border:1px solid rgba(95,255,235,.18);border-radius:50%;animation:trade-orbit 5s linear infinite}
+.home-live-trade-orbit span{position:absolute;width:5px;height:5px;border-radius:50%;background:#5ff9e2;box-shadow:0 0 9px rgba(95,255,235,.9)}
+.home-live-trade-orbit span:nth-child(1){top:-2px;left:27px}
+.home-live-trade-orbit span:nth-child(2){right:2px;top:29px}
+.home-live-trade-orbit span:nth-child(3){bottom:5px;left:8px}
+.home-live-trade-signal{position:relative;z-index:2;display:flex;min-width:0;flex-direction:column}
+.home-live-trade-signal strong{font-size:10px;letter-spacing:.08em;font-weight:900;color:#b8fff3}
+.home-live-trade-signal small{margin-top:3px;font-size:9px;color:rgba(232,255,251,.62)}
+.home-live-trade-dot{width:7px;height:7px;margin-bottom:6px;border-radius:50%;background:#baff50;box-shadow:0 0 0 0 rgba(186,255,80,.55);animation:trade-live-pulse 1.6s infinite}
+.home-trade-level-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:13px}
+.home-trade-level-head>div{display:flex;min-width:0;flex-direction:column}
+.home-trade-label{font-size:8px!important;letter-spacing:.14em;font-weight:900;color:#5ff9e2!important}
+.home-trade-level-head strong{margin-top:2px;font-size:16px;font-weight:900}
+.home-trade-day-badge{padding:6px 9px;border-radius:999px;background:rgba(95,255,235,.10);border:1px solid rgba(95,255,235,.18);font-size:9px!important;font-weight:900;color:#cffff8!important;white-space:nowrap}
+.home-trade-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px}
+.home-trade-metrics>div{min-width:0;padding:9px 10px;border-radius:12px;background:rgba(0,27,27,.30);border:1px solid rgba(95,255,235,.08)}
+.home-trade-metrics span{display:block;font-size:8px!important;color:rgba(232,255,251,.58)!important}
+.home-trade-metrics strong{display:block;margin-top:3px;font-size:12px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home-trade-progress-label{display:flex;justify-content:space-between;align-items:center;margin-top:11px}
+.home-trade-progress-label span{font-size:9px!important;color:rgba(232,255,251,.62)!important}
+.home-trade-progress-label strong{font-size:9px;font-weight:900;color:#5ff9e2}
+.home-trade-progress{height:8px;margin:5px 0 0;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
+.home-trade-progress span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#13bfa9,#69f8e2);box-shadow:0 0 13px rgba(76,250,225,.42);transition:width .6s ease}
+.home-trade-projection{display:grid;grid-template-columns:1.4fr 1fr;gap:7px;margin-top:9px}
+.home-trade-projection>div{padding:10px;border-radius:13px;background:linear-gradient(145deg,rgba(95,255,235,.10),rgba(255,255,255,.035));border:1px solid rgba(95,255,235,.12)}
+.home-trade-projection span{display:block;font-size:8px!important;color:rgba(232,255,251,.58)!important}
+.home-trade-projection strong{display:block;margin-top:4px;font-size:14px;font-weight:950;color:#f7fffe!important}
+.home-trade-projection>div:last-child strong{color:#5ff9e2!important}
+@keyframes trade-live-scan{to{transform:translateX(100%)}}
+@keyframes trade-bot-float{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-3px) scale(1.025)}}
+@keyframes trade-orbit{to{transform:rotate(360deg)}}
+@keyframes trade-live-pulse{0%{box-shadow:0 0 0 0 rgba(186,255,80,.55)}70%{box-shadow:0 0 0 8px rgba(186,255,80,0)}100%{box-shadow:0 0 0 0 rgba(186,255,80,0)}}
+@media(max-width:420px){.home-trade-projection{grid-template-columns:1fr}.home-live-trade-visual{min-height:72px}.home-trade-metrics{gap:6px}}
+@media(prefers-reduced-motion:reduce){.home-live-trade-visual:before,.home-live-trade-bot,.home-live-trade-orbit,.home-live-trade-dot{animation:none!important}}
+\`;
+
 const CAROUSEL_SLIDES = [
   {
     title: <>Grow Your<br />Capital</>,
@@ -149,6 +190,7 @@ function HomePage() {
 
   return (
     <Shell>
+      <style>{ACTIVE_TRADE_STYLES}</style>
       <div className="home-screen">
         <div className="home-screen__glow home-screen__glow--one" aria-hidden />
         <div className="home-screen__glow home-screen__glow--two" aria-hidden />
