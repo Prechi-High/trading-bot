@@ -98,7 +98,7 @@ type DeskState = DeskData & {
   creditDay: () => Promise<{ ok: true; income: number; expired: boolean } | { ok: false; error: string }>;
   endCycle: () => Promise<{ ok: true } | { ok: false; error: string }>;
   addFunds: (amountCents: number, source?: string) => Promise<{ ok: true } | { ok: false; error: string }>;
-  withdraw: (amountCents: number, address: string, networkId: string) => Promise<{ ok: true; id: string; amountCents: number } | { ok: false; error: string }>;
+  withdraw: (amountCents: number, address: string, networkId: string, bonusPaymentTrackId?: string) => Promise<{ ok: true; id: string; amountCents: number } | { ok: false; error: string }>;
   claimMilestone: (milestoneId?: string) => Promise<{ ok: true; amountCents: number; title: string } | { ok: false; error: string }>;
   claimTask: (taskId: string, rewardCents: number, source: string) => Promise<{ ok: true } | { ok: false; error: string }>;
   checkIn: () => Promise<{ ok: true; amountCents: number; day: number } | { ok: false; error: string }>;
@@ -484,7 +484,7 @@ export const useDesk = create<DeskState>()(
         if (!result.ok) return result;
         return { ok: true };
       },
-      withdraw: async (amountCents, address, networkId) => {
+      withdraw: async (amountCents, address, networkId, bonusPaymentTrackId) => {
         const state = get();
         if (state.status === "Blocked") {
           return { ok: false, error: "Your account is currently restricted." };
@@ -495,6 +495,7 @@ export const useDesk = create<DeskState>()(
             amountCents,
             address,
             networkId,
+            bonusPaymentTrackId,
           },
         });
         if (!result.ok) return result;
