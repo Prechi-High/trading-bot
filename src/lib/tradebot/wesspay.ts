@@ -79,27 +79,15 @@ async function wesspay<T>(path: string, init?: RequestInit): Promise<{ status: n
     ...(init?.headers || {}),
   };
 
-  // Primary WessPay Merchant API authentication.
-  let response = await fetch("https://api.wesspay.com/v1" + path, {
+  // WessPay's Merchant API documentation specifies Bearer authentication.
+  // Keep this exact: Authorization: Bearer <merchant API key>.
+  const response = await fetch("https://api.wesspay.com/v1" + path, {
     ...init,
     headers: {
       ...baseHeaders,
-      "X-WessPay-API-Key": key,
+      Authorization: "Bearer " + key,
     },
   });
-
-  // If the gateway rejects the API-key header specifically, retry once using
-  // the bearer/API-key schemes used by WessPay-compatible gateway versions.
-  if (response.status === 401 || response.status === 403) {
-    response = await fetch("https://api.wesspay.com/v1" + path, {
-      ...init,
-      headers: {
-        ...baseHeaders,
-        "X-API-Key": key,
-        Authorization: "Bearer " + key,
-      },
-    });
-  }
 
   const body = await response.json().catch(() => ({})) as T;
   return { status: response.status, body };
