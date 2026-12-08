@@ -144,7 +144,7 @@ function DepositPage() {
             </div>
             <div className="mt-2 flex items-center justify-between gap-3 text-sm">
               <span className="text-slate">Payment method</span>
-              <span className="font-semibold">Crypto via WessPay</span>
+              <span className="font-semibold">Crypto payment</span>
             </div>
           </div>
 
