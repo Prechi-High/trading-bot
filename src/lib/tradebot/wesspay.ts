@@ -125,7 +125,6 @@ async function wesspay<T>(path: string, init?: RequestInit, traceId = "unknown")
       ...init,
       headers: {
         ...baseHeaders,
-        "X-WessPay-API-Key": key,
         Authorization: "Bearer " + key,
       },
     });
@@ -349,7 +348,8 @@ export async function createWessPayDeposit(input: {
       asset,
       description: purposeLabel + (input.referenceId ? " · " + input.referenceId : ""),
       email: input.ownerEmail,
-      return_url: row.return_url || undefined,
+      return_url: row.webhook_url ? new URL(row.webhook_url).origin + "/deposit" : undefined,
+      callback_url: row.webhook_url || undefined,
     }),
   }, traceId);
 
