@@ -226,7 +226,7 @@ function WithdrawalPage() {
             </dl>
             <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:gap-3">
               <button type="button" onClick={() => setStep("address")} className="btn-tactile h-12 flex-1 rounded-xl border border-line font-semibold hover:border-brand/40">Back</button>
-              <button type="button" onClick={submit} className="btn-tactile h-12 flex-1 rounded-xl bg-brand font-semibold text-surface shadow-sm hover:bg-brand-deep">Proceed with Withdrawal</button>
+              <button type="button" onClick={submit} className="btn-tactile min-h-12 flex-1 rounded-xl bg-brand px-5 py-3 font-semibold text-white shadow-sm hover:bg-brand-deep">Proceed with Withdrawal</button>
             </div>
           </article>
         </div>
@@ -388,7 +388,7 @@ function WithdrawalPage() {
               type="button"
               onClick={() => setStep("address")}
               disabled={!eligible}
-              className="btn-tactile mt-4 inline-flex h-12 w-full items-center justify-center rounded-xl bg-brand font-semibold whitespace-nowrap text-surface shadow-sm hover:bg-brand-deep disabled:opacity-40"
+              className="btn-tactile mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-brand px-5 py-3 font-semibold whitespace-nowrap text-white shadow-sm hover:bg-brand-deep disabled:opacity-40"
             >
               Review {money(Number.isFinite(cents) ? cents : 0)}
             </button>
