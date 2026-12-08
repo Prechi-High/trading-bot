@@ -17,8 +17,7 @@ const CHIPS = [50, 100, 250, 500];
 
 function DepositPage() {
   const trading = useDesk((s) => s.tradingCents);
-  const dollars = useDesk((s) => s.depositDraftDollars);
-  const setDepositDraftDollars = useDesk((s) => s.setDepositDraftDollars);
+  const [dollars, setDollars] = useState("100");
   const [busy, setBusy] = useState(false);
 
   async function proceedToPayment() {
@@ -107,7 +106,7 @@ function DepositPage() {
               <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 font-mono text-xl font-semibold text-slate">$</span>
               <input
                 value={dollars}
-                onChange={(event) => setDepositDraftDollars(event.target.value)}
+                onChange={(event) => setDollars(event.target.value)}
                 inputMode="decimal"
                 autoComplete="off"
                 className="h-14 w-full rounded-2xl border border-line bg-surface pl-9 pr-4 font-mono text-2xl font-semibold tabular-nums outline-none transition-all focus:border-brand focus:ring-3 focus:ring-brand/12"
@@ -120,7 +119,7 @@ function DepositPage() {
               <button
                 key={chip}
                 type="button"
-                onClick={() => setDepositDraftDollars(String(chip))}
+                onClick={() => setDollars(String(chip))}
                 className={cn(
                   "btn-tactile min-h-11 rounded-xl border px-2 font-mono text-sm font-semibold tabular-nums",
                   dollars === String(chip) ? "border-brand icon-tile" : "border-line hover:border-brand/40",
