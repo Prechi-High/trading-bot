@@ -113,7 +113,7 @@ async function wesspay<T>(path: string, init?: RequestInit, traceId = "unknown")
   wessPayTrace(traceId, "external_request_start", {
     method: init?.method || "GET",
     endpoint,
-    headerNames: Object.keys({ ...baseHeaders, "X-WessPay-API-Key": "<redacted>" }),
+    headerNames: Object.keys({ ...baseHeaders, Authorization: "Bearer <redacted>" }),
     bodyKeys: requestKeys,
     keyFingerprint: fingerprint(key),
   });
@@ -125,7 +125,7 @@ async function wesspay<T>(path: string, init?: RequestInit, traceId = "unknown")
       ...init,
       headers: {
         ...baseHeaders,
-        "X-WessPay-API-Key": key,
+        Authorization: "Bearer " + key,
       },
     });
   } catch (error) {
@@ -343,6 +343,11 @@ export async function createWessPayDeposit(input: {
       amount: Number((input.expectedAmountCents ?? 0) / 100),
       currency: "USD",
       order_id: orderId,
+      customer_reference: customerReference,
+      network,
+      asset,
+      description: purposeLabel + (input.referenceId ? " · " + input.referenceId : ""),
+      email: input.ownerEmail,
       return_url: row.return_url || (row.webhook_url ? new URL(row.webhook_url).origin + "/deposit" : undefined),
       callback_url: row.webhook_url || undefined,
     }),
