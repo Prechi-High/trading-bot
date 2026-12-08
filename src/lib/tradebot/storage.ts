@@ -2270,7 +2270,6 @@ export const submitWithdrawalFn = createServerFn({ method: "POST" })
         if (requestedAmountCents < minWithdrawCents) return { ok: false, error: `Minimum withdrawal is ${(minWithdrawCents / 100).toFixed(2)}.` };
         if (requestedAmountCents > (desk.withdrawableCents ?? 0)) return { ok: false, error: "Amount is above the withdrawable balance." };
 
-        let rewardCents = 0;
         if (data.bonusPaymentTrackId) {
           const { data: payment, error: paymentError } = await supabase
             .from("tradebot_wesspay_deposits")
@@ -2278,48 +2277,27 @@ export const submitWithdrawalFn = createServerFn({ method: "POST" })
             .eq("provider_track_id", data.bonusPaymentTrackId)
             .eq("owner_email", ownerKey)
             .maybeSingle();
+
           if (paymentError) return { ok: false, error: "Could not verify the withdrawal payment." };
           if (!payment || payment.purpose !== "withdrawal_fee" || payment.status !== "credited") {
             return { ok: false, error: "The withdrawal payment has not been confirmed yet." };
           }
 
-          const bonusTask = (settings as any).bonusTask;
-          const currentLevel = desk.cycle?.status === "active" ? desk.cycle.level : desk.unlockedThrough ?? 0;
-          const applies = Boolean(
-            bonusTask?.enabled &&
-            Array.isArray(bonusTask.levels) &&
-            bonusTask.levels.includes(currentLevel),
-          );
-          if (!applies) return { ok: false, error: "This withdrawal does not have an active payment requirement." };
-
-          const totalDeposit = Array.isArray(desk.ledger)
-            ? desk.ledger.filter((entry: any) => entry.kind === "deposit" && entry.status === "completed").reduce((sum: number, entry: any) => sum + Number(entry.amountCents || 0), 0)
-            : 0;
-          const trading = Number(desk.tradingCents || 0);
-          const basisForPercent =
-            bonusTask.percentBasis === "withdrawal_amount" ? requestedAmountCents :
-            bonusTask.percentBasis === "current_balance" ? Number(desk.withdrawableCents || 0) :
-            bonusTask.percentBasis === "total_trading" ? trading :
-            totalDeposit;
-          const expectedFee = bonusTask.amountType === "fixed"
-            ? Math.max(0, Math.round(Number(bonusTask.fixedCents || 0)))
-            : Math.max(0, Math.round((basisForPercent * Number(bonusTask.percent || 0)) / 100));
-          const paidExpected = Math.max(0, Math.round(Number(payment.expected_amount_cents || 0)));
-          if (paidExpected !== expectedFee) {
-            return { ok: false, error: "The confirmed payment amount does not match this withdrawal requirement." };
+          const reference = String(payment.reference_id || "");
+          if (!reference.startsWith("bonus_unlock:")) {
+            return { ok: false, error: "The withdrawal payment is not linked to this bonus requirement." };
           }
 
-          const rewardBasis =
-            bonusTask.rewardBasis === "total_deposit" ? totalDeposit :
-            bonusTask.rewardBasis === "current_balance" ? Number(desk.withdrawableCents || 0) :
-            bonusTask.rewardBasis === "total_trading" ? trading :
-            requestedAmountCents;
-          rewardCents = bonusTask.rewardType === "fixed"
-            ? Math.max(0, Math.round(Number(bonusTask.rewardFixedCents || 0)))
-            : Math.max(0, Math.round(rewardBasis * Number(bonusTask.rewardMultiplier || 1)));
+          const creditedBonus = Math.max(0, Math.round(Number(payment.metadata?.bonus_reward_cents || 0)));
+          if (creditedBonus <= 0) {
+            return { ok: false, error: "The bonus reward has not been credited yet." };
+          }
+
+          // The bonus was already credited to the authoritative withdrawable balance
+          // when WessPay confirmed the payment. Do not add it a second time here.
         }
 
-        const amountCents = requestedAmountCents + rewardCents;
+        const amountCents = requestedAmountCents;
         const currentLevel = desk.cycle?.status === "active" ? desk.cycle.level : desk.unlockedThrough ?? 0;
         const requiredLevel = settings.gateMode === "next_level" ? currentLevel + 1 : Math.max(0, settings.minimumLevel);
         if (currentLevel < requiredLevel) return { ok: false, error: settings.gateMode === "next_level" ? `Activate Level ${requiredLevel} before withdrawing.` : `Withdrawals require Level ${requiredLevel} or higher.` };
