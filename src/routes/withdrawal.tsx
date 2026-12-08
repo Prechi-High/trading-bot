@@ -64,6 +64,15 @@ function WithdrawalPage() {
     toast.success(money(submitCents) + " withdrawal submitted for review");
   }
 
+  if (!settings) {
+    return (
+      <Shell>
+        <h1 className="page-title font-display font-semibold tracking-tight sm:text-4xl">Withdrawal</h1>
+        <p className="mt-2 text-sm text-slate">Withdrawal settings are loading from the server. Please try again shortly.</p>
+      </Shell>
+    );
+  }
+
   if (step === "address") {
     const selectedNetwork = settings?.networks.find((network) => network.id === networkId && network.enabled);
     const addressValid = Boolean(selectedNetwork && (() => {
