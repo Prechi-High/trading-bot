@@ -2160,9 +2160,14 @@ export const loadPublicWithdrawalSettingsFn = createServerFn({ method: "POST" })
       const parsed = parseJsonData<{ settings?: Partial<WithdrawalSettings> }>(rows[0]?.data);
       const configured = parsed?.settings;
       if (configured) {
+        const minWithdrawCents = Number(configured.minWithdrawCents);
+        if (!Number.isFinite(minWithdrawCents) || minWithdrawCents < 0) {
+          throw new Error("Minimum withdrawal is not configured by admin.");
+        }
         return {
           settings: {
             ...fallback,
+            minWithdrawCents,
             ...configured,
             networks: Array.isArray(configured.networks) && configured.networks.length
               ? configured.networks as WithdrawalSettings["networks"]
@@ -2175,13 +2180,18 @@ export const loadPublicWithdrawalSettingsFn = createServerFn({ method: "POST" })
     return withLocalStore((store) => {
       const parsed = store.adminState as { settings?: Partial<WithdrawalSettings> } | null;
       const configured = parsed?.settings;
+      if (!configured) throw new Error("Minimum withdrawal is not configured by admin.");
+      const minWithdrawCents = Number(configured.minWithdrawCents);
+      if (!Number.isFinite(minWithdrawCents) || minWithdrawCents < 0) {
+        throw new Error("Minimum withdrawal is not configured by admin.");
+      }
       return {
         dirty: false,
         result: {
-          settings: configured
-            ? {
-                ...fallback,
-                ...configured,
+          settings: {
+            ...fallback,
+            minWithdrawCents,
+            ...configured,
                 networks: Array.isArray(configured.networks) && configured.networks.length
                   ? configured.networks as WithdrawalSettings["networks"]
                   : fallback.networks,
@@ -2206,8 +2216,7 @@ export const submitWithdrawalFn = createServerFn({ method: "POST" })
     const supabase = getSupabaseAdmin();
 
     const loadConfig = async () => {
-      const fallback: WithdrawalSettings = {
-        minWithdrawCents: 1000,
+      const fallback: Omit<WithdrawalSettings, "minWithdrawCents"> = {
         gateMode: "minimum_level",
         minimumLevel: 1,
         networks: [
@@ -2220,8 +2229,13 @@ export const submitWithdrawalFn = createServerFn({ method: "POST" })
         if (!error) {
           const parsed = parseJsonData<{ settings?: Partial<WithdrawalSettings> }>(row?.data);
           if (parsed?.settings) {
+            const minWithdrawCents = Number(parsed.settings.minWithdrawCents);
+            if (!Number.isFinite(minWithdrawCents) || minWithdrawCents < 0) {
+              throw new Error("Minimum withdrawal is not configured by admin.");
+            }
             return {
               ...fallback,
+              minWithdrawCents,
               ...parsed.settings,
               networks: Array.isArray(parsed.settings.networks) && parsed.settings.networks.length
                 ? parsed.settings.networks as WithdrawalSettings["networks"]
@@ -2230,7 +2244,7 @@ export const submitWithdrawalFn = createServerFn({ method: "POST" })
           }
         }
       }
-      return fallback;
+      throw new Error("Minimum withdrawal is not configured by admin.");
     };
 
     const settings = await loadConfig();
@@ -2252,7 +2266,7 @@ export const submitWithdrawalFn = createServerFn({ method: "POST" })
       if (!error) {
         const desk = parseJsonData<StoredDeskData>(row?.data);
         if (!desk) return { ok: false, error: "Account state was not found." };
-        const minWithdrawCents = Math.max(0, Number(settings.minWithdrawCents ?? 1000));
+        const minWithdrawCents = Math.max(0, Number(settings.minWithdrawCents));
         if (amountCents < minWithdrawCents) return { ok: false, error: `Minimum withdrawal is $${(minWithdrawCents / 100).toFixed(2)}.` };
         if (amountCents > (desk.withdrawableCents ?? 0)) return { ok: false, error: "Amount is above the withdrawable balance." };
         const currentLevel = desk.cycle?.status === "active" ? desk.cycle.level : desk.unlockedThrough ?? 0;
