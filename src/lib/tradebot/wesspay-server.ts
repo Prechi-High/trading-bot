@@ -27,7 +27,7 @@ function wessPayAdminAuthorization(password: string): "ok" | "not_configured" | 
 export const getWessPayStatusFn = createServerFn({ method: "GET" }).handler(async () => getWessPayAdminStatus());
 
 export const saveWessPayConfigFn = createServerFn({ method: "POST" })
-  .validator((input: { adminPassword: string; enabled: boolean; apiKey: string; defaultNetwork: WessPayNetwork; defaultAsset: WessPayAsset; appOrigin: string }) => input)
+  .validator((input: { adminPassword: string; enabled: boolean; apiKey: string; defaultNetwork: WessPayNetwork; defaultAsset: WessPayAsset; appOrigin: string; returnUrl?: string }) => input)
   .handler(async ({ data }) => {
     const authorization = wessPayAdminAuthorization(data.adminPassword);
     if (authorization === "not_configured") {
