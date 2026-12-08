@@ -63,12 +63,40 @@ export const testWessPayConnectionFn = createServerFn({ method: "POST" })
 export const createWessPayDepositFn = createServerFn({ method: "POST" })
   .validator((input: { ownerKey: string; purpose: WessPayPurpose; referenceId?: string; expectedAmountCents?: number; network?: WessPayNetwork; asset?: WessPayAsset }) => input)
   .handler(async ({ data }) => {
+    const traceId = "server_" + Math.random().toString(16).slice(2, 10);
+    console.log("[WessPayTrace]", JSON.stringify({
+      traceId,
+      event: "server_fn_create_start",
+      at: new Date().toISOString(),
+      ownerKeyPresent: Boolean(data.ownerKey),
+      purpose: data.purpose,
+      expectedAmountCents: data.expectedAmountCents ?? null,
+    }));
     const owner = await resolveTelegramOwnerKey(data.ownerKey);
+    console.log("[WessPayTrace]", JSON.stringify({
+      traceId,
+      event: "telegram_owner_resolution",
+      at: new Date().toISOString(),
+      resolved: Boolean(owner),
+    }));
     if (!owner) return { ok: false as const, error: "Account required." };
     try {
       const payment = await createWessPayDeposit({ ...data, ownerEmail: owner });
+      console.log("[WessPayTrace]", JSON.stringify({
+        traceId,
+        event: "server_fn_create_complete",
+        at: new Date().toISOString(),
+        paymentId: payment?.id || null,
+        providerTrackIdPresent: Boolean(payment?.provider_track_id),
+      }));
       return { ok: true as const, payment };
     } catch (error) {
+      console.error("[WessPayTrace]", JSON.stringify({
+        traceId,
+        event: "server_fn_create_error",
+        at: new Date().toISOString(),
+        error: error instanceof Error ? error.message : String(error),
+      }));
       return { ok: false as const, error: error instanceof Error ? error.message : "Could not create payment." };
     }
   });
