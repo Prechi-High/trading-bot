@@ -28,6 +28,8 @@ function SettingsAdmin() {
   const [wessPayEnabled, setWessPayEnabled] = useState(false);
   const [wessPayNetwork, setWessPayNetwork] = useState<"bitcoin" | "tron" | "bsc">("tron");
   const [wessPayAsset, setWessPayAsset] = useState<"btc" | "trx" | "usdt_trc20" | "bnb" | "usdt_bep20" | "usdc_bep20">("usdt_trc20");
+  const [wessPayAppOrigin, setWessPayAppOrigin] = useState("");
+  const [wessPayReturnUrl, setWessPayReturnUrl] = useState("");
   const [wessPayBusy, setWessPayBusy] = useState(false);
   const [wessPayAdminPassword, setWessPayAdminPassword] = useState("");
   const [customCheckInDay, setCustomCheckInDay] = useState("");
@@ -38,6 +40,8 @@ function SettingsAdmin() {
       setWessPayEnabled(status.enabled);
       setWessPayNetwork(status.defaultNetwork as typeof wessPayNetwork);
       setWessPayAsset(status.defaultAsset as typeof wessPayAsset);
+      setWessPayAppOrigin(status.appOrigin || window.location.origin);
+      setWessPayReturnUrl(status.returnUrl || (status.appOrigin ? status.appOrigin + "/deposit" : window.location.origin + "/deposit"));
     }).catch(() => undefined);
   }, []);
 
@@ -231,6 +235,72 @@ function SettingsAdmin() {
             </select>
           </Field>
         </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <Field label="Public app URL">
+            <input
+              className={inputClass}
+              value={wessPayAppOrigin}
+              onChange={(e) => {
+                const value = e.target.value.trim().replace(/\/$/, "");
+                setWessPayAppOrigin(value);
+                if (!wessPayReturnUrl || wessPayReturnUrl === wessPayAppOrigin + "/deposit") {
+                  setWessPayReturnUrl(value ? value + "/deposit" : "");
+                }
+              }}
+              placeholder="https://allyinvest.vercel.app"
+              inputMode="url"
+              autoComplete="url"
+            />
+            <p className="mt-1 text-xs text-slate">Change this if the Ally Invest production domain changes. It is independent from Telegram.</p>
+          </Field>
+          <Field label="Return URL">
+            <div className="flex gap-2">
+              <input
+                className={inputClass + " min-w-0 flex-1"}
+                value={wessPayReturnUrl}
+                onChange={(e) => setWessPayReturnUrl(e.target.value)}
+                placeholder="https://allyinvest.vercel.app/deposit"
+                inputMode="url"
+              />
+              <button
+                type="button"
+                disabled={!wessPayReturnUrl}
+                onClick={async () => {
+                  await navigator.clipboard.writeText(wessPayReturnUrl);
+                  toast.success("Return URL copied.");
+                }}
+                className="h-11 shrink-0 rounded-xl border border-line px-3 text-xs font-semibold disabled:opacity-40"
+              >
+                Copy
+              </button>
+            </div>
+          </Field>
+          <div className="sm:col-span-2">
+            <Field label="WessPay Callback URL">
+              <div className="flex gap-2">
+                <input
+                  className={inputClass + " min-w-0 flex-1"}
+                  value={wessPayStatus?.webhookUrl || ""}
+                  readOnly
+                  placeholder="Generated when WessPay is saved"
+                />
+                <button
+                  type="button"
+                  disabled={!wessPayStatus?.webhookUrl}
+                  onClick={async () => {
+                    if (!wessPayStatus?.webhookUrl) return;
+                    await navigator.clipboard.writeText(wessPayStatus.webhookUrl);
+                    toast.success("Callback URL copied.");
+                  }}
+                  className="h-11 shrink-0 rounded-xl border border-line px-3 text-xs font-semibold disabled:opacity-40"
+                >
+                  Copy
+                </button>
+              </div>
+              <p className="mt-1 text-xs text-slate">This is the complete webhook URL, including its server-side verification token. Paste the full value into WessPay's Callback URL field.</p>
+            </Field>
+          </div>
+        </div>
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <label className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line px-3 text-sm font-semibold">
             <input type="checkbox" checked={wessPayEnabled} onChange={(e) => setWessPayEnabled(e.target.checked)} />
@@ -251,11 +321,15 @@ function SettingsAdmin() {
             try {
               const result = await saveWessPayConfigFn({ data: {
                 adminPassword: wessPayAdminPassword, enabled: wessPayEnabled, apiKey: wessPayKey.trim(),
-                defaultNetwork: wessPayNetwork, defaultAsset: wessPayAsset, appOrigin: window.location.origin,
+                defaultNetwork: wessPayNetwork, defaultAsset: wessPayAsset, appOrigin: wessPayAppOrigin.trim() || window.location.origin,
+                returnUrl: wessPayReturnUrl.trim() || undefined,
               }});
               if (!result.ok) { toast.error(result.error); return; }
               setWessPayKey("");
-              setWessPayStatus(await getWessPayStatusFn());
+              const status = await getWessPayStatusFn();
+              setWessPayStatus(status);
+              setWessPayAppOrigin(status.appOrigin || wessPayAppOrigin);
+              setWessPayReturnUrl(status.returnUrl || wessPayReturnUrl);
               toast.success("WessPay settings saved securely.");
             } catch (error) { toast.error(error instanceof Error ? error.message : "Could not save WessPay settings."); }
             finally { setWessPayBusy(false); }
