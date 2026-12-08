@@ -410,6 +410,49 @@ export async function createWessPayDeposit(input: {
   return saved;
 }
 
+export async function runWessPayInvoiceLab() {
+  const key = await merchantKey("lab");
+  const base = {
+    amount: 10,
+    currency: "USD",
+    order_id: "wesslab_" + randomBytes(12).toString("hex"),
+    return_url: "https://allyinvest-uniteetech101-7864s-projects.vercel.app/deposit",
+    callback_url: "https://allyinvest-uniteetech101-7864s-projects.vercel.app/api/wesspay/webhook",
+  };
+  const variants: Array<{ name: string; payload: Record<string, unknown> }> = [
+    { name: "asset_USDT_network_tron", payload: { ...base, asset: "USDT", network: "tron" } },
+    { name: "target_asset_USDT_target_network_tron", payload: { ...base, target_asset: "USDT", target_network: "tron" } },
+    { name: "target_asset_USDT_network_tron", payload: { ...base, target_asset: "USDT", network: "tron" } },
+    { name: "asset_usdttrc20_network_tron", payload: { ...base, asset: "usdttrc20", network: "tron" } },
+    { name: "asset_USDT_target_network_tron", payload: { ...base, asset: "USDT", target_network: "tron" } },
+  ];
+  const results: Array<Record<string, unknown>> = [];
+  for (const variant of variants) {
+    const startedAt = Date.now();
+    const response = await fetch("https://api.wesspay.com/v1/payment/invoice", {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        "X-WessPay-API-Key": key,
+        "Idempotency-Key": "wesslab_" + randomBytes(12).toString("hex"),
+      },
+      body: JSON.stringify(variant.payload),
+    });
+    const body = await response.json().catch(() => ({})) as Record<string, unknown>;
+    const bodyRecord = body && typeof body === "object" ? body : {};
+    results.push({
+      name: variant.name,
+      status: response.status,
+      durationMs: Date.now() - startedAt,
+      payload: variant.payload,
+      body: bodyRecord,
+    });
+    if (response.ok) break;
+  }
+  return results;
+}
+
 export async function reconcileWessPayDeposit(trackId: string) {
   const supabase = getSupabaseAdmin();
   if (!supabase) throw new Error("Supabase server configuration is unavailable.");
