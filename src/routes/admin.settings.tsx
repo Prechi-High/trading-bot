@@ -381,6 +381,20 @@ function SettingsAdmin() {
       </article>
 
         <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5">
+          <h2 className="font-semibold">Deposit minimum</h2>
+          <p className="mb-3 text-sm text-slate">Smallest amount a member can deposit through WessPay.</p>
+          <AdminBrief example={"If the minimum is $" + (settings.minDepositCents / 100).toFixed(2) + ", deposits below that amount are blocked before a WessPay checkout is created."}>Controls the minimum WessPay deposit. The server uses this value as the authoritative rule.</AdminBrief>
+          <div className="mt-3"><Field label="Minimum (USD)">
+            <input
+              className={inputClass}
+              inputMode="decimal"
+              min="0"
+              value={(settings.minDepositCents / 100).toFixed(2)}
+              onChange={(event) => update({ minDepositCents: Math.max(0, Math.round(Number(event.target.value || 0) * 100)) })}
+            />
+          </Field></div>
+        </article>
+        <article className="rounded-3xl border border-line bg-surface p-4 sm:p-5">
           <h2 className="font-semibold">Withdrawal minimum</h2>
           <p className="mb-3 text-sm text-slate">Smallest play-money amount a member can remove from the balance.</p>
           <AdminBrief example={`If the minimum is ${(settings.minWithdrawCents / 100).toFixed(2)}, a $5 withdrawal is blocked while a $50 withdrawal can continue.`}>Controls the smallest simulated withdrawal a member is allowed to submit.</AdminBrief>
