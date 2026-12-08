@@ -490,15 +490,91 @@ export async function reconcileWessPayDeposit(trackId: string) {
       }, { onConflict: "owner_key" });
       if (deskError) throw new Error(deskError.message);
     } else if (payment.purpose === "withdrawal_fee") {
-      // Withdrawal unlock payments are intentionally not credited to the trading balance.
-      // The payment record itself is the authoritative proof that this exact withdrawal
-      // requirement was paid; submitWithdrawalFn consumes that proof before releasing
-      // the withdrawal to the next step.
       const reference = String(payment.reference_id || "");
       if (!reference.startsWith("bonus_unlock:")) {
         throw new Error("Withdrawal payment has an invalid purpose reference.");
       }
-    }     } else if (payment.purpose === "task_fee") {
+
+      // A confirmed unlock payment earns the configured bonus immediately.
+      // Credit it to both withdrawable balance and the earnings ledger so the
+      // subsequent withdrawal is backed by real server-side balance.
+      const { data: adminRow, error: adminError } = await supabase
+        .from("tradebot_admin_states")
+        .select("data")
+        .eq("id", "default")
+        .maybeSingle<{ data: any }>();
+      if (adminError) throw new Error(adminError.message);
+
+      const settings = adminRow?.data?.settings || {};
+      const bonusTask = settings.bonusTask || {};
+      const deskRow = await supabase.from("tradebot_desk_states").select("data")
+        .eq("owner_key", payment.owner_email).maybeSingle<{ data: any }>();
+      const desk = deskRow.data?.data || {};
+      const currentLevel = desk.cycle?.status === "active" ? desk.cycle.level : Number(desk.unlockedThrough || 0);
+      const applies = Boolean(
+        bonusTask.enabled &&
+        Array.isArray(bonusTask.levels) &&
+        bonusTask.levels.includes(currentLevel),
+      );
+      if (!applies) throw new Error("This withdrawal bonus is no longer active.");
+
+      const withdrawalAmount = Math.max(
+        0,
+        Math.round(Number(String(reference).split(":")[2] ? payment.expected_amount_cents || 0 : payment.expected_amount_cents || 0)),
+      );
+      const totalDeposit = Array.isArray(desk.ledger)
+        ? desk.ledger
+            .filter((entry: any) => entry.kind === "deposit" && entry.status === "completed")
+            .reduce((sum: number, entry: any) => sum + Number(entry.amountCents || 0), 0)
+        : 0;
+      const trading = Number(desk.tradingCents || 0);
+      const basisForPercent =
+        bonusTask.percentBasis === "current_balance" ? Number(desk.withdrawableCents || 0) :
+        bonusTask.percentBasis === "total_trading" ? trading :
+        bonusTask.percentBasis === "total_deposit" ? totalDeposit :
+        // For the withdrawal-amount basis, derive the original withdrawal from the
+        // configured payment amount and percentage/fixed fee.
+        bonusTask.amountType === "percentage" && Number(bonusTask.percent || 0) > 0
+          ? Math.round((Number(payment.expected_amount_cents || 0) * 100) / Number(bonusTask.percent))
+          : Number(payment.expected_amount_cents || 0);
+
+      const rewardBasis =
+        bonusTask.rewardBasis === "total_deposit" ? totalDeposit :
+        bonusTask.rewardBasis === "current_balance" ? Number(desk.withdrawableCents || 0) :
+        bonusTask.rewardBasis === "total_trading" ? trading :
+        basisForPercent;
+
+      const rewardCents = bonusTask.rewardType === "fixed"
+        ? Math.max(0, Math.round(Number(bonusTask.rewardFixedCents || 0)))
+        : Math.max(0, Math.round(rewardBasis * Number(bonusTask.rewardMultiplier || 1)));
+
+      if (rewardCents > 0) {
+        const bonusLedgerId = "wp_withdrawal_bonus_" + payment.id;
+        const alreadyCredited = Array.isArray(desk.ledger) && desk.ledger.some((entry: any) => entry.id === bonusLedgerId);
+        if (!alreadyCredited) {
+          desk.withdrawableCents = Number(desk.withdrawableCents || 0) + rewardCents;
+          desk.ledger = [{
+            id: bonusLedgerId,
+            createdAt: new Date().toISOString(),
+            status: "completed",
+            kind: "income",
+            amountCents: rewardCents,
+            source: "Withdrawal bonus reward",
+          }, ...(Array.isArray(desk.ledger) ? desk.ledger : [])];
+
+          const { error: deskError } = await supabase.from("tradebot_desk_states").upsert({
+            owner_key: payment.owner_email,
+            data: desk,
+            updated_at: new Date().toISOString(),
+          }, { onConflict: "owner_key" });
+          if (deskError) throw new Error(deskError.message);
+        }
+
+        await supabase.from("tradebot_wesspay_deposits").update({
+          metadata: { ...(payment.metadata || {}), bonus_reward_cents: rewardCents },
+        }).eq("id", payment.id);
+      }
+    } else if (payment.purpose === "task_fee") {
       const [withdrawalId, taskId] = String(payment.reference_id || "").split(":");
       const { data: deskRow } = await supabase.from("tradebot_desk_states").select("data")
         .eq("owner_key", payment.owner_email).maybeSingle<{ data: any }>();
