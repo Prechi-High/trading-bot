@@ -24,7 +24,7 @@ import { useDesk } from "@/lib/desk/store";
 export const Route = createFileRoute("/home")({ component: HomePage });
 
 
-const ACTIVE_TRADE_STYLES = \`
+const ACTIVE_TRADE_STYLES = `
 .home-active-card{position:relative;overflow:hidden}
 .home-active-card:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 8% 15%,rgba(75,255,225,.12),transparent 32%),radial-gradient(circle at 95% 88%,rgba(41,151,255,.08),transparent 30%)}
 .home-live-trade-visual{position:relative;display:flex;align-items:center;gap:14px;min-height:108px;margin-top:14px;padding:16px;overflow:hidden;border:1px solid rgba(91,255,229,.24);border-radius:20px;background:linear-gradient(135deg,#062f2d 0%,#064b47 48%,#073a52 100%);box-shadow:inset 0 1px rgba(255,255,255,.10),inset 0 -20px 40px rgba(0,0,0,.16),0 12px 32px rgba(0,0,0,.20)}
@@ -82,7 +82,7 @@ const ACTIVE_TRADE_STYLES = \`
 @keyframes trade-wave{0%,100%{transform:scaleY(.55);opacity:.55}50%{transform:scaleY(1);opacity:1}}
 @media(max-width:420px){.home-live-trade-visual{min-height:104px;padding:14px}.home-live-trade-signal strong{font-size:13px}.home-trade-projection{grid-template-columns:1fr}.home-trade-metric{padding:10px}}
 @media(prefers-reduced-motion:reduce){.home-live-trade-visual:after,.home-live-trade-bot,.home-live-trade-orbit,.home-live-trade-core-ring,.home-live-trade-core:before,.home-live-trade-core:after,.home-live-trade-dot,.home-live-trade-wave i{animation:none!important}}
-\`;
+`;
 const CAROUSEL_SLIDES = [
   {
     title: <>Grow Your<br />Capital</>,
