@@ -358,11 +358,22 @@ export async function createWessPayDeposit(input: {
       trackIdPresent: Boolean(trackId),
       message: response.body.message || response.body.error?.message || null,
     });
+    const bodyRecord = response.body && typeof response.body === "object" ? response.body as Record<string, unknown> : {};
+    const errorRecord = bodyRecord.error && typeof bodyRecord.error === "object" ? bodyRecord.error as Record<string, unknown> : {};
+    const validation = bodyRecord.errors && typeof bodyRecord.errors === "object"
+      ? JSON.stringify(bodyRecord.errors).slice(0, 1000)
+      : "";
+    const diagnostic = [
+      typeof bodyRecord.code === "string" ? `code=${bodyRecord.code}` : "",
+      typeof errorRecord.code === "string" ? `error_code=${errorRecord.code}` : "",
+      validation ? `errors=${validation}` : "",
+    ].filter(Boolean).join(" | ");
     throw new Error(
       `[WessPay trace ${traceId}] Invoice request failed (HTTP ${response.status}): ` +
-      (response.body.message ||
-        response.body.error?.message ||
-        "WessPay rejected the invoice request. Check the WessPay merchant configuration and invoice fields.")
+      (bodyRecord.message as string ||
+        errorRecord.message as string ||
+        "WessPay rejected the invoice request. Check the WessPay merchant configuration and invoice fields.") +
+      (diagnostic ? ` [${diagnostic}]` : "")
     );
   }
   wessPayTrace(traceId, "invoice_accepted", {
