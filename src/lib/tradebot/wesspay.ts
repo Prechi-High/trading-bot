@@ -343,9 +343,9 @@ export async function createWessPayDeposit(input: {
       amount: Number((input.expectedAmountCents ?? 0) / 100),
       currency: "USD",
       order_id: orderId,
-      // WessPay's invoice API expects the canonical asset symbol, not our
-      // internal network-qualified asset id (e.g. "USDT", not "usdt_trc20").
-      asset: asset === "usdt_trc20" ? "USDT" : asset === "usdt_bep20" ? "USDT" : asset === "usdc_bep20" ? "USDC" : asset.toUpperCase(),
+      // WessPay's invoice API uses the internal canonical asset id in `to_asset`.
+      // Example: `usdt_trc20` + `tron`.
+      to_asset: asset,
       network,
       return_url: row.return_url || (row.webhook_url ? new URL(row.webhook_url).origin + "/deposit" : undefined),
       callback_url: row.webhook_url || undefined,
