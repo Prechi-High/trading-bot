@@ -125,6 +125,7 @@ async function wesspay<T>(path: string, init?: RequestInit, traceId = "unknown")
       ...init,
       headers: {
         ...baseHeaders,
+        "X-WessPay-API-Key": key,
         Authorization: "Bearer " + key,
       },
     });
@@ -144,6 +145,7 @@ async function wesspay<T>(path: string, init?: RequestInit, traceId = "unknown")
     bodyKeys: Object.keys(bodyRecord),
     message: typeof bodyRecord.message === "string" ? bodyRecord.message : undefined,
     errorCode: typeof bodyRecord.code === "string" ? bodyRecord.code : undefined,
+    errorFields: bodyRecord.errors && typeof bodyRecord.errors === "object" ? Object.keys(bodyRecord.errors as object) : undefined,
   });
   return { status: response.status, body };
 }
@@ -339,11 +341,6 @@ export async function createWessPayDeposit(input: {
       amount: Number((input.expectedAmountCents ?? 0) / 100),
       currency: "USD",
       order_id: orderId,
-      customer_reference: customerReference,
-      network,
-      asset,
-      description: purposeLabel + (input.referenceId ? " · " + input.referenceId : ""),
-      email: input.ownerEmail,
       return_url: row.return_url || (row.webhook_url ? new URL(row.webhook_url).origin + "/deposit" : undefined),
       callback_url: row.webhook_url || undefined,
     }),
@@ -445,7 +442,7 @@ export async function reconcileWessPayDeposit(trackId: string) {
         id: "wp_credit_" + payment.id,
         owner_email: payment.owner_email,
         kind: "deposit",
-        amount_cents: Math.round((net || 0) / 0.98),
+        amount_cents: Math.round((net || 0) / 0.98), // 2% fee compensation: net / 0.98 restores the pre-fee deposit amount
         status: "completed",
         source: "WessPay normal deposit",
         created_at: new Date().toISOString(),
@@ -455,7 +452,7 @@ export async function reconcileWessPayDeposit(trackId: string) {
       const { data: deskRow } = await supabase.from("tradebot_desk_states").select("data")
         .eq("owner_key", payment.owner_email).maybeSingle<{ data: any }>();
       const desk = deskRow?.data || {};
-      const credit = Math.round((net || 0) / 0.98);
+      const credit = Math.round((net || 0) / 0.98); // 2% fee compensation: restore the amount paid before the gateway fee
       desk.tradingCents = Number(desk.tradingCents || 0) + credit;
       desk.depositTaskCents = Number(desk.depositTaskCents || 0) + credit;
       desk.ledger = [{
