@@ -113,7 +113,7 @@ async function wesspay<T>(path: string, init?: RequestInit, traceId = "unknown")
   wessPayTrace(traceId, "external_request_start", {
     method: init?.method || "GET",
     endpoint,
-    headerNames: Object.keys({ ...baseHeaders, Authorization: "Bearer <redacted>" }),
+    headerNames: Object.keys({ ...baseHeaders, "X-WessPay-API-Key": "<redacted>" }),
     bodyKeys: requestKeys,
     keyFingerprint: fingerprint(key),
   });
@@ -125,7 +125,7 @@ async function wesspay<T>(path: string, init?: RequestInit, traceId = "unknown")
       ...init,
       headers: {
         ...baseHeaders,
-        Authorization: "Bearer " + key,
+        "X-WessPay-API-Key": key,
       },
     });
   } catch (error) {
@@ -344,6 +344,7 @@ export async function createWessPayDeposit(input: {
       currency: "USD",
       order_id: orderId,
       return_url: row.return_url || (row.webhook_url ? new URL(row.webhook_url).origin + "/deposit" : undefined),
+      callback_url: row.webhook_url || undefined,
     }),
   }, traceId);
 
@@ -361,7 +362,7 @@ export async function createWessPayDeposit(input: {
       `[WessPay trace ${traceId}] Invoice request failed (HTTP ${response.status}): ` +
       (response.body.message ||
         response.body.error?.message ||
-        "WessPay rejected the Merchant API credentials or invoice request.")
+        "WessPay rejected the invoice request. Check the WessPay merchant configuration and invoice fields.")
     );
   }
   wessPayTrace(traceId, "invoice_accepted", {
