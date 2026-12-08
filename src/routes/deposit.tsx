@@ -18,17 +18,25 @@ const CHIPS = [50, 100, 250, 500];
 function DepositPage() {
   const trading = useDesk((s) => s.tradingCents);
   const [dollars, setDollars] = useState("100");
-  const [minimumDepositCents, setMinimumDepositCents] = useState(1000);
+  const [minimumDepositCents, setMinimumDepositCents] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     void getWessPayStatusFn()
-      .then((status) => setMinimumDepositCents(Math.max(0, Number(status.minimumDepositCents ?? 1000))))
-      .catch(() => undefined);
+      .then((status) => {
+        const value = Number(status.minimumDepositCents);
+        if (!Number.isFinite(value)) throw new Error("Minimum deposit is unavailable.");
+        setMinimumDepositCents(Math.max(0, Math.round(value)));
+      })
+      .catch(() => setMinimumDepositCents(null));
   }, []);
 
   async function proceedToPayment() {
     const cents = Math.round(Number(dollars || 0) * 100);
+    if (minimumDepositCents == null) {
+      toast.error("Deposit minimum is unavailable. Please try again.");
+      return;
+    }
     if (!Number.isFinite(cents) || cents < minimumDepositCents) {
       toast.error(`Minimum deposit is ${(minimumDepositCents / 100).toFixed(2)}.`);
       return;
@@ -140,7 +148,9 @@ function DepositPage() {
           <div className="mt-4 rounded-2xl surface-soft p-4">
             <div className="flex items-center justify-between gap-3 text-sm">
               <span className="text-slate">Minimum deposit</span>
-              <span className="font-mono font-semibold">${(minimumDepositCents / 100).toFixed(2)}</span>
+              <span className="font-mono font-semibold">
+                {minimumDepositCents == null ? "Loading…" : `${(minimumDepositCents / 100).toFixed(2)}`}
+              </span>
             </div>
             <div className="mt-2 flex items-center justify-between gap-3 text-sm">
               <span className="text-slate">Payment method</span>
@@ -151,7 +161,7 @@ function DepositPage() {
           <button
             type="button"
             onClick={() => void proceedToPayment()}
-            disabled={busy}
+            disabled={busy || minimumDepositCents == null}
             className="btn-tactile mt-5 inline-flex h-13 w-full items-center justify-center rounded-xl bg-brand px-4 font-semibold text-surface shadow-sm hover:bg-brand-deep hover:shadow-md hover:shadow-brand/20 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {busy ? "Preparing secure payment…" : "Proceed to Payment →"}
