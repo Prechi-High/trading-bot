@@ -187,7 +187,7 @@ function WithdrawalPage() {
           </div>
           <WessPayWithdrawalFeePayment
             payCents={payCents}
-            referenceId={`bonus_unlock:${useDesk.getState().profile.email}:${Date.now().toString(36)}`}
+            referenceId={`bonus_unlock:${useDesk.getState().profile.email}:${cents}`}
             onConfirmed={async (trackId) => {
               const ownerKey = useDesk.getState().profile.email;
               await useDesk.getState().hydrateFromServer(ownerKey);
