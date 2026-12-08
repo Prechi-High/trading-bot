@@ -166,7 +166,7 @@ export async function getWessPayCredentialDiagnostic() {
     plaintextLength: key.length,
     prefix: key.slice(0, 9),
     suffix: key.slice(-4),
-    formatValid: /^WESS-\\d{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(key),
+    formatValid: /^WESS-\d{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(key),
     fingerprintMatch: fingerprint(key) === expectedFingerprint,
   };
 }
