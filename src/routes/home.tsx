@@ -283,62 +283,75 @@ function HomePage() {
             {cycle?.status === "active" && activeLevel ? (
               <>
                 <div className="home-live-trade-visual">
+                  <div className="home-live-trade-grid" aria-hidden="true" />
                   <div className="home-live-trade-orbit" aria-hidden="true">
                     <span />
                     <span />
                     <span />
                   </div>
-                  <img src="/ally-invest/icon-bot.svg" alt="" className="home-live-trade-bot" />
-                  <div className="home-live-trade-signal">
-                    <span className="home-live-trade-dot" />
-                    <strong>TRADE ENGINE ACTIVE</strong>
-                    <small>Executing in background</small>
+                  <div className="home-live-trade-core">
+                    <span className="home-live-trade-core-ring" />
+                    <img src="/ally-invest/icon-bot.svg" alt="" className="home-live-trade-bot" />
                   </div>
+                  <div className="home-live-trade-signal">
+                    <div className="home-live-trade-status"><span className="home-live-trade-dot" /> LIVE MARKET CONNECTION</div>
+                    <strong>Trade engine is running</strong>
+                    <small>Monitoring markets &amp; executing trades automatically</small>
+                  </div>
+                  <div className="home-live-trade-wave" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/></div>
                 </div>
 
                 <div className="home-trade-level-head">
                   <div>
-                    <span className="home-trade-label">ACTIVE LEVEL</span>
-                    <strong>${activeLevel.id}</strong>
+                    <span className="home-trade-label">ACTIVE TRADE LEVEL</span>
+                    <strong>Level {activeLevel.id}</strong>
                   </div>
-                  <span className="home-trade-day-badge">Day ${tradeDays} / ${activeLevel.durationDays}</span>
+                  <span className="home-trade-day-badge"><span>RUNNING</span> Day {tradeDays}/{activeLevel.durationDays}</span>
                 </div>
 
                 <div className="home-trade-metrics">
-                  <div>
-                    <span>Amount Trading</span>
-                    <strong>${money(cycle.amountCents)}</strong>
+                  <div className="home-trade-metric home-trade-metric--primary">
+                    <span>TRADING</span>
+                    <strong>{money(cycle.amountCents)}</strong>
+                    <small>Capital in trade</small>
                   </div>
-                  <div>
-                    <span>Earns Per Day</span>
-                    <strong>${money(dailyTradeEarning)}</strong>
+                  <div className="home-trade-metric">
+                    <span>PER DAY</span>
+                    <strong>{money(dailyTradeEarning)}</strong>
+                    <small>Expected earnings</small>
                   </div>
-                  <div>
-                    <span>Daily Rate</span>
-                    <strong>${rateLabel(cycle.rateBps)}</strong>
+                  <div className="home-trade-metric">
+                    <span>RATE</span>
+                    <strong>{rateLabel(cycle.rateBps)}</strong>
+                    <small>Daily return</small>
                   </div>
-                  <div>
-                    <span>Days Gone</span>
-                    <strong>${tradeDays} / ${activeLevel.durationDays}</strong>
+                  <div className="home-trade-metric">
+                    <span>ELAPSED</span>
+                    <strong>{tradeDays} <em>/ {activeLevel.durationDays}</em></strong>
+                    <small>Days completed</small>
                   </div>
                 </div>
 
-                <div className="home-trade-progress-label">
-                  <span>Run progress</span>
-                  <strong>${tradeProgress}%</strong>
-                </div>
-                <div className="home-trade-progress" aria-label={"Trade progress " + tradeProgress + "%"}>
-                  <span style={{ width: `${tradeProgress}%` }} />
+                <div className="home-trade-progress-wrap">
+                  <div className="home-trade-progress-label">
+                    <span>Trade cycle progress</span>
+                    <strong>{tradeProgress}%</strong>
+                  </div>
+                  <div className="home-trade-progress" aria-label={"Trade progress " + tradeProgress + "%"}>
+                    <span style={{ width: `${tradeProgress}%` }} />
+                  </div>
                 </div>
 
                 <div className="home-trade-projection">
                   <div>
-                    <span>Projected total after completed run</span>
-                    <strong>${money(projectedTradePayout)}</strong>
+                    <span>ESTIMATED PAYOUT AT COMPLETION</span>
+                    <strong>{money(projectedTradePayout)}</strong>
+                    <small>Principal + projected earnings</small>
                   </div>
                   <div>
-                    <span>Total profit</span>
-                    <strong>+${money(projectedTradeProfit)}</strong>
+                    <span>PROJECTED PROFIT</span>
+                    <strong>+{money(projectedTradeProfit)}</strong>
+                    <small>Across {activeLevel.durationDays} days</small>
                   </div>
                 </div>
               </>
