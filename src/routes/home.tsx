@@ -104,7 +104,6 @@ function HomePage() {
     ? activeLevels.find((level) => level.id === cycle.level) || null
     : null;
 
-  const totalBalance = Math.max(0, withdrawable + trading + accrual);
   const deposited = ledger
     .filter((entry) => entry.kind === "deposit" && entry.status === "completed")
     .reduce((sum, entry) => sum + Math.max(0, entry.amountCents), 0);
@@ -217,8 +216,8 @@ function HomePage() {
 
           <section className="home-balance-card">
             <div className="home-balance-heading">
-              <span>Total Balance <Eye /></span>
-              <strong>{money(totalBalance)}</strong>
+              <span>Total Earnings <Eye /></span>
+              <strong>{money(totalEarnings)}</strong>
             </div>
             <div className="home-balance-split">
               <BalanceItem icon={<i className="fa-solid fa-chart-line" />} label="Trading Balance" value={money(trading)} />
