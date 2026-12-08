@@ -458,7 +458,7 @@ export async function reconcileWessPayDeposit(trackId: string) {
   }).eq("id", payment.id).select("*").single();
   if (error) throw new Error(error.message);
 
-  if (status === "credited" && payment.status !== "credited") {
+  if (status === "credited" && (payment.status !== "credited" || payment.purpose === "withdrawal_fee")) {
     if (payment.purpose === "normal_deposit") {
       const { error: txError } = await supabase.from("tradebot_transactions").insert({
         id: "wp_credit_" + payment.id,
