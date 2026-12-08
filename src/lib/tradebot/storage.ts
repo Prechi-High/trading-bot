@@ -2114,8 +2114,7 @@ export const loadAdminStateFn = createServerFn({ method: "POST" }).handler(
 
 export const loadPublicWithdrawalSettingsFn = createServerFn({ method: "POST" }).handler(
   async (): Promise<{ settings: WithdrawalSettings }> => {
-    const fallback: WithdrawalSettings = {
-      minWithdrawCents: 1000,
+    const fallback: Omit<WithdrawalSettings, "minWithdrawCents"> = {
       gateMode: "minimum_level",
       minimumLevel: 1,
       networks: [
@@ -2136,9 +2135,14 @@ export const loadPublicWithdrawalSettingsFn = createServerFn({ method: "POST" })
         const parsed = parseJsonData<{ settings?: Partial<WithdrawalSettings> }>(row?.data);
         const configured = parsed?.settings;
         if (configured) {
+          const minWithdrawCents = Number(configured.minWithdrawCents);
+          if (!Number.isFinite(minWithdrawCents) || minWithdrawCents < 0) {
+            throw new Error("Minimum withdrawal is not configured by admin.");
+          }
           return {
             settings: {
               ...fallback,
+              minWithdrawCents,
               ...configured,
               bonusTask: (configured as any).bonusTask || null,
               networks: Array.isArray(configured.networks) && configured.networks.length
@@ -2181,8 +2185,7 @@ export const loadPublicWithdrawalSettingsFn = createServerFn({ method: "POST" })
                 networks: Array.isArray(configured.networks) && configured.networks.length
                   ? configured.networks as WithdrawalSettings["networks"]
                   : fallback.networks,
-              }
-            : fallback,
+              },
         },
       };
     });
