@@ -153,6 +153,24 @@ function safeRef(value: string) {
   return clean.slice(0, 191);
 }
 
+export async function getWessPayCredentialDiagnostic() {
+  const row = await configRow();
+  if (!row?.api_key_encrypted) {
+    return { configured: false as const };
+  }
+  const key = await decrypt(row.api_key_encrypted);
+  const expectedFingerprint = "3e6115a24298";
+  return {
+    configured: true as const,
+    encryptedLength: row.api_key_encrypted.length,
+    plaintextLength: key.length,
+    prefix: key.slice(0, 9),
+    suffix: key.slice(-4),
+    formatValid: /^WESS-\\d{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(key),
+    fingerprintMatch: fingerprint(key) === expectedFingerprint,
+  };
+}
+
 export async function getWessPayAdminStatus() {
   const row = await configRow();
   return {
