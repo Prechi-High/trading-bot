@@ -25,12 +25,7 @@ function WithdrawalPage() {
   const [dollars, setDollars] = useState("50");
   const [address, setAddress] = useState("");
   const [networkId, setNetworkId] = useState("");
-  const [settings, setSettings] = useState<WithdrawalSettings>({
-    minWithdrawCents: 1000,
-    gateMode: "minimum_level",
-    minimumLevel: 1,
-    networks: [],
-  });
+  const [settings, setSettings] = useState<WithdrawalSettings | null>(null);
   const [step, setStep] = useState<"form" | "address" | "bonus" | "confirm" | "detail">("form");
   const [bonusPaid, setBonusPaid] = useState(false);
   const [bonusRewardCents, setBonusRewardCents] = useState(0);
@@ -40,17 +35,21 @@ function WithdrawalPage() {
   const totalOut = withdrawn.reduce((sum, entry) => sum + Math.abs(entry.amountCents), 0);
   const latestEntry = withdrawn[0];
   useEffect(() => {
-    void loadPublicWithdrawalSettingsFn().then((result) => {
-      const s = result.settings as any;
-      setSettings(s);
-      setNetworkId((current) => current || result.settings.networks.find((network) => network.enabled)?.id || "");
-    });
+    void loadPublicWithdrawalSettingsFn()
+      .then((result) => {
+        setSettings(result.settings);
+        setNetworkId((current) => current || result.settings.networks.find((network) => network.enabled)?.id || "");
+      })
+      .catch(() => {
+        setSettings(null);
+        toast.error("Withdrawal settings are unavailable. Please try again.");
+      });
   }, []);
 
   const currentLevel = cycle?.status === "active" ? cycle.level : unlockedThrough;
-  const requiredLevel = settings.gateMode === "next_level" ? currentLevel + 1 : Math.max(0, settings.minimumLevel);
-  const levelEligible = currentLevel >= requiredLevel;
-  const amountEligible = Number.isFinite(cents) && cents >= settings.minWithdrawCents && cents <= withdrawable;
+  const requiredLevel = settings ? (settings.gateMode === "next_level" ? currentLevel + 1 : Math.max(0, settings.minimumLevel)) : Number.POSITIVE_INFINITY;
+  const levelEligible = settings != null && currentLevel >= requiredLevel;
+  const amountEligible = settings != null && Number.isFinite(cents) && cents >= settings.minWithdrawCents && cents <= withdrawable;
   const eligible = levelEligible && amountEligible;
 
   async function submit() {
@@ -66,7 +65,7 @@ function WithdrawalPage() {
   }
 
   if (step === "address") {
-    const selectedNetwork = settings.networks.find((network) => network.id === networkId && network.enabled);
+    const selectedNetwork = settings?.networks.find((network) => network.id === networkId && network.enabled);
     const addressValid = Boolean(selectedNetwork && (() => {
       try { return new RegExp(selectedNetwork.addressPattern).test(address.trim()); } catch { return false; }
     })());
@@ -103,7 +102,7 @@ function WithdrawalPage() {
             type="button"
             disabled={!selectedNetwork || !addressValid}
             onClick={() => {
-              const cfg = (settings as any).bonusTask;
+              const cfg = (settings as any)?.bonusTask;
               const applies = cfg?.enabled && Array.isArray(cfg.levels) && cfg.levels.includes(currentLevel);
               if (applies && !bonusPaid) setStep("bonus");
               else setStep("confirm");
