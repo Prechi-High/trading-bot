@@ -12,6 +12,7 @@ type PaymentConfig = {
   api_key_encrypted: string | null;
   webhook_url: string | null;
   webhook_token_hash: string | null;
+  return_url: string | null;
   default_network: string;
   default_asset: string;
 };
@@ -71,7 +72,7 @@ async function configRow(): Promise<PaymentConfig | null> {
   if (!supabase) throw new Error("Supabase server configuration is unavailable.");
   const { data, error } = await supabase
     .from("tradebot_payment_configs")
-    .select("id, provider, enabled, api_key_encrypted, webhook_url, webhook_token_hash, default_network, default_asset")
+    .select("id, provider, enabled, api_key_encrypted, webhook_url, webhook_token_hash, return_url, default_network, default_asset")
     .eq("id", CONFIG_ID)
     .maybeSingle<PaymentConfig>();
   if (error) throw new Error(error.message);
@@ -161,6 +162,11 @@ export async function getWessPayAdminStatus() {
     defaultNetwork: row?.default_network || "tron",
     defaultAsset: row?.default_asset || "usdt_trc20",
     webhookConfigured: Boolean(row?.webhook_token_hash),
+    webhookUrl: row?.webhook_url || null,
+    returnUrl: row?.return_url || null,
+    appOrigin: row?.webhook_url ? (() => {
+      try { return new URL(row.webhook_url).origin; } catch { return null; }
+    })() : null,
     lastTestedAt: null,
     lastTestStatus: null,
   };
@@ -172,18 +178,28 @@ export async function saveWessPayConfig(input: {
   defaultNetwork: WessPayNetwork;
   defaultAsset: WessPayAsset;
   appOrigin: string;
+  returnUrl?: string;
 }) {
   const supabase = getSupabaseAdmin();
   if (!supabase) throw new Error("Supabase server configuration is unavailable.");
 
   const current = await configRow();
-  const token = current?.webhook_token_hash ? null : randomBytes(32).toString("hex");
-  const webhookToken = token || randomBytes(32).toString("hex");
+  let existingWebhookToken: string | null = null;
+  if (current?.webhook_url) {
+    try {
+      existingWebhookToken = new URL(current.webhook_url).searchParams.get("token");
+    } catch {
+      existingWebhookToken = null;
+    }
+  }
+  const webhookToken = existingWebhookToken || randomBytes(32).toString("hex");
   const encrypted = input.apiKey?.trim() ? await encrypt(input.apiKey.trim()) : current?.api_key_encrypted ?? null;
   if (!encrypted) throw new Error("WessPay Merchant API key is required.");
 
-  const origin = input.appOrigin.replace(/\/$/, "");
+  const origin = input.appOrigin.trim().replace(/\/$/, "");
+  if (!/^https?:\/\//i.test(origin)) throw new Error("WessPay public app URL must start with http:// or https://.");
   const webhookUrl = origin + "/api/wesspay/webhook?token=" + encodeURIComponent(webhookToken);
+  const returnUrl = (input.returnUrl?.trim() || origin + "/deposit").replace(/\/$/, "");
 
   const { error } = await supabase.from("tradebot_payment_configs").upsert({
     id: CONFIG_ID,
@@ -192,13 +208,14 @@ export async function saveWessPayConfig(input: {
     api_key_encrypted: encrypted,
     webhook_url: webhookUrl,
     webhook_token_hash: hashToken(webhookToken),
+    return_url: returnUrl,
     default_network: input.defaultNetwork,
     default_asset: input.defaultAsset,
     updated_at: new Date().toISOString(),
   }, { onConflict: "id" });
   if (error) throw new Error(error.message);
 
-  return { ok: true as const, webhookUrl, rotatedWebhookToken: Boolean(token) };
+  return { ok: true as const, webhookUrl, returnUrl, rotatedWebhookToken: !existingWebhookToken };
 }
 
 export async function testWessPayConnection() {
@@ -305,7 +322,7 @@ export async function createWessPayDeposit(input: {
       asset,
       description: purposeLabel + (input.referenceId ? " · " + input.referenceId : ""),
       email: input.ownerEmail,
-      return_url: row.webhook_url ? new URL(row.webhook_url).origin + "/deposit" : undefined,
+      return_url: row.return_url || (row.webhook_url ? new URL(row.webhook_url).origin + "/deposit" : undefined),
       callback_url: row.webhook_url || undefined,
     }),
   }, traceId);
