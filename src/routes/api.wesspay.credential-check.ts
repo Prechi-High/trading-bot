@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { getWessPayCredentialDiagnostic, repairWessPayCredentialFromTemporaryEnv } from "@/lib/tradebot/wesspay";
+import { getWessPayCredentialDiagnostic, repairWessPayCredentialFromTemporaryEnv, testWessPayConnection } from "@/lib/tradebot/wesspay";
 
 export const Route = createFileRoute("/api/wesspay/credential-check")({
   server: {
@@ -14,6 +14,13 @@ export const Route = createFileRoute("/api/wesspay/credential-check")({
           });
         }
         try {
+          if (url.searchParams.get("test") === "1") {
+            const result = await testWessPayConnection();
+            return new Response(JSON.stringify({ ok: true, test: result }), {
+              status: 200,
+              headers: { "content-type": "application/json", "cache-control": "no-store" },
+            });
+          }
           if (url.searchParams.get("repair") === "1") {
             const repair = await repairWessPayCredentialFromTemporaryEnv();
             return new Response(JSON.stringify({ ok: true, repair: { ...repair, fingerprint: undefined } }), {
