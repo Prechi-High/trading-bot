@@ -238,6 +238,28 @@ export async function saveWessPayConfig(input: {
   return { ok: true as const, webhookUrl, returnUrl, rotatedWebhookToken: !existingWebhookToken };
 }
 
+export async function diagnoseWessPayCredential() {
+  const row = await configRow();
+  if (!row?.api_key_encrypted) {
+    return { configured: false as const, storedLength: 0, storedFingerprint: null, repairKeyPresent: false, repairKeyLength: 0, repairKeyFingerprint: null, matchesRepairKey: false, formatValid: false };
+  }
+  const storedKey = await decrypt(row.api_key_encrypted);
+  const repairKey = process.env.WESSPAY_REPAIR_KEY?.trim() || "";
+  const formatValid = storedKey.length === 24 && /^WESS-[A-Za-z0-9]+$/.test(storedKey);
+  const repairFingerprint = repairKey ? fingerprint(repairKey) : null;
+  const matchesRepairKey = Boolean(repairKey) && storedKey === repairKey;
+  return {
+    configured: true as const,
+    storedLength: storedKey.length,
+    storedFingerprint: fingerprint(storedKey),
+    repairKeyPresent: Boolean(repairKey),
+    repairKeyLength: repairKey.length,
+    repairKeyFingerprint: repairFingerprint,
+    matchesRepairKey,
+    formatValid,
+  };
+}
+
 export async function testWessPayConnection() {
   const randomTrack = "connection_test_" + randomBytes(12).toString("hex");
   const result = await wesspay<{ data?: unknown; error?: { message?: string }; message?: string }>(
