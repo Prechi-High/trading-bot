@@ -72,7 +72,6 @@ function HomePage() {
   const claimBonusTrade = useDesk((s) => s.claimBonusTrade);
   const loadLevels = useDesk((s) => s.loadLevels);
   const hydrateFromServer = useDesk((s) => s.hydrateFromServer);
-  const tickAccrual = useDesk((s) => s.tickAccrual);
   const [slide, setSlide] = useState(0);
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [checkInBusy, setCheckInBusy] = useState(false);
@@ -85,11 +84,6 @@ function HomePage() {
 
   useEffect(() => { void loadLevels(); }, [loadLevels]);
   useEffect(() => { if (profile.email) void hydrateFromServer(profile.email); }, [hydrateFromServer, profile.email]);
-  useEffect(() => {
-    const id = window.setInterval(tickAccrual, 2000);
-    return () => window.clearInterval(id);
-  }, [tickAccrual]);
-
   useEffect(() => {
     const id = window.setInterval(() => setSlide((current) => (current + 1) % CAROUSEL_SLIDES.length), 5000);
     return () => window.clearInterval(id);
@@ -111,7 +105,7 @@ function HomePage() {
   const todayKey = new Date().toISOString().slice(0, 10);
   const todayEarn = ledger
     .filter((entry) => entry.kind === "income" && entry.status === "completed" && entry.createdAt.slice(0, 10) === todayKey)
-    .reduce((sum, entry) => sum + Math.max(0, entry.amountCents), 0) + Math.max(0, accrual);
+    .reduce((sum, entry) => sum + Math.max(0, entry.amountCents), 0);
 
   const streak = deriveStreak(ledger);
   const completedDays = cycle && activeLevel
@@ -125,7 +119,16 @@ function HomePage() {
     .filter((entry) => entry.kind === "income" && entry.status === "completed")
     .reduce((sum, entry) => sum + Math.max(0, entry.amountCents), 0) + Math.max(0, accrual);
   const tradeDays = cycle && activeLevel
-    ? Math.max(0, activeLevel.durationDays - cycle.daysLeft)
+    ? Math.min(activeLevel.durationDays, Math.max(0, activeLevel.durationDays - cycle.daysLeft))
+    : 0;
+  const dailyTradeEarning = cycle
+    ? dailyIncome(cycle.amountCents, cycle.rateBps)
+    : 0;
+  const projectedTradeProfit = cycle && activeLevel
+    ? dailyTradeEarning * activeLevel.durationDays
+    : 0;
+  const projectedTradePayout = cycle && activeLevel
+    ? cycle.amountCents + projectedTradeProfit
     : 0;
   const returnRate = cycle ? rateLabel(cycle.rateBps) : "—";
   const checkedIn = cycle?.status === "active";
@@ -241,21 +244,65 @@ function HomePage() {
 
             {cycle?.status === "active" && activeLevel ? (
               <>
-                <div className="home-trade-summary">
-                  <img src="/ally-invest/icon-bot.svg" alt="" />
-                  <div className="home-trade-info">
-                    <strong>Level {activeLevel.id}</strong>
-                    <div>
-                      <b>{money(cycle.amountCents)}</b>
-                      <em>+</em>
-                      <b>{rateLabel(cycle.rateBps)}</b>
-                      <em>•</em>
-                      <b>Day {completedDays}/{activeLevel.durationDays}</b>
-                    </div>
+                <div className="home-live-trade-visual">
+                  <div className="home-live-trade-orbit" aria-hidden="true">
+                    <span />
+                    <span />
+                    <span />
+                  </div>
+                  <img src="/ally-invest/icon-bot.svg" alt="" className="home-live-trade-bot" />
+                  <div className="home-live-trade-signal">
+                    <span className="home-live-trade-dot" />
+                    <strong>TRADE ENGINE ACTIVE</strong>
+                    <small>Executing in background</small>
                   </div>
                 </div>
-                <div className="home-trade-progress"><span style={{ width: `${tradeProgress}%` }} /></div>
-                <div className="home-trade-earnings">Earnings: <b>{money(accrual)}</b> <span>({tradeProgress}%)</span><span className="home-chevron">›</span></div>
+
+                <div className="home-trade-level-head">
+                  <div>
+                    <span className="home-trade-label">ACTIVE LEVEL</span>
+                    <strong>${activeLevel.id}</strong>
+                  </div>
+                  <span className="home-trade-day-badge">Day ${tradeDays} / ${activeLevel.durationDays}</span>
+                </div>
+
+                <div className="home-trade-metrics">
+                  <div>
+                    <span>Amount Trading</span>
+                    <strong>${money(cycle.amountCents)}</strong>
+                  </div>
+                  <div>
+                    <span>Earns Per Day</span>
+                    <strong>${money(dailyTradeEarning)}</strong>
+                  </div>
+                  <div>
+                    <span>Daily Rate</span>
+                    <strong>${rateLabel(cycle.rateBps)}</strong>
+                  </div>
+                  <div>
+                    <span>Days Gone</span>
+                    <strong>${tradeDays} / ${activeLevel.durationDays}</strong>
+                  </div>
+                </div>
+
+                <div className="home-trade-progress-label">
+                  <span>Run progress</span>
+                  <strong>${tradeProgress}%</strong>
+                </div>
+                <div className="home-trade-progress" aria-label={"Trade progress " + tradeProgress + "%"}>
+                  <span style={{ width: `${tradeProgress}%` }} />
+                </div>
+
+                <div className="home-trade-projection">
+                  <div>
+                    <span>Projected total after completed run</span>
+                    <strong>${money(projectedTradePayout)}</strong>
+                  </div>
+                  <div>
+                    <span>Total profit</span>
+                    <strong>+${money(projectedTradeProfit)}</strong>
+                  </div>
+                </div>
               </>
             ) : (
               <Link to="/auto-trade" className="home-empty-trade">
