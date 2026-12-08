@@ -1,12 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Wallet } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Shell } from "@/components/desk/shell";
 import { money } from "@/lib/desk/model";
 import { useDesk } from "@/lib/desk/store";
 import { cn } from "@/lib/utils";
-import { createWessPayDepositFn, reconcileWessPayDepositFn } from "@/lib/tradebot/wesspay-server";
+import { createWessPayDepositFn, getWessPayStatusFn, reconcileWessPayDepositFn } from "@/lib/tradebot/wesspay-server";
 
 export const Route = createFileRoute("/deposit")({
   component: DepositPage,
@@ -18,12 +18,19 @@ const CHIPS = [50, 100, 250, 500];
 function DepositPage() {
   const trading = useDesk((s) => s.tradingCents);
   const [dollars, setDollars] = useState("100");
+  const [minimumDepositCents, setMinimumDepositCents] = useState(1000);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    void getWessPayStatusFn()
+      .then((status) => setMinimumDepositCents(Math.max(0, Number(status.minimumDepositCents ?? 1000))))
+      .catch(() => undefined);
+  }, []);
 
   async function proceedToPayment() {
     const cents = Math.round(Number(dollars || 0) * 100);
-    if (!Number.isFinite(cents) || cents < 1000) {
-      toast.error("Minimum deposit is $10.00.");
+    if (!Number.isFinite(cents) || cents < minimumDepositCents) {
+      toast.error(`Minimum deposit is ${(minimumDepositCents / 100).toFixed(2)}.`);
       return;
     }
 
@@ -133,7 +140,7 @@ function DepositPage() {
           <div className="mt-4 rounded-2xl surface-soft p-4">
             <div className="flex items-center justify-between gap-3 text-sm">
               <span className="text-slate">Minimum deposit</span>
-              <span className="font-mono font-semibold">$10.00</span>
+              <span className="font-mono font-semibold">${(minimumDepositCents / 100).toFixed(2)}</span>
             </div>
             <div className="mt-2 flex items-center justify-between gap-3 text-sm">
               <span className="text-slate">Payment method</span>
