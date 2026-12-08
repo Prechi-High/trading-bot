@@ -410,57 +410,6 @@ export async function createWessPayDeposit(input: {
   return saved;
 }
 
-export async function runWessPayInvoiceLab() {
-  const key = await merchantKey("lab");
-  const common = {
-    amount: 10,
-    currency: "USD",
-    return_url: "https://allyinvest.vercel.app/deposit",
-    callback_url: "https://allyinvest.vercel.app/api/wesspay/webhook?token=lab",
-  };
-  const variants: Array<{ name: string; extra: Record<string, unknown> }> = [
-    { name: "target_usdt_tron", extra: { target: "USDT", network: "tron" } },
-    { name: "target_usdt_trc20", extra: { target: "USDT", network: "TRC20" } },
-    { name: "target_usdt_trc20_id", extra: { target: "usdt_trc20", network: "tron" } },
-    { name: "to_asset_usdt_tron", extra: { to_asset: "USDT", network: "tron" } },
-    { name: "to_asset_usdt_trc20", extra: { to_asset: "usdt_trc20", network: "tron" } },
-    { name: "selected_asset_usdt_tron", extra: { selected_asset: "USDT", network: "tron" } },
-    { name: "selected_asset_usdt_trc20", extra: { selected_asset: "usdt_trc20", network: "tron" } },
-    { name: "pay_currency_usdt_tron", extra: { pay_currency: "USDT", network: "tron" } },
-    { name: "canonical_target_asset_usdt", extra: { canonical_target_asset: "USDT", network: "tron" } },
-    { name: "canonical_target_asset_usdt_trc20", extra: { canonical_target_asset: "usdt_trc20", network: "tron" } },
-    { name: "target_asset_usdt_tron_upper", extra: { target_asset: "USDT", network: "TRON" } },
-  ];
-  const results: Array<Record<string, unknown>> = [];
-  for (const variant of variants) {
-    const payload = {
-      ...common,
-      order_id: "wesslab_" + variant.name + "_" + randomBytes(8).toString("hex"),
-      ...variant.extra,
-    };
-    const startedAt = Date.now();
-    const response = await fetch("https://api.wesspay.com/v1/payment/invoice", {
-      method: "POST",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-        "X-WessPay-API-Key": key,
-        "Idempotency-Key": "wesslab_" + randomBytes(12).toString("hex"),
-      },
-      body: JSON.stringify(payload),
-    });
-    const body = await response.json().catch(() => ({})) as Record<string, unknown>;
-    results.push({
-      name: variant.name,
-      status: response.status,
-      durationMs: Date.now() - startedAt,
-      payload,
-      body,
-    });
-    if (response.ok) break;
-  }
-  return results;
-}
 
 export async function reconcileWessPayDeposit(trackId: string) {
   const supabase = getSupabaseAdmin();
