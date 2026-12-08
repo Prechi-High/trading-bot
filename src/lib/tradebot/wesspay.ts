@@ -146,6 +146,9 @@ async function wesspay<T>(path: string, init?: RequestInit, traceId = "unknown")
     message: typeof bodyRecord.message === "string" ? bodyRecord.message : undefined,
     errorCode: typeof bodyRecord.code === "string" ? bodyRecord.code : undefined,
     errorFields: bodyRecord.errors && typeof bodyRecord.errors === "object" ? Object.keys(bodyRecord.errors as object) : undefined,
+    errorDetails: bodyRecord.errors && typeof bodyRecord.errors === "object"
+      ? Object.fromEntries(Object.entries(bodyRecord.errors as Record<string, unknown>).map(([key, value]) => [key, typeof value === "string" ? value : Array.isArray(value) ? value.slice(0, 3) : typeof value]))
+      : undefined,
   });
   return { status: response.status, body };
 }
@@ -342,7 +345,6 @@ export async function createWessPayDeposit(input: {
       currency: "USD",
       order_id: orderId,
       return_url: row.return_url || (row.webhook_url ? new URL(row.webhook_url).origin + "/deposit" : undefined),
-      callback_url: row.webhook_url || undefined,
     }),
   }, traceId);
 
