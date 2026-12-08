@@ -154,8 +154,23 @@ function safeRef(value: string) {
   return clean.slice(0, 191);
 }
 
+async function configuredMinimumDepositCents(supabase: NonNullable<ReturnType<typeof getSupabaseAdmin>>) {
+  const { data } = await supabase
+    .from("tradebot_admin_states")
+    .select("data")
+    .eq("id", "default")
+    .maybeSingle<{ data: unknown }>();
+  const raw = data?.data && typeof data.data === "object" && !Array.isArray(data.data)
+    ? (data.data as { settings?: { minDepositCents?: unknown } }).settings?.minDepositCents
+    : undefined;
+  const value = Number(raw);
+  return Number.isFinite(value) ? Math.max(0, Math.round(value)) : 1000;
+}
+
 export async function getWessPayAdminStatus() {
   const row = await configRow();
+  const supabase = getSupabaseAdmin();
+  const minimumDepositCents = supabase ? await configuredMinimumDepositCents(supabase) : 1000;
   return {
     configured: Boolean(row?.api_key_encrypted),
     enabled: Boolean(row?.enabled),
@@ -164,6 +179,7 @@ export async function getWessPayAdminStatus() {
     webhookConfigured: Boolean(row?.webhook_token_hash),
     webhookUrl: row?.webhook_url || null,
     returnUrl: row?.return_url || null,
+    minimumDepositCents,
     appOrigin: row?.webhook_url ? (() => {
       try { return new URL(row.webhook_url).origin; } catch { return null; }
     })() : null,
@@ -260,6 +276,12 @@ export async function createWessPayDeposit(input: {
     credentialPresent: Boolean(row?.api_key_encrypted),
   });
   if (!row?.enabled) throw new Error("WessPay deposits are currently disabled.");
+
+  const minimumDepositCents = await configuredMinimumDepositCents(supabase);
+  const requestedAmountCents = Math.round(Number(input.expectedAmountCents ?? 0));
+  if (!Number.isFinite(requestedAmountCents) || requestedAmountCents < minimumDepositCents) {
+    throw new Error(`Minimum deposit is ${(minimumDepositCents / 100).toFixed(2)}.`);
+  }
 
   const purposeLabel = input.purpose;
   const customerReference = safeRef("u_" + input.ownerEmail.replace(/[^A-Za-z0-9]/g, "_") + "_" + purposeLabel + (input.referenceId ? "_" + input.referenceId : ""));
